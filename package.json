@@ -7,14 +7,20 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "studio": "remotion studio",
+    "render": "remotion render Reveal out/reveal-16x9.mp4"
   },
   "dependencies": {
+    "@remotion/cli": "4.0.551",
     "idb": "^8.0.4",
     "mp4-muxer": "^5.2.2",
+    "perfect-freehand": "1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "remotion": "4.0.551",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
