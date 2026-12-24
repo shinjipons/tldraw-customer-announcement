@@ -18,9 +18,10 @@ export function Root() {
         customerName: 'The Onion',
         stage: 'lockup',
         posesPerSecond: 12,
-        flipRate: 3,
+        flipRate: 2,
         orbit: { centerX: 0.5, centerY: 0.495, radiusX: 0.345, radiusY: 0.31, degreesPerSecond: 150 },
         showOrbitPath: false,
+        showFrameCursors: false,
       }}
     />
   )

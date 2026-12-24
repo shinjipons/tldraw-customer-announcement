@@ -11,6 +11,11 @@ export const T = {
   drawLength: 0.36,
   cursorsOut: 0.45,
 
+  /** A customer cursor lands on its frame, turns into the hand, and pushes the ring into its spin. */
+  handIn: 1.45,
+  handGrab: 1.85,
+  handRelease: 2.4,
+
   orbitStart: 1.98,
   orbitRamp: 0.4,
   fillStart: 1.98,
@@ -28,6 +33,10 @@ export const T = {
   spawnStart: 2.93,
   spawnStagger: 0.1,
   spawnLength: 0.48,
+
+  /** The ink's tail chases its head around the loop until the line is gone. */
+  eraseStart: 2.93,
+  eraseLength: 0.72,
 
   /** The ring opens at the top and unrolls into the row of bars. */
   gatherStart: 3.65,

@@ -1,5 +1,5 @@
 import { getStroke } from 'perfect-freehand'
-import { H, W, inkPoints, type Orbit, type Stage } from './layout'
+import { H, W, inkPoints, type Orbit } from './layout'
 
 /** Joins the outline points with smooth curves. */
 function outlineToPath(points: number[][]) {
@@ -10,8 +10,8 @@ function outlineToPath(points: number[][]) {
 }
 
 /** The ellipse the frames travel along, inked with the same freehand library tldraw's author wrote for its pen. */
-export function InkPath({ t, orbit, stage }: { t: number; orbit: Orbit; stage: Stage }) {
-  const points = inkPoints(t, orbit, stage)
+export function InkPath({ t, orbit }: { t: number; orbit: Orbit }) {
+  const points = inkPoints(t, orbit)
   if (points.length === 0) return null
   const outline = getStroke(points, {
     size: 11,

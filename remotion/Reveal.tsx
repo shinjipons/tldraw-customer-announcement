@@ -1,9 +1,10 @@
 import { AbsoluteFill, Freeze, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COUNT, CUSTOMER, H, W, cursorAt, drawn, layoutFrames, type Rect } from './layout'
+import { COUNT, CUSTOMER, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, penAt, type Rect } from './layout'
 import { InkPath } from './InkPath'
 import { Lockup } from './Lockup'
 import { Opening } from './Opening'
+import { ToolIcon } from './ToolIcon'
 import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
 import { TldrawEnding } from './TldrawEnding'
 import { T } from './timeline'
@@ -24,6 +25,8 @@ export const revealSchema = z.object({
     degreesPerSecond: z.number().min(60).max(300).step(5),
   }),
   showOrbitPath: z.boolean(),
+  /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
+  showFrameCursors: z.boolean(),
 })
 
 const INK = '#1d1d1d'
@@ -53,7 +56,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ customerName, stage, flipRate, orbit, showOrbitPath }: RevealProps) {
+function Scene({ customerName, stage, flipRate, orbit, showOrbitPath, showFrameCursors }: RevealProps) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -76,7 +79,7 @@ function Scene({ customerName, stage, flipRate, orbit, showOrbitPath }: RevealPr
         </svg>
       )}
 
-      <InkPath t={t} orbit={orbit} stage={stage} />
+      <InkPath t={t} orbit={orbit} />
       <Opening />
       {t >= T.swapBack && <TldrawEnding t={t} />}
       {showCustomer && stage === 'lockup' && <Lockup />}
@@ -102,21 +105,20 @@ function Scene({ customerName, stage, flipRate, orbit, showOrbitPath }: RevealPr
       })}
 
       {cursors.map((c, i) => {
-        const p = cursorAt(i, t, orbit)
+        if (!showFrameCursors && i !== 0 && i !== HAND) return null
+        const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)
+        const p = i === HAND ? handAt(t, orbit, showFrameCursors) : own
         return (
           <div key={i} style={{ position: 'absolute', left: p.x, top: p.y, zIndex: 1000 }}>
-            {p.drawing ? (
+            {p.tool !== 'frame' && <ToolIcon tool={p.tool} />}
+            {p.tool === 'frame' && (
               <svg width="42" height="42" style={{ position: 'absolute', left: -21, top: -21 }}>
                 <path d="M21 0V42M0 21H42" stroke={c.color} strokeWidth="4" />
-              </svg>
-            ) : (
-              <svg width="42" height="52" viewBox="0 0 28 35" style={{ position: 'absolute', left: -2, top: -2 }}>
-                <path d="M2 2V29L9.5 22L15 34L20 31.5L14.5 20.5L25 20Z" fill={c.color} stroke="#fff" strokeWidth="2" />
               </svg>
             )}
             <div
               style={{
-                position: 'absolute', left: 30, top: 36, padding: '7px 14px', borderRadius: 11,
+                position: 'absolute', left: 38, top: 62, padding: '7px 14px', borderRadius: 11,
                 background: c.color, color: '#fff', fontSize: 28, fontWeight: 700, whiteSpace: 'nowrap',
               }}
             >

@@ -174,40 +174,29 @@ const unrollAmount = (t: number) =>
 const OVERLAP = 13
 
 /** One point on the inked ellipse: the orbit plus a slight, repeatable unsteadiness of the hand. */
-function inkPoint(degrees: number, t: number, o: Orbit, rowY: number) {
-  const first = travelled(0, o.degreesPerSecond)
-  const amount = unrollAmount(t)
+function inkPoint(degrees: number, o: Orbit) {
   const a = (degrees * Math.PI) / 180
-  // The two ends miss each other when drawn, then meet before the ring opens.
-  const loose = 1 - ramp(t, T.gatherStart - 0.3, T.gatherStart, Easing.inOut(Easing.cubic))
-  const turn = (degrees - first) / 360
-  const drift = t < T.gatherStart ? (11 - 22 * turn) * loose : 0
-  const wobble = (5 * Math.sin(2 * a + 0.6) + 3 * Math.sin(3 * a + 2.1) + 1.6 * Math.sin(7 * a)) * (1 - amount)
-  const point = unrolled(degrees - 270, o, amount, rowY)
+  // The hand drifts inwards, so the two ends of the loop miss each other.
+  const drift = 11 - (22 * (degrees - travelled(0, o.degreesPerSecond))) / 360
+  const wobble = 5 * Math.sin(2 * a + 0.6) + 3 * Math.sin(3 * a + 2.1) + 1.6 * Math.sin(7 * a)
   return {
-    x: point.x + (drift + wobble) * Math.cos(a),
-    y: point.y - (drift + wobble) * Math.sin(a),
+    x: W * o.centerX + (W * o.radiusX + drift + wobble) * Math.cos(a),
+    y: H * o.centerY - (H * o.radiusY + drift + wobble) * Math.sin(a),
     pressure: 0.5 + 0.2 * Math.sin(a + 0.9) + 0.1 * Math.sin(3 * a),
   }
 }
 
-/** The ink on screen at time t, or nothing before the pen lands and after the bars have covered it. */
-export function inkPoints(t: number, o: Orbit, stage: Stage) {
-  if (t < T.pathStart || t >= T.gatherStart + T.gatherLength) return []
+/** The ink on screen at time t. The pen pulls the head around, and later the tail chases it until nothing is left. */
+export function inkPoints(t: number, o: Orbit) {
+  if (t < T.pathStart || t >= T.eraseStart + T.eraseLength) return []
   const first = travelled(0, o.degreesPerSecond)
-  const loose = 1 - ramp(t, T.gatherStart - 0.3, T.gatherStart, Easing.inOut(Easing.cubic))
-  let from = first
-  let to = first + penProgress(t) * (360 + OVERLAP * loose)
-  if (t >= T.gatherStart) {
-    // Draw the ends in as it straightens, so they finish hidden behind the outer bars.
-    const trim = 24 * unrollAmount(t) ** 2
-    from = 90 - leftToTurn(t, o) + trim
-    to = from + 360 - 2 * trim
-  }
-  const count = Math.max(2, Math.ceil((to - from) / 2))
-  return Array.from({ length: count + 1 }, (_, i) => inkPoint(mix(from, to, i / count), t, o, STAGES[stage].rowY))
+  const head = first + penProgress(t) * (360 + OVERLAP)
+  const tail = first + eraseProgress(t) * (360 + OVERLAP)
+  const count = Math.max(2, Math.ceil((head - tail) / 2))
+  return Array.from({ length: count + 1 }, (_, i) => inkPoint(mix(tail, head, i / count), o))
 }
 
+const eraseProgress = (t: number) => ramp(t, T.eraseStart, T.eraseStart + T.eraseLength, Easing.bezier(0.5, 0, 0.6, 1))
 const penProgress = (t: number) => ramp(t, T.pathStart, T.pathStart + T.pathLength, Easing.bezier(0.4, 0.1, 0.45, 1))
 
 /** Vertical scale of a bar. Bars squash into the baseline until nothing is left, and stretch back up from it. */
@@ -270,7 +259,7 @@ export function drawn(k: number, t: number) {
  * Each cursor comes in from the edge nearest its frame, drags the frame out, and leaves the way it came.
  * The first one inks the ellipse before drawing its frame.
  */
-export function cursorAt(k: number, t: number, o: Orbit) {
+export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand' } {
   const { rect } = onOrbit(k, 0, o)
   const angle = ((place(k, 0) + travelled(0, o.degreesPerSecond)) * Math.PI) / 180
   const outside = { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
@@ -278,24 +267,60 @@ export function cursorAt(k: number, t: number, o: Orbit) {
   const end = start + T.drawLength
   if (k === 0 && t < start) {
     const first = travelled(0, o.degreesPerSecond)
-    const pen = inkPoint(first + penProgress(t) * (360 + OVERLAP), t, o, 0)
+    const pen = inkPoint(first + penProgress(t) * (360 + OVERLAP), o)
     const arrive = ramp(t, T.cursorsIn, T.pathStart, Easing.out(Easing.cubic))
     const lift = ramp(t, T.pathStart + T.pathLength, start, Easing.inOut(Easing.cubic))
     return {
       x: mix(mix(outside.x, pen.x, arrive), rect.x, lift),
       y: mix(mix(outside.y, pen.y, arrive), rect.y, lift),
-      drawing: arrive === 1,
+      tool: t < T.pathStart + T.pathLength ? 'pen' : 'frame',
     }
   }
   if (t < start) {
     const p = ramp(t, start - 0.42, start - 0.04, Easing.inOut(Easing.cubic))
-    return { x: mix(outside.x, rect.x, p), y: mix(outside.y, rect.y, p), drawing: p === 1 }
+    return { x: mix(outside.x, rect.x, p), y: mix(outside.y, rect.y, p), tool: p === 1 ? 'frame' : 'pointer' }
   }
   const p = drawn(k, t)
   const leaving = ramp(t, end + 0.06, end + 0.06 + T.cursorsOut, Easing.in(Easing.cubic))
   return {
     x: mix(rect.x + rect.w * p, outside.x, leaving),
     y: mix(rect.y + rect.h * p, outside.y, leaving),
-    drawing: leaving === 0,
+    tool: leaving === 0 ? 'frame' : 'pointer',
+  }
+}
+
+/** The pen on its own: it inks the ellipse, then leaves the way it came instead of drawing a frame. */
+export function penAt(t: number, o: Orbit): ReturnType<typeof cursorAt> {
+  const inked = T.pathStart + T.pathLength
+  if (t < inked) return cursorAt(0, t, o)
+  const from = inkPoint(travelled(0, o.degreesPerSecond) + 360 + OVERLAP, o)
+  const to = cursorAt(0, 0, o)
+  const p = ramp(t, inked, inked + T.cursorsOut, Easing.in(Easing.cubic))
+  return { x: mix(from.x, to.x, p), y: mix(from.y, to.y, p), tool: 'pen' }
+}
+
+/** The customer cursor whose frame gets pushed. */
+export const HAND = 1
+
+/** Off screen, straight out from where frame k is at time t. */
+function outsideOf(k: number, t: number, o: Orbit) {
+  const angle = ((place(k, t) + travelled(t, o.degreesPerSecond)) * Math.PI) / 180
+  return { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
+}
+
+/** The hand holds its frame while the ring gets up to speed, then lets go and leaves as a pointer. */
+export function handAt(t: number, o: Orbit, drawsFrame: boolean): ReturnType<typeof cursorAt> {
+  const drawnBy = T.drawStarts[HAND] + T.drawLength + 0.06
+  if (drawsFrame && t < drawnBy) return cursorAt(HAND, t, o)
+  const { rect } = onOrbit(HAND, Math.min(t, T.handRelease), o)
+  const grip = { x: rect.x + rect.w * 0.6, y: rect.y + rect.h * 0.6 }
+  const from = drawsFrame ? { x: rect.x + rect.w, y: rect.y + rect.h } : outsideOf(HAND, 0, o)
+  const arrive = ramp(t, drawsFrame ? drawnBy : T.handIn, T.handGrab, Easing.inOut(Easing.cubic))
+  const leave = ramp(t, T.handRelease, T.handRelease + T.cursorsOut, Easing.in(Easing.quad))
+  const to = outsideOf(HAND, T.handRelease, o)
+  return {
+    x: mix(mix(from.x, grip.x, arrive), to.x, leave),
+    y: mix(mix(from.y, grip.y, arrive), to.y, leave),
+    tool: t >= T.handGrab && t < T.handRelease + 0.1 ? 'hand' : 'pointer',
   }
 }
