@@ -16,7 +16,9 @@ export function Root() {
       durationInFrames={DURATION * FPS}
       defaultProps={{
         customerName: 'The Onion',
-        imageMs: 200,
+        stage: 'lockup',
+        posesPerSecond: 12,
+        flipRate: 3,
         orbit: { centerX: 0.5, centerY: 0.495, radiusX: 0.345, radiusY: 0.31, degreesPerSecond: 150 },
         showOrbitPath: false,
       }}

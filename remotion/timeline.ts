@@ -24,9 +24,9 @@ export const T = {
   coverHoldEnd: 3.31,
   coverOut: 3.62,
 
-  /** The other six frames burst out from behind it while it is at full size. */
+  /** Any other frames burst out from behind it while it is at full size. */
   spawnStart: 2.93,
-  spawnStagger: 0.045,
+  spawnStagger: 0.1,
   spawnLength: 0.48,
 
   /** The ring opens at the top and unrolls into the row of bars. */
@@ -35,16 +35,16 @@ export const T = {
   showCustomer: 4.37,
 
   dropStart: 4.4,
-  dropStagger: 0.03,
+  dropStagger: 0.06,
   dropLength: 0.28,
 
   riseStart: 6.42,
-  riseStagger: 0.006,
+  riseStagger: 0.012,
   riseLength: 0.24,
   swapBack: 6.73,
 
   closeStart: 6.76,
-  closeStagger: 0.015,
+  closeStagger: 0.03,
   closeLength: 0.23,
 
   /** The wordmark folds back behind the tile, which returns to the centre for the next press. */
