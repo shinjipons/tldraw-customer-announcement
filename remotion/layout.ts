@@ -202,7 +202,8 @@ function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
   const cx = bar.x + bar.w / 2
   const above = (Math.acos((cx - W * o.centerX) / (W * o.radiusX)) * 180) / Math.PI
   const { rect } = frameAt(k, mix(EXIT, above, Easing.out(Easing.quad)(p)), t, o)
-  const land = Easing.bezier(0.5, 0, 0.4, 1)(p)
+  // Still moving when it touches down, so that the impact has weight.
+  const land = Easing.bezier(0.55, 0, 0.75, 0.85)(p)
   const w = mix(rect.w, bar.w, land)
   const h = mix(rect.h, bar.h, land)
   return {
@@ -211,6 +212,35 @@ function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
     w,
     h,
   }
+}
+
+/** How an image settles once it reaches the row. */
+const LANDING = {
+  /** Height lost on impact, before damping. It rebounds past full height, then settles. */
+  squash: 0.3,
+  /** Pixels to the right of its place where an image touches down, before it springs left. */
+  slide: 48,
+  /** Pixels the images already in the row are shoved to the left, less for each one further away. */
+  shove: 18,
+  shoveFalloff: 0.6,
+  /** Seconds per swing, and how quickly the swings die away. */
+  period: 0.36,
+  damping: 5.5,
+}
+
+/** Sideways offset and vertical scale of the image in this slot after it, or any image behind it, has landed. */
+function settle(slot: number, t: number, speed: number) {
+  const since = (s: number) => t - leavesAt(s, speed) - T.hopLength
+  const swing = (time: number, wave: (n: number) => number) =>
+    Math.exp(-LANDING.damping * time) * wave((2 * Math.PI * time) / LANDING.period)
+  const own = since(slot)
+  if (own < 0) return { x: LANDING.slide, scaleY: 1 }
+  let x = LANDING.slide * swing(own, Math.cos)
+  for (let next = slot + 1; next < COUNT && since(next) > 0; next++) {
+    x -= LANDING.shove * LANDING.shoveFalloff ** (next - slot - 1) * swing(since(next), Math.sin)
+  }
+  // Whole pixels, so nothing shows through between neighbours.
+  return { x: Math.round(x), scaleY: 1 - LANDING.squash * swing(own, Math.sin) }
 }
 
 /** The pen goes a little past where it started, as a hand-drawn loop does. */
@@ -265,6 +295,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     const orbit = onOrbit(k, t, o)
     let rect = orbit.rect
     let z = 10 + orbit.near * 5
+    let bounce = 1
 
     if (!isDrawn(k)) {
       const out = ramp(t, spawnTime(k), spawnTime(k) + T.spawnLength, Easing.out(Easing.back(1.1)))
@@ -283,11 +314,19 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       const height = BAR_HEIGHTS[slot] + extra
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(ROW_LEFT + slot * BAR_WIDTH)
-      const bar = { x: left, y: baseline - height, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: height }
+      const settling = settle(slot, t, o.degreesPerSecond)
+      const bar = { x: left + settling.x, y: baseline - height, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: height }
       rect = hop(k, bar, slot, t, o)
-      z = 20
+      if (t >= T.showCustomer && slot < COUNT - 1) {
+        // The customer logo is behind the row now, so stretch over any gap the springs leave.
+        const next = Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) + settle(slot + 1, t, o.degreesPerSecond).x
+        rect.w = Math.max(rect.w, next - rect.x)
+      }
+      bounce = settling.scaleY
+      // Each image lands on top of the one before it.
+      z = 20 + slot / 10
     }
-    return { k, rect, z, scaleY: barScale(slot, t) }
+    return { k, rect, z, scaleY: bounce * barScale(slot, t) }
   })
 }
 

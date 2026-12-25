@@ -42,7 +42,7 @@ export const T = {
 
   /** Frames leave the ring one by one, in travel order, and stack from left to right in the centre. */
   gatherStart: 3.95,
-  gatherLength: 1.31,
+  gatherLength: 1.21,
   /** The ring speeds up over this long as it starts to empty. */
   gatherRamp: 0.3,
   /** Time each frame takes from leaving the ring to landing in the row. */
