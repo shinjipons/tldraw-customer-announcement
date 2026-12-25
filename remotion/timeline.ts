@@ -18,6 +18,8 @@ export const T = {
 
   orbitStart: 1.98,
   orbitRamp: 0.4,
+  /** The flat ellipse tips into 3D over this long, from orbitStart. */
+  tipLength: 0.6,
   fillStart: 1.98,
   fillStagger: 0.05,
 
@@ -35,28 +37,32 @@ export const T = {
   spawnLength: 0.48,
 
   /** The ink's tail chases its head around the loop until the line is gone. */
-  eraseStart: 2.93,
+  eraseStart: 3.23,
   eraseLength: 0.72,
 
-  /** The ring opens at the top and unrolls into the row of bars. */
-  gatherStart: 3.65,
-  gatherLength: 0.68,
-  showCustomer: 4.37,
+  /** Frames leave the ring one by one, in travel order, and stack from left to right in the centre. */
+  gatherStart: 3.95,
+  gatherLength: 1.31,
+  /** The ring speeds up over this long as it starts to empty. */
+  gatherRamp: 0.3,
+  /** Time each frame takes from leaving the ring to landing in the row. */
+  hopLength: 0.36,
+  showCustomer: 5.28,
 
-  dropStart: 4.4,
-  dropStagger: 0.06,
+  dropStart: 5.3,
+  dropStagger: 0.05,
   dropLength: 0.28,
 
-  riseStart: 6.42,
+  riseStart: 6.72,
   riseStagger: 0.012,
   riseLength: 0.24,
-  swapBack: 6.73,
+  swapBack: 7.03,
 
-  closeStart: 6.76,
+  closeStart: 7.06,
   closeStagger: 0.03,
   closeLength: 0.23,
 
-  /** The wordmark folds back behind the tile, which returns to the centre for the next press. */
-  tuckStart: 7.66,
-  tuckLength: 0.32,
+  /** The wordmark folds back behind the tile, which returns to the centre. */
+  tuckStart: 7.64,
+  tuckLength: 0.27,
 } as const

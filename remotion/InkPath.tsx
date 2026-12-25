@@ -1,5 +1,15 @@
 import { getStroke } from 'perfect-freehand'
-import { H, W, inkPoints, type Orbit } from './layout'
+import { Easing } from 'remotion'
+import { H, W, inkPoints, mix, type Orbit } from './layout'
+
+export interface Ink {
+  /** Line width in pixels at the top of the ring, where it is farthest away. */
+  minWidth: number
+  /** Line width in pixels at the bottom of the ring, where it is nearest. */
+  maxWidth: number
+  /** How the width grows from top to bottom, as in CSS cubic-bezier(x1, y1, x2, y2). */
+  curve: { x1: number; y1: number; x2: number; y2: number }
+}
 
 /** Joins the outline points with smooth curves. */
 function outlineToPath(points: number[][]) {
@@ -10,12 +20,16 @@ function outlineToPath(points: number[][]) {
 }
 
 /** The ellipse the frames travel along, inked with the same freehand library tldraw's author wrote for its pen. */
-export function InkPath({ t, orbit }: { t: number; orbit: Orbit }) {
+export function InkPath({ t, orbit, ink }: { t: number; orbit: Orbit; ink: Ink }) {
   const points = inkPoints(t, orbit)
   if (points.length === 0) return null
-  const outline = getStroke(points, {
-    size: 11,
-    thinning: 0.55,
+  const ease = Easing.bezier(ink.curve.x1, ink.curve.y1, ink.curve.x2, ink.curve.y2)
+  const widest = Math.max(ink.minWidth, ink.maxWidth)
+  // With thinning at 1, the line's radius is exactly size × pressure.
+  const pressed = points.map(({ x, y, near }) => ({ x, y, pressure: mix(ink.minWidth, ink.maxWidth, ease(near)) / widest }))
+  const outline = getStroke(pressed, {
+    size: widest / 2,
+    thinning: 1,
     smoothing: 0.62,
     streamline: 0.3,
     simulatePressure: false,

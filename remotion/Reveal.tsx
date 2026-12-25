@@ -1,12 +1,13 @@
-import { AbsoluteFill, Freeze, Img, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COUNT, CUSTOMER, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, penAt, type Rect } from './layout'
+import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, type Rect } from './layout'
 import { InkPath } from './InkPath'
-import { Lockup } from './Lockup'
+import { CustomerLogo } from './CustomerLogo'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
 import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
 import { TldrawEnding } from './TldrawEnding'
+import { Welcome } from './Welcome'
 import { T } from './timeline'
 
 export const revealSchema = z.object({
@@ -23,6 +24,22 @@ export const revealSchema = z.object({
     radiusX: z.number().min(0.1).max(0.6).step(0.005),
     radiusY: z.number().min(0.1).max(0.6).step(0.005),
     degreesPerSecond: z.number().min(60).max(300).step(5),
+    /** 0 keeps the ring flat; 1 gives it full perspective. */
+    depth: z.number().min(0).max(1).step(0.05),
+  }),
+  /** The drawn ellipse. */
+  ink: z.object({
+    /** Line width in pixels at the top of the ring. */
+    minWidth: z.number().min(1).max(40).step(0.5),
+    /** Line width in pixels at the bottom of the ring. */
+    maxWidth: z.number().min(1).max(40).step(0.5),
+    /** How the width grows from top to bottom, as in CSS cubic-bezier(x1, y1, x2, y2). */
+    curve: z.object({
+      x1: z.number().min(0).max(1).step(0.05),
+      y1: z.number().min(0).max(1).step(0.05),
+      x2: z.number().min(0).max(1).step(0.05),
+      y2: z.number().min(0).max(1).step(0.05),
+    }),
   }),
   showOrbitPath: z.boolean(),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
@@ -34,13 +51,6 @@ const BLUE = '#3182ed'
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
-
-/** Images stop changing while the customer logo holds, so nothing competes with it. */
-function imageClock(t: number) {
-  const holdStart = T.dropStart + (COUNT - 1) * T.dropStagger + T.dropLength
-  if (t < holdStart) return t
-  return holdStart + Math.max(0, t - T.riseStart)
-}
 
 type RevealProps = z.infer<typeof revealSchema>
 
@@ -56,7 +66,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ customerName, stage, flipRate, orbit, showOrbitPath, showFrameCursors }: RevealProps) {
+function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showFrameCursors }: RevealProps) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -72,24 +82,24 @@ function Scene({ customerName, stage, flipRate, orbit, showOrbitPath, showFrameC
     <AbsoluteFill style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}>
       {showOrbitPath && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
-          <ellipse
-            cx={W * orbit.centerX} cy={H * orbit.centerY} rx={W * orbit.radiusX} ry={H * orbit.radiusY}
+          <polygon
+            points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')}
             fill="none" stroke="#ff7556" strokeWidth={3} strokeDasharray="14 12"
           />
         </svg>
       )}
 
-      <InkPath t={t} orbit={orbit} />
+      <InkPath t={t} orbit={orbit} ink={ink} />
       <Opening />
+      <Welcome />
       {t >= T.swapBack && <TldrawEnding t={t} />}
-      {showCustomer && stage === 'lockup' && <Lockup />}
-      {showCustomer && stage === 'customer' && <Img src={staticFile('the-onion.png')} style={{ ...box(CUSTOMER), zIndex: 10 }} />}
+      {showCustomer && <CustomerLogo stage={stage} />}
 
       {layoutFrames(t, orbit, stage).map(({ k, rect, z, scaleY }) => {
         const progress = drawn(k, t)
         if (progress <= 0 || scaleY < 0.002) return null
         const filled = t >= T.fillStart + k * T.fillStagger
-        const image = (k * 4 + Math.floor(imageClock(t) * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
+        const image = (k * 4 + Math.floor(t * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
           <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10), transform: `scaleY(${scaleY})`, transformOrigin: 'bottom' }}>
@@ -99,7 +109,10 @@ function Scene({ customerName, stage, flipRate, orbit, showOrbitPath, showFrameC
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff' }}>
               {filled && <Placeholder index={image} />}
             </div>
-            <div style={{ position: 'absolute', inset: 0, boxShadow: `inset 0 0 0 ${progress < 1 ? 3 : 2}px ${progress < 1 ? BLUE : INK}` }} />
+            {/* Only empty frames need an outline. */}
+            {!filled && (
+              <div style={{ position: 'absolute', inset: 0, boxShadow: `inset 0 0 0 ${progress < 1 ? 3 : 2}px ${progress < 1 ? BLUE : INK}` }} />
+            )}
           </div>
         )
       })}

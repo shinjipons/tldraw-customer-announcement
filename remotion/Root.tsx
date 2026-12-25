@@ -16,10 +16,11 @@ export function Root() {
       durationInFrames={DURATION * FPS}
       defaultProps={{
         customerName: 'The Onion',
-        stage: 'lockup',
+        stage: 'customer',
         posesPerSecond: 12,
         flipRate: 2,
-        orbit: { centerX: 0.5, centerY: 0.495, radiusX: 0.345, radiusY: 0.31, degreesPerSecond: 150 },
+        orbit: { centerX: 0.5, centerY: 0.495, radiusX: 0.345, radiusY: 0.31, degreesPerSecond: 150, depth: 1 },
+        ink: { minWidth: 6, maxWidth: 14, curve: { x1: 0.4, y1: 0, x2: 0.6, y2: 1 } },
         showOrbitPath: false,
         showFrameCursors: false,
       }}
