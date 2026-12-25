@@ -79,7 +79,9 @@ function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showF
   ]
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}>
+    <AbsoluteFill
+      style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
+    >
       {showOrbitPath && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
           <polygon
@@ -95,14 +97,14 @@ function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showF
       {t >= T.swapBack && <TldrawEnding t={t} />}
       {showCustomer && <CustomerLogo stage={stage} />}
 
-      {layoutFrames(t, orbit, stage).map(({ k, rect, z, scaleY }) => {
+      {layoutFrames(t, orbit, stage).map(({ k, rect, z }) => {
         const progress = drawn(k, t)
-        if (progress <= 0 || scaleY < 0.002) return null
+        if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
         const image = (k * 4 + Math.floor(t * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
-          <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10), transform: `scaleY(${scaleY})`, transformOrigin: 'bottom' }}>
+          <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10) }}>
             {!filled && progress === 1 && (
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}

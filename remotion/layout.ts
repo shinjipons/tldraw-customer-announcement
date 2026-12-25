@@ -223,7 +223,7 @@ const LANDING = {
   damping: 5.5,
 }
 
-/** Vertical scale of the image in this slot: it squashes as it lands, rebounds, and settles. */
+/** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
 function bounceScale(slot: number, t: number, speed: number) {
   const since = Math.max(0, t - leavesAt(slot, speed) - T.hopLength)
   return 1 - LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
@@ -260,7 +260,7 @@ export function inkPoints(t: number, o: Orbit) {
 const eraseProgress = (t: number) => ramp(t, T.eraseStart, T.eraseStart + T.eraseLength, Easing.bezier(0.5, 0, 0.6, 1))
 const penProgress = (t: number) => ramp(t, T.pathStart, T.pathStart + T.pathLength, Easing.bezier(0.4, 0.1, 0.45, 1))
 
-/** Vertical scale of a bar. Bars squash into the baseline until nothing is left, and stretch back up from it. */
+/** Height of a bar, relative to its full height. Bars squash into the baseline until nothing is left, and stretch back up from it. */
 function barScale(slot: number, t: number) {
   const drop = T.dropStart + slot * T.dropStagger
   const rise = T.riseStart + slot * T.riseStagger
@@ -281,7 +281,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     const orbit = onOrbit(k, t, o)
     let rect = orbit.rect
     let z = 10 + orbit.near * 5
-    let bounce = 1
+    let height = 1
 
     if (!isDrawn(k)) {
       const out = ramp(t, spawnTime(k), spawnTime(k) + T.spawnLength, Easing.out(Easing.back(1.1)))
@@ -297,16 +297,18 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     }
 
     if (t > leavesAt(slot, o.degreesPerSecond)) {
-      const height = BAR_HEIGHTS[slot] + extra
+      const full = BAR_HEIGHTS[slot] + extra
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(ROW_LEFT + slot * BAR_WIDTH)
-      const bar = { x: left, y: baseline - height, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: height }
+      const bar = { x: left, y: baseline - full, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: full }
       rect = hop(k, bar, slot, t, o)
-      bounce = bounceScale(slot, t, o.degreesPerSecond)
+      height = bounceScale(slot, t, o.degreesPerSecond) * barScale(slot, t)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
-    return { k, rect, z, scaleY: bounce * barScale(slot, t) }
+    // Resize the frame itself, from its bottom edge. The image inside is cropped to cover it, never distorted.
+    rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
+    return { k, rect, z }
   })
 }
 

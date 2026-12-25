@@ -26,6 +26,7 @@ export function CustomerLogo({ stage }: { stage: Stage }) {
           extrapolateRight: 'clamp',
         }),
       }}
+      hidden
     >
       {stage === 'lockup' ? (
         <Lockup />
