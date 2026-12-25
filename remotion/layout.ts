@@ -48,6 +48,11 @@ const SIZES = [
 ]
 /** Large enough to hide the whole tldraw logo. */
 const COVER = { w: 930, h: 560 }
+/**
+ * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
+ * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
+ */
+const COVER_DRIFT = { speed: 240, centredAt: 3.1 }
 
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
@@ -269,7 +274,8 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     if (k === cover) {
       const inOut = Easing.inOut(Easing.cubic)
       const amount = ramp(t, T.coverIn, T.coverFull, inOut) - ramp(t, T.coverHoldEnd, T.coverOut, inOut)
-      rect = mixRect(rect, { x: W / 2 - COVER.w / 2, y: H / 2 - COVER.h / 2, w: COVER.w, h: COVER.h }, amount)
+      const drift = COVER_DRIFT.speed * (t - COVER_DRIFT.centredAt)
+      rect = mixRect(rect, { x: W / 2 - COVER.w / 2 + drift, y: H / 2 - COVER.h / 2, w: COVER.w, h: COVER.h }, amount)
       if (amount > 0) z = 30
     }
 
