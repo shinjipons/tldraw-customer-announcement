@@ -218,29 +218,15 @@ function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
 const LANDING = {
   /** Height lost on impact, before damping. It rebounds past full height, then settles. */
   squash: 0.3,
-  /** Pixels to the right of its place where an image touches down, before it springs left. */
-  slide: 48,
-  /** Pixels the images already in the row are shoved to the left, less for each one further away. */
-  shove: 18,
-  shoveFalloff: 0.6,
   /** Seconds per swing, and how quickly the swings die away. */
   period: 0.36,
   damping: 5.5,
 }
 
-/** Sideways offset and vertical scale of the image in this slot after it, or any image behind it, has landed. */
-function settle(slot: number, t: number, speed: number) {
-  const since = (s: number) => t - leavesAt(s, speed) - T.hopLength
-  const swing = (time: number, wave: (n: number) => number) =>
-    Math.exp(-LANDING.damping * time) * wave((2 * Math.PI * time) / LANDING.period)
-  const own = since(slot)
-  if (own < 0) return { x: LANDING.slide, scaleY: 1 }
-  let x = LANDING.slide * swing(own, Math.cos)
-  for (let next = slot + 1; next < COUNT && since(next) > 0; next++) {
-    x -= LANDING.shove * LANDING.shoveFalloff ** (next - slot - 1) * swing(since(next), Math.sin)
-  }
-  // Whole pixels, so nothing shows through between neighbours.
-  return { x: Math.round(x), scaleY: 1 - LANDING.squash * swing(own, Math.sin) }
+/** Vertical scale of the image in this slot: it squashes as it lands, rebounds, and settles. */
+function bounceScale(slot: number, t: number, speed: number) {
+  const since = Math.max(0, t - leavesAt(slot, speed) - T.hopLength)
+  return 1 - LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
 }
 
 /** The pen goes a little past where it started, as a hand-drawn loop does. */
@@ -314,15 +300,9 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       const height = BAR_HEIGHTS[slot] + extra
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(ROW_LEFT + slot * BAR_WIDTH)
-      const settling = settle(slot, t, o.degreesPerSecond)
-      const bar = { x: left + settling.x, y: baseline - height, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: height }
+      const bar = { x: left, y: baseline - height, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: height }
       rect = hop(k, bar, slot, t, o)
-      if (t >= T.showCustomer && slot < COUNT - 1) {
-        // The customer logo is behind the row now, so stretch over any gap the springs leave.
-        const next = Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) + settle(slot + 1, t, o.degreesPerSecond).x
-        rect.w = Math.max(rect.w, next - rect.x)
-      }
-      bounce = settling.scaleY
+      bounce = bounceScale(slot, t, o.degreesPerSecond)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
