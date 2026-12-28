@@ -58,6 +58,6 @@ export const T = {
   turnSpread: 0.36,
   turnLength: 0.56,
 
-  /** The boxes turn once more in the same way, from the customer logo to the semicolon tile, just in time for the loop. */
-  returnStart: 7,
+  /** The boxes turn once more in the same way, from the customer logo to the semicolon tile. The tile then holds still for the last 0.25 seconds. */
+  returnStart: 6.83,
 } as const
