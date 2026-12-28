@@ -4,7 +4,7 @@ import { H, W, logoAlone, type Stage } from './layout'
 import { Lockup } from './Lockup'
 
 /**
- * What the images turn into. It keeps growing while it is on screen, so the clip never stands still.
+ * What the images turn into. It grows until Finale takes over at its full size.
  *
  * The scale keyframes are written out in full so they can be edited in Remotion Studio.
  * Keep the scale at 1 or below while the images turn, or its edges will be cut off.
@@ -26,7 +26,7 @@ export function CustomerLogo({ logo, stage, listed = true }: { logo: Logo; stage
         zIndex: 10,
         // Some logo files have a solid white background. This lets the grid show through it.
         mixBlendMode: 'multiply',
-        scale: interpolate(frame, [275, 410], [0.88, 1], {
+        scale: interpolate(frame, [275, 350], [0.88, 1], {
           easing: Easing.bezier(0.45, 0, 0.55, 1),
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',

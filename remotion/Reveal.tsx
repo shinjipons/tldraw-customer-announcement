@@ -1,15 +1,15 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COVER, DRAWN, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
+import { COVER, DRAWN, H, HAND, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
 import { InkEchoes, InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
 import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
+import { Finale } from './Finale'
 import { Grid } from './Grid'
 import { LogoBoxes } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
-import { TldrawEnding } from './TldrawEnding'
 import { Welcome } from './Welcome'
 import { T } from './timeline'
 
@@ -152,8 +152,8 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
   // Not blurred: pictures only change between poses, so two never blend, and the ink ends exactly at the sharp pen.
   const poseTime = pose / fps + 0.0005
 
-  const showCustomer = t >= TURNED && t < T.returnStart
-  const turning = (t >= T.turnStart && t < TURNED) || (t >= T.returnStart && t < RETURNED)
+  const showCustomer = t >= TURNED && t < T.lockupStart
+  const turning = t >= T.turnStart && t < TURNED
   const frames = layoutFrames(t, orbit, stage)
   const pictures = pictureCount(customer.images)
   // Spreads the frames over all the pictures, so no two frames show the same one at the same time.
@@ -180,7 +180,7 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
       {echo.enabled && <InkEchoes t={poseTime} orbit={orbit} ink={ink} echo={echo} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
-      {t >= RETURNED && <TldrawEnding />}
+      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} stage={stage} />}
       {showCustomer && <CustomerLogo logo={customer.logo} stage={stage} />}
 
       {turning && (
@@ -189,7 +189,6 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
           boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <CustomerImage images={customer.images} index={imageOf(k)} /> }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} stage={stage} listed={box === 0} />,
-            () => <TldrawEnding />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
               {grid.enabled && <Grid zoom={grid.zoom} />}

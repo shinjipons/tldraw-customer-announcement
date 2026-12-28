@@ -67,6 +67,16 @@ export const T = {
   turnSpread: 0.36,
   turnLength: 0.56,
 
-  /** The boxes turn once more in the same way, from the customer logo to the semicolon tile. The tile then holds still for the last 0.25 seconds. */
-  returnStart: 6.83,
+  /** The customer logo slides aside to make a row with tldraw. */
+  lockupStart: 5.8,
+  lockupLength: 0.5,
+  /** A plus pops up beside it, spins into a cross, and tldraw comes out from behind the cross. */
+  plusStart: 5.95,
+  crossTurn: 6.13,
+  tldrawOut: 6.29,
+  /** Everything folds back into the semicolon tile. The tile then holds still for the last 0.25 seconds. */
+  foldStart: 7.25,
+  foldLength: 0.5,
+  /** tldraw waits this long before it moves, so its letters never cross the customer logo. */
+  foldDelay: 0.15,
 } as const

@@ -68,6 +68,22 @@ function placeLogo({ w, h, art }: Logo, space: { w: number; h: number; top?: num
 export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 840, h: 220 })
 export const logoInLockup = (logo: Logo) => placeLogo(logo, { w: 840, h: 155, top: 647 })
 
+/** tldraw on the left and the customer on the right, both centred on one line, with room for a cross between them. */
+export function sideBySide(logo: Logo) {
+  const gap = 78
+  const between = 2 * gap + 62
+  const tldraw = { w: 560, h: (560 * TLDRAW.h) / TLDRAW.w }
+  const placed = placeLogo(logo, { w: 620, h: 165 })
+  const artWidth = (placed.w * logo.art.w) / logo.w
+  const left = (W - tldraw.w - between - artWidth) / 2
+  return {
+    gap,
+    tldraw: { x: left, y: (H - tldraw.h) / 2, ...tldraw },
+    // The placed logo is centred on the shot, so this moves its artwork to the right of the cross.
+    customer: { ...placed, x: placed.x + left + tldraw.w + between - (W - artWidth) / 2 },
+  }
+}
+
 /** The bars share one row, just wider than whichever logo is wider. */
 export const rowWidthFor = (logo: Logo) => Math.max((logoAlone(logo).w * logo.art.w) / logo.w, TLDRAW.w) + 24
 
@@ -225,13 +241,11 @@ const turnsAt = (slot: number, o: Orbit) => T.turnStart + staggerOf(slot, o)
 
 const quarter = (t: number, from: number) => ramp(t, from, from + T.turnLength, Easing.bezier(0.6, 0, 0.25, 1))
 
-/** Quarter turns made by the box in this slot: 0 shows its image, 1 the customer logo, and 2 the semicolon tile. */
-const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o)) + quarter(t, T.returnStart + staggerOf(slot, o))
+/** Quarter turns made by the box in this slot: 0 shows its image, and 1 the customer logo. */
+const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o))
 
-const LAST_TURN = T.turnSpread + T.turnLength
-/** When the whole customer logo has been revealed, and later the semicolon tile. */
-export const TURNED = T.turnStart + LAST_TURN
-export const RETURNED = T.returnStart + LAST_TURN
+/** When the whole customer logo has been revealed. */
+export const TURNED = T.turnStart + T.turnSpread + T.turnLength
 
 /** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
 function bounceScale(slot: number, t: number, o: Orbit) {

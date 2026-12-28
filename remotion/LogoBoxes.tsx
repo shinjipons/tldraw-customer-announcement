@@ -5,7 +5,7 @@ import { H, W, type Rect } from './layout'
 export interface Box {
   k: number
   rect: Rect
-  /** Quarter turns: 0 shows the image, 1 the first logo, and 2 the second. */
+  /** Quarter turns: 0 shows the image, and each turn after that the next logo. */
   turn: number
   image: ReactNode
 }

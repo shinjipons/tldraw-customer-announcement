@@ -8,7 +8,7 @@ import { LETTERS, SEMICOLON, TILE } from './logoPaths'
  * Every animated value here is written out in full so it can be edited in Remotion Studio.
  * Constants, maths or loops would make Studio show the value as read-only.
  * Keyframes are frame numbers at 60 fps. The first frame has to match the last frame of
- * TldrawEnding for the clip to loop.
+ * Finale for the clip to loop.
  */
 export function Opening() {
   const frame = useCurrentFrame()
