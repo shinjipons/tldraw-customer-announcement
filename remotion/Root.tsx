@@ -38,8 +38,8 @@ export function Root() {
           },
         },
         echo: {
-          enabled: true,
-          count: 4,
+          enabled: false,
+          count: 1,
           delay: 0.08,
           scaleStart: 1,
           scaleEnd: 0.8,
@@ -54,7 +54,7 @@ export function Root() {
         },
         grid: {
           enabled: true,
-          zoom: 1,
+          zoom: 4,
         },
         hands: {
           throwImages: true,
