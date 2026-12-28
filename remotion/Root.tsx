@@ -45,8 +45,7 @@ export function Root() {
           },
         },
         motionBlur: {
-          enabled: true,
-          shutterAngle: 90,
+          enabled: false,
           samples: 24,
         },
         boxes: {

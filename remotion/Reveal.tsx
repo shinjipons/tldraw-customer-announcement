@@ -64,8 +64,6 @@ export const revealSchema = z.object({
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
-    /** Length of the blur. 360 covers all the movement from one pose to the next, and 180 covers half of it. */
-    shutterAngle: z.number().min(0).max(360).step(10),
     /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
     samples: z.number().min(2).max(64).step(1),
   }),
@@ -106,6 +104,9 @@ export const revealSchema = z.object({
   showFrameCursors: z.boolean(),
 })
 
+/** Length of the motion blur, as a share of the movement from one pose to the next. The same as a 90° shutter on a film camera. */
+const SHUTTER = 0.25
+
 const INK = '#1d1d1d'
 const BLUE = '#3182ed'
 const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
@@ -133,9 +134,9 @@ export function Reveal(saved: RevealProps) {
   const { fps } = useVideoConfig()
   const hold = Math.max(1, Math.round(fps / props.posesPerSecond))
   const pose = Math.floor(frame / hold) * hold
-  const { enabled, shutterAngle, samples } = props.motionBlur
-  const count = enabled && shutterAngle > 0 ? samples : 1
-  const shutter = (shutterAngle / 360) * hold
+  const { enabled, samples } = props.motionBlur
+  const count = enabled ? samples : 1
+  const shutter = SHUTTER * hold
   return (
     <AbsoluteFill style={{ backgroundColor: '#fff' }}>
       <PreloadImages images={customer.images} />
