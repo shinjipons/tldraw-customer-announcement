@@ -70,10 +70,13 @@ export const T = {
   /** The customer logo slides aside to make a row with tldraw. */
   lockupStart: 5.8,
   lockupLength: 0.5,
-  /** A plus pops up beside it, spins into a cross, and tldraw comes out from behind the cross. */
-  plusStart: 5.95,
-  crossTurn: 6.13,
-  tldrawOut: 6.29,
+  /** A plus pops up in the centre once the logo has made room, waits a moment, and turns into a cross. */
+  plusStart: 6.12,
+  crossTurn: 6.38,
+  crossTurnLength: 0.24,
+  /** tldraw appears at once, already moving, and slows down as it slides left into place. */
+  tldrawOut: 6.45,
+  tldrawLength: 0.45,
   /** Everything folds back into the semicolon tile. The tile then holds still for the last 0.25 seconds. */
   foldStart: 7.25,
   foldLength: 0.5,

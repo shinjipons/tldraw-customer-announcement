@@ -55,6 +55,8 @@ export const COVER = { w: 930, h: 560 }
  */
 const COVER_DRIFT = { speed: 140, centredAt: 2.95 }
 
+export type Size = Pick<Rect, 'w' | 'h'>
+
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
 /** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
@@ -68,19 +70,20 @@ function placeLogo({ w, h, art }: Logo, space: { w: number; h: number; top?: num
 export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 840, h: 220 })
 export const logoInLockup = (logo: Logo) => placeLogo(logo, { w: 840, h: 155, top: 647 })
 
-/** tldraw on the left and the customer on the right, both centred on one line, with room for a cross between them. */
+/** The cross between the logos in the row. */
+export const CROSS = { length: 62, stroke: 5 }
+
+/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, equally far from it. */
 export function sideBySide(logo: Logo) {
   const gap = 78
-  const between = 2 * gap + 62
+  const fromCentre = gap + CROSS.length / 2
   const tldraw = { w: 560, h: (560 * TLDRAW.h) / TLDRAW.w }
   const placed = placeLogo(logo, { w: 620, h: 165 })
   const artWidth = (placed.w * logo.art.w) / logo.w
-  const left = (W - tldraw.w - between - artWidth) / 2
   return {
-    gap,
-    tldraw: { x: left, y: (H - tldraw.h) / 2, ...tldraw },
+    tldraw: { x: W / 2 - fromCentre - tldraw.w, y: (H - tldraw.h) / 2, ...tldraw },
     // The placed logo is centred on the shot, so this moves its artwork to the right of the cross.
-    customer: { ...placed, x: placed.x + left + tldraw.w + between - (W - artWidth) / 2 },
+    customer: { ...placed, x: placed.x + fromCentre + artWidth / 2 },
   }
 }
 
@@ -206,8 +209,11 @@ function barSlot(k: number, o: Orbit) {
   return Math.round(wrap(EXIT - angle, 360) / stepOf(o.images)) % o.images
 }
 
-/** A frame leaving the ring: it carries on along the curve until it is above its bar, and drops in as it goes. */
-function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
+/**
+ * A frame leaving the ring: it carries on along the curve until it is above its bar, and drops in as it goes.
+ * `picture` is the size of the image inside. It only ever grows, until it touches down, and then never changes.
+ */
+function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): { rect: Rect; picture: Size } {
   const leaves = leavesAt(slot, o)
   const p = ramp(t, leaves, leaves + T.hopLength, (n) => n)
   const cx = bar.x + bar.w / 2
@@ -215,23 +221,32 @@ function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
   const { rect } = frameAt(k, mix(EXIT, above, Easing.out(Easing.quad)(p)), t, o)
   // Still moving when it touches down, so that the impact has weight.
   const land = Easing.bezier(0.55, 0, 0.75, 0.85)(p)
-  const w = mix(rect.w, bar.w, land)
-  const h = mix(rect.h, bar.h, land)
+  // Grows from its size at the exit, because the ring would make it shrink first as it moves away.
+  const from = frameAt(k, EXIT, t, o).rect
+  const w = mix(from.w, bar.w, land)
+  const h = mix(from.h, bar.h, land)
+  // Keeps its proportions, and ends just large enough to fill the bar at the top of its rebound.
+  const grown = mix(1, Math.max(bar.w / from.w, (bar.h * LANDING.headroom) / from.h), land)
   return {
-    x: mix(rect.x + rect.w / 2, cx, land) - w / 2,
-    y: mix(rect.y + rect.h / 2, bar.y + bar.h / 2, land) - h / 2,
-    w,
-    h,
+    rect: {
+      x: mix(rect.x + rect.w / 2, cx, land) - w / 2,
+      y: mix(rect.y + rect.h / 2, bar.y + bar.h / 2, land) - h / 2,
+      w,
+      h,
+    },
+    picture: { w: from.w * grown, h: from.h * grown },
   }
 }
 
 /** How an image settles once it reaches the row. */
 const LANDING = {
   /** Height lost on impact, before damping. It rebounds past full height, then settles. */
-  squash: 0.3,
+  squash: 0.07,
   /** Seconds per swing, and how quickly the swings die away. */
   period: 0.36,
-  damping: 5.5,
+  damping: 9,
+  /** How much taller than the bar the image is, so that it still fills the bar when it rebounds. */
+  headroom: 1.02,
 }
 
 /** The boxes turn one after another, and always take the same time in total. */
@@ -306,6 +321,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     const orbit = onOrbit(k, t, o)
     let rect = orbit.rect
     let z = 10 + orbit.near * 5
+    let picture: Size | null = null
     let height = 1
     let turn = 0
     /** 0 on the ring, and 1 while this is the large frame in front of tldraw. */
@@ -334,15 +350,15 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(rowLeft + slot * barWidth)
       const bar = { x: left, y: (H - full) / 2, w: Math.round(rowLeft + (slot + 1) * barWidth) - left, h: full }
-      rect = hop(k, bar, slot, t, o)
+      ;({ rect, picture } = hop(k, bar, slot, t, o))
       height = bounceScale(slot, t, o)
       turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
-    // Resize the frame itself, from its bottom edge. The image inside is cropped to cover it, never distorted.
+    // Resize the frame itself, from its bottom edge. The image inside keeps its size and stands on that edge.
     rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
-    return { k, rect, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
+    return { k, rect, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
 

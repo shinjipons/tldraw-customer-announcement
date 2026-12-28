@@ -10,9 +10,8 @@ export interface Box {
   image: ReactNode
 }
 
-/** How dark a face gets when it has turned fully away from the viewer. */
-const SHADE = 0.45
-const SIDE = '#c9ced3'
+/** Same white as the background. No face gets darker or brighter as it turns. */
+const SIDE = '#fff'
 
 const fill = { position: 'absolute', inset: 0 } as const
 
@@ -53,7 +52,6 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
                 Math.abs(turn - n) < 1 ? (
                   <div key={n} style={{ ...face, transform: `rotateX(${90 * n}deg) translateZ(${depth}px)` }}>
                     {content}
-                    <div style={{ ...fill, background: '#000', opacity: SHADE * (1 - Math.cos(((turn - n) * Math.PI) / 2)) }} />
                   </div>
                 ) : null,
               )}

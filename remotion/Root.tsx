@@ -19,9 +19,9 @@ export function Root() {
         customerName: '',
         welcomeText: 'welcomes',
         stage: 'customer' as const,
-        imageCount: 5,
+        imageCount: 4,
         imageRounding: 1,
-        posesPerSecond: 12,
+        posesPerSecond: 60,
         flipRate: 0,
         orbit: {
           centerX: 0.5,
@@ -57,7 +57,7 @@ export function Root() {
           samples: 24,
         },
         boxes: {
-          cameraDistance: 10000,
+          cameraDistance: 20000,
         },
         grid: {
           enabled: true,

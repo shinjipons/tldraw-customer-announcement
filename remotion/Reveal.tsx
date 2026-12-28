@@ -160,6 +160,13 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
   const apart = Math.max(1, Math.floor(pictures / orbit.images))
   const imageOf = (k: number) => (k * apart + Math.floor(poseTime * flipRate + k / orbit.images)) % pictures
 
+  /** The image stands on the bottom edge of its frame, so a frame that changes height covers or uncovers its top. */
+  const pictureIn = ({ k, rect, picture }: (typeof frames)[number]) => (
+    <div style={{ position: 'absolute', left: (rect.w - picture.w) / 2, bottom: 0, width: picture.w, height: picture.h }}>
+      <CustomerImage images={customer.images} index={imageOf(k)} />
+    </div>
+  )
+
   return (
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
@@ -186,7 +193,7 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
       {turning && (
         <LogoBoxes
           cameraDistance={boxes.cameraDistance}
-          boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <CustomerImage images={customer.images} index={imageOf(k)} /> }))}
+          boxes={frames.map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame) }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} stage={stage} listed={box === 0} />,
           ].map((logo) => (box: number) => (
@@ -198,7 +205,8 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
         />
       )}
 
-      {t < T.turnStart && frames.map(({ k, rect, z, radius, cover }) => {
+      {t < T.turnStart && frames.map((frame) => {
+        const { k, rect, z, radius, cover } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
@@ -210,7 +218,7 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff', borderRadius }}>
-              {filled && <CustomerImage images={customer.images} index={imageOf(k)} />}
+              {filled && pictureIn(frame)}
               {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', customerName)} t={t} amount={cover} scale={rect.w / COVER.w} />}
             </div>
             {/* Only empty frames need an outline. */}
