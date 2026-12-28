@@ -17,6 +17,7 @@ export function Root() {
       defaultProps={{
         customerName: 'The Onion',
         stage: 'customer' as const,
+        imageCount: 5,
         posesPerSecond: 12,
         flipRate: 3,
         orbit: {

@@ -1,6 +1,6 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COUNT, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
+import { DRAWN, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Orbit, type Rect } from './layout'
 import { InkEchoes, InkPath } from './InkPath'
 import { CustomerLogo } from './CustomerLogo'
 import { Grid } from './Grid'
@@ -16,6 +16,8 @@ export const revealSchema = z.object({
   customerName: z.string(),
   /** What the bars reveal. */
   stage: z.enum(['customer', 'lockup']),
+  /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
+  imageCount: z.number().min(DRAWN).max(10).step(1),
   /** 12 looks like animation drawn on twos; 60 is fully smooth. The video itself stays at 60 fps. */
   posesPerSecond: z.number().min(6).max(60).step(1),
   /** Images each frame flips through per second. 3, 4 and 6 divide evenly into 12 poses per second. */
@@ -97,9 +99,13 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 type RevealProps = z.infer<typeof revealSchema>
+type SceneProps = Omit<RevealProps, 'orbit' | 'imageCount'> & { orbit: Orbit }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal(props: RevealProps) {
+export function Reveal({ imageCount, ...settings }: RevealProps) {
+  // Studio lets people type any number, so keep it whole and in range.
+  const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
+  const props: SceneProps = { ...settings, orbit: { ...settings.orbit, images } }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const hold = Math.max(1, Math.round(fps / props.posesPerSecond))
@@ -124,7 +130,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
+function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -134,7 +140,9 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
   const showCustomer = t >= TURNED && t < T.returnStart
   const turning = (t >= T.turnStart && t < TURNED) || (t >= T.returnStart && t < RETURNED)
   const frames = layoutFrames(t, orbit, stage)
-  const imageOf = (k: number) => (k * 4 + Math.floor(poseTime * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
+  // From the sixth frame on, 3 more keeps every frame at least two pictures away from the others, so no two ever match.
+  const imageOf = (k: number) =>
+    (k * 4 + 3 * Math.floor(k / 5) + Math.floor(poseTime * flipRate + k / orbit.images)) % PLACEHOLDER_COUNT
 
   return (
     <AbsoluteFill
@@ -157,7 +165,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
       <Welcome />
-      {t >= Math.min(T.growStart, RETURNED) && <TldrawEnding t={t} />}
+      {t >= RETURNED && <TldrawEnding />}
       {showCustomer && <CustomerLogo stage={stage} />}
 
       {turning && (
@@ -166,8 +174,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
           boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <Placeholder index={imageOf(k)} /> }))}
           logos={[
             (box: number) => <CustomerLogo stage={stage} listed={box === 0} />,
-            // Stays at its first size here. It grows in front of the boxes, so they do not cut it off.
-            () => <TldrawEnding t={Math.min(t, T.growStart)} />,
+            () => <TldrawEnding />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
               {grid.enabled && <Grid zoom={grid.zoom} />}
@@ -178,7 +185,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
       )}
 
       {t < T.turnStart && frames.map(({ k, rect, z }) => {
-        const progress = drawn(k, t)
+        const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
@@ -202,7 +209,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
 }
 
 /** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
-function Cursors({ customerName, stage, orbit, hands, showFrameCursors }: RevealProps) {
+function Cursors({ customerName, stage, orbit, hands, showFrameCursors }: SceneProps) {
   const { fps } = useVideoConfig()
   const t = useCurrentFrame() / fps + 0.0005
   const cursors = [

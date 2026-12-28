@@ -30,6 +30,9 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
           const depth = rect.h / 2
           const face = { ...fill, overflow: 'hidden', backfaceVisibility: 'hidden' } as const
           const side = { ...face, right: undefined, width: rect.h, background: SIDE }
+          // Sides only show between boxes at different angles. Drawn anywhere else, they leave a faint line at the seam.
+          const showsSide = (edge: number) =>
+            boxes.some((other) => other.k !== k && Math.abs(other.turn - turn) > 0.01 && (Math.abs(other.rect.x - edge) < 1 || Math.abs(other.rect.x + other.rect.w - edge) < 1))
           return (
             <div
               key={k}
@@ -54,8 +57,8 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
                   </div>
                 ) : null,
               )}
-              <div style={{ ...side, left: rect.w / 2 - depth, transform: `rotateY(90deg) translateZ(${rect.w / 2}px)` }} />
-              <div style={{ ...side, left: rect.w / 2 - depth, transform: `rotateY(-90deg) translateZ(${rect.w / 2}px)` }} />
+              {showsSide(rect.x + rect.w) && <div style={{ ...side, left: rect.w / 2 - depth, transform: `rotateY(90deg) translateZ(${rect.w / 2}px)` }} />}
+              {showsSide(rect.x) && <div style={{ ...side, left: rect.w / 2 - depth, transform: `rotateY(-90deg) translateZ(${rect.w / 2}px)` }} />}
             </div>
           )
         })}

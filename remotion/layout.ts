@@ -16,6 +16,8 @@ export interface Orbit {
   degreesPerSecond: number
   /** 0 keeps the ring flat; 1 gives it full perspective. */
   depth: number
+  /** Images on the ring, and later in the row. At least the three that are drawn. */
+  images: number
 }
 
 export const W = 1920
@@ -25,27 +27,27 @@ export const H = 1080
 const LOGO_FILE = { w: 1223, h: 231 }
 const LOGO_ART = { x: 35, y: 15, w: 1128, h: 179 }
 
-/** Wide logos get five images, medium ones four, and compact ones three. */
-export function imageCount(aspectRatio: number) {
-  if (aspectRatio >= 4) return 5
-  if (aspectRatio >= 2) return 4
-  return 3
-}
-export const COUNT = imageCount(LOGO_ART.w / LOGO_ART.h)
+/** The image count that the timings, the frame sizes and the opening layout were tuned for. */
+const TUNED_FOR = 5
 /** Degrees between neighbours once the ring is complete. */
-const STEP = 360 / COUNT
+const stepOf = (images: number) => 360 / images
 
 /** Frames 0 to 2 are drawn by the cursors and open the clip. Any others appear later. */
-const DRAWN = 3
+export const DRAWN = 3
 const isDrawn = (k: number) => k < DRAWN
-/** Position of each frame around the complete ring: drawn frames stay close to where they began. */
-const DRAWN_PLACES = [0, 1, 2].map((k) => Math.round((k * COUNT) / DRAWN))
-const PLACES = [...DRAWN_PLACES, ...Array.from({ length: COUNT }, (_, i) => i).filter((i) => !DRAWN_PLACES.includes(i))]
+/** Position of frame k around the complete ring: drawn frames stay close to where they began, and the others fill the gaps. */
+function placeOnRing(k: number, images: number) {
+  const drawnPlaces = [0, 1, 2].map((i) => Math.round((i * images) / DRAWN))
+  if (isDrawn(k)) return drawnPlaces[k]
+  return Array.from({ length: images }, (_, i) => i).filter((i) => !drawnPlaces.includes(i))[k - DRAWN]
+}
 
-/** Shape of each frame, relative to a 195 × 165 base. */
+/** Shape of each frame, relative to a 195 × 165 base. Further frames repeat these. */
 const SIZES = [
   [1.5, 1], [1.35, 0.95], [1.4, 1], [1.1, 1.1], [1.3, 0.95],
 ]
+/** Frames shrink when there are more than the ring has room for. */
+const crowding = (images: number) => Math.min(1, Math.sqrt(TUNED_FOR / images))
 /** Large enough to hide the whole tldraw logo. */
 const COVER = { w: 930, h: 560 }
 /**
@@ -68,7 +70,6 @@ export const CUSTOMER: Rect = {
 /** The bars share one row, just wider than whichever logo is wider. */
 const ROW_WIDTH = Math.max(LOGO_ART.w * LOGO_SCALE, TLDRAW.w) + 24
 const ROW_LEFT = (W - ROW_WIDTH) / 2
-const BAR_WIDTH = ROW_WIDTH / COUNT
 
 /** What the bars reveal: the customer alone, or tldraw above the customer with an X between them. */
 export type Stage = 'customer' | 'lockup'
@@ -100,38 +101,46 @@ const EXIT = 48
 const LEAVING = T.gatherLength - T.hopLength
 
 /** Extra speed the ring picks up while it empties, so that the last frame leaves on time. */
-const boost = (speed: number) => (STEP * (COUNT - 1) - speed * LEAVING) / (LEAVING - T.gatherRamp / 2)
+const boost = ({ degreesPerSecond, images }: Orbit) =>
+  (stepOf(images) * (images - 1) - degreesPerSecond * LEAVING) / (LEAVING - T.gatherRamp / 2)
 
 /** Degrees turned since the orbit began: easing up to full speed, then faster still as the ring empties into the row. */
-function turned(t: number, speed: number) {
+function turned(t: number, o: Orbit) {
+  const speed = o.degreesPerSecond
   const s = Math.max(0, t - T.orbitStart)
   const cruising = speed * (s < T.orbitRamp ? (s * s) / (2 * T.orbitRamp) : s - T.orbitRamp / 2)
   const g = Math.max(0, t - T.gatherStart)
-  return cruising + boost(speed) * (g < T.gatherRamp ? (g * g) / (2 * T.gatherRamp) : g - T.gatherRamp / 2)
+  return cruising + boost(o) * (g < T.gatherRamp ? (g * g) / (2 * T.gatherRamp) : g - T.gatherRamp / 2)
 }
 
 /** When the frame in this slot reaches the exit. Neighbours are one step apart, so they arrive one after another. */
-function leavesAt(slot: number, speed: number) {
-  const distance = STEP * slot
-  const extra = boost(speed)
+function leavesAt(slot: number, o: Orbit) {
+  const speed = o.degreesPerSecond
+  const distance = stepOf(o.images) * slot
+  const extra = boost(o)
   const steady = (distance + (extra * T.gatherRamp) / 2) / (speed + extra)
   if (steady >= T.gatherRamp) return T.gatherStart + steady
   const a = extra / (2 * T.gatherRamp)
   return T.gatherStart + (Math.abs(a) < 1e-6 ? distance / speed : (Math.sqrt(speed * speed + 4 * a * distance) - speed) / (2 * a))
 }
 
+const wrap = (degrees: number, by: number) => ((degrees % by) + by) % by
+/** The same angle moved by whole steps to be as close to 0 as possible. */
+const nearest = (degrees: number, step: number) => wrap(degrees + step / 2, step) - step / 2
+
+/** Starting angle of the ring. It does not depend on the number of images, so the opening always looks the same. */
+const startAngle = (o: Orbit) => nearest(EXIT - turned(T.gatherStart, o), stepOf(TUNED_FOR))
+
+const travelled = (t: number, o: Orbit) => startAngle(o) + turned(t, o)
+
 /** Drawn frames open evenly spaced, then shuffle along to make room for the new ones. */
-function place(k: number, t: number) {
-  const settled = STEP * PLACES[k]
+function place(k: number, t: number, o: Orbit) {
+  const step = stepOf(o.images)
+  // One frame has to reach the exit exactly at gatherStart, whatever the number of images.
+  const settled = step * placeOnRing(k, o.images) + nearest(EXIT - travelled(T.gatherStart, o), step)
   if (!isDrawn(k)) return settled
   return mix((360 / DRAWN) * k, settled, ramp(t, T.spawnStart, T.coverOut, Easing.inOut(Easing.cubic)))
 }
-
-const wrap = (degrees: number, by: number) => ((degrees % by) + by) % by
-/** Starting angle of the ring: a frame has to reach the exit exactly at gatherStart, and the pen starts as close to the right as that allows. */
-const startAngle = (speed: number) => wrap(EXIT - turned(T.gatherStart, speed) + STEP / 2, STEP) - STEP / 2
-
-const travelled = (t: number, speed: number) => startAngle(speed) + turned(t, speed)
 
 /** The ring is drawn flat and tips into 3D as it starts to spin. */
 const tipped = (t: number) => ramp(t, T.orbitStart, T.orbitStart + T.tipLength, Easing.inOut(Easing.cubic))
@@ -154,16 +163,19 @@ export function onRing(degrees: number, t: number, o: Orbit, push = 0) {
 }
 
 /** Frame k on the ring at time t. Anticlockwise on screen. Frames at the bottom are nearest, so they are largest. */
-const onOrbit = (k: number, t: number, o: Orbit) => frameAt(k, place(k, t) + travelled(t, o.degreesPerSecond), t, o)
+const onOrbit = (k: number, t: number, o: Orbit) => frameAt(k, place(k, t, o) + travelled(t, o), t, o)
 
 /** Frame k at any angle of the ring. */
 function frameAt(k: number, degrees: number, t: number, o: Orbit) {
   const angle = (degrees * Math.PI) / 180
   const near = -Math.sin(angle)
   const { x: cx, y: cy, zoom } = onRing(degrees, t, o)
-  const scale = mix(1 + 0.32 * near, zoom, o.depth * tipped(t))
-  const w = 195 * SIZES[k][0] * scale
-  const h = 165 * SIZES[k][1] * scale
+  const [wide, tall] = SIZES[k % SIZES.length]
+  // Shrinks behind the large frame, while the others spawn.
+  const fit = mix(1, crowding(o.images), ramp(t, T.spawnStart, T.coverOut, Easing.inOut(Easing.cubic)))
+  const scale = mix(1 + 0.32 * near, zoom, o.depth * tipped(t)) * fit
+  const w = 195 * wide * scale
+  const h = 165 * tall * scale
   return { rect: { x: cx - w / 2, y: cy - h / 2, w, h }, near }
 }
 
@@ -172,13 +184,13 @@ function frameAt(k: number, degrees: number, t: number, o: Orbit) {
  * lands on the far left, and each one behind it lands to the right of the last.
  */
 function barSlot(k: number, o: Orbit) {
-  const angle = place(k, T.gatherStart) + travelled(T.gatherStart, o.degreesPerSecond)
-  return Math.round(wrap(EXIT - angle, 360) / STEP) % COUNT
+  const angle = place(k, T.gatherStart, o) + travelled(T.gatherStart, o)
+  return Math.round(wrap(EXIT - angle, 360) / stepOf(o.images)) % o.images
 }
 
 /** A frame leaving the ring: it carries on along the curve until it is above its bar, and drops in as it goes. */
 function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): Rect {
-  const leaves = leavesAt(slot, o.degreesPerSecond)
+  const leaves = leavesAt(slot, o)
   const p = ramp(t, leaves, leaves + T.hopLength, (n) => n)
   const cx = bar.x + bar.w / 2
   const above = (Math.acos((cx - W * o.centerX) / (W * o.radiusX)) * 180) / Math.PI
@@ -204,23 +216,26 @@ const LANDING = {
   damping: 5.5,
 }
 
-const turnsAt = (slot: number) => T.turnStart + slot * T.turnStagger
+/** The boxes turn one after another, and always take the same time in total. */
+const staggerOf = (slot: number, o: Orbit) => (T.turnSpread * slot) / (o.images - 1)
+
+const turnsAt = (slot: number, o: Orbit) => T.turnStart + staggerOf(slot, o)
 
 const quarter = (t: number, from: number) => ramp(t, from, from + T.turnLength, Easing.bezier(0.6, 0, 0.25, 1))
 
 /** Quarter turns made by the box in this slot: 0 shows its image, 1 the customer logo, and 2 the semicolon tile. */
-const turnOf = (slot: number, t: number) => quarter(t, turnsAt(slot)) + quarter(t, T.returnStart + slot * T.turnStagger)
+const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o)) + quarter(t, T.returnStart + staggerOf(slot, o))
 
-const LAST_TURN = (COUNT - 1) * T.turnStagger + T.turnLength
+const LAST_TURN = T.turnSpread + T.turnLength
 /** When the whole customer logo has been revealed, and later the semicolon tile. */
 export const TURNED = T.turnStart + LAST_TURN
 export const RETURNED = T.returnStart + LAST_TURN
 
 /** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
-function bounceScale(slot: number, t: number, speed: number) {
-  const since = Math.max(0, t - leavesAt(slot, speed) - T.hopLength)
+function bounceScale(slot: number, t: number, o: Orbit) {
+  const since = Math.max(0, t - leavesAt(slot, o) - T.hopLength)
   // It has to stand still by the time it turns, so that every box has the same height.
-  const calm = ramp(t, turnsAt(slot) - 0.2, turnsAt(slot), (n) => n)
+  const calm = ramp(t, turnsAt(slot, o) - 0.2, turnsAt(slot, o), (n) => n)
   return 1 - (1 - calm) * LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
 }
 
@@ -231,7 +246,7 @@ const OVERLAP = 13
 function inkPoint(degrees: number, t: number, o: Orbit) {
   const a = (degrees * Math.PI) / 180
   // The hand drifts inwards, so the two ends of the loop miss each other.
-  const drift = 11 - (22 * (degrees - travelled(0, o.degreesPerSecond))) / 360
+  const drift = 11 - (22 * (degrees - travelled(0, o))) / 360
   const wobble = 5 * Math.sin(2 * a + 0.6) + 3 * Math.sin(3 * a + 2.1) + 1.6 * Math.sin(7 * a)
   const point = onRing(degrees, t, o, drift + wobble)
   return {
@@ -245,7 +260,7 @@ function inkPoint(degrees: number, t: number, o: Orbit) {
 /** The ink on screen at time t. The pen pulls the head around, and later the tail chases it until nothing is left. */
 export function inkPoints(t: number, o: Orbit) {
   if (t < T.pathStart || t >= T.eraseStart + T.eraseLength) return []
-  const first = travelled(0, o.degreesPerSecond)
+  const first = travelled(0, o)
   const head = first + penProgress(t) * (360 + OVERLAP)
   const tail = first + eraseProgress(t) * (360 + OVERLAP)
   const count = Math.max(2, Math.ceil((head - tail) / 2))
@@ -256,11 +271,17 @@ const eraseProgress = (t: number) => ramp(t, T.eraseStart, T.eraseStart + T.eras
 const penProgress = (t: number) => ramp(t, T.pathStart, T.pathStart + T.pathLength, Easing.bezier(0.4, 0.1, 0.45, 1))
 
 /** Undrawn frames burst out from behind the large frame, one after another. */
-const spawnTime = (k: number) => T.spawnStart + (k - DRAWN) * T.spawnStagger
+function spawnTime(k: number, images: number) {
+  const spawned = images - DRAWN
+  // They all have to come out while the large frame is still there to hide them.
+  const stagger = Math.min(T.spawnStagger, T.spawnSpread / Math.max(1, spawned - 1))
+  return T.spawnStart + (k - DRAWN) * stagger
+}
 
 export function layoutFrames(t: number, o: Orbit, stage: Stage) {
   const full = BAR_HEIGHT[stage]
-  return Array.from({ length: COUNT }, (_, k) => {
+  const barWidth = ROW_WIDTH / o.images
+  return Array.from({ length: o.images }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
     let rect = orbit.rect
@@ -269,7 +290,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     let turn = 0
 
     if (!isDrawn(k)) {
-      const out = ramp(t, spawnTime(k), spawnTime(k) + T.spawnLength, Easing.out(Easing.back(1.1)))
+      const out = ramp(t, spawnTime(k, o.images), spawnTime(k, o.images) + T.spawnLength, Easing.out(Easing.back(1.1)))
       rect = mixRect({ x: W / 2 - rect.w / 4, y: H / 2 - rect.h / 4, w: rect.w / 2, h: rect.h / 2 }, rect, out)
     }
 
@@ -282,13 +303,13 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       if (amount > 0) z = 30
     }
 
-    if (t > leavesAt(slot, o.degreesPerSecond)) {
+    if (t > leavesAt(slot, o)) {
       // Whole pixels, so nothing shows through between neighbours.
-      const left = Math.round(ROW_LEFT + slot * BAR_WIDTH)
-      const bar = { x: left, y: (H - full) / 2, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: full }
+      const left = Math.round(ROW_LEFT + slot * barWidth)
+      const bar = { x: left, y: (H - full) / 2, w: Math.round(ROW_LEFT + (slot + 1) * barWidth) - left, h: full }
       rect = hop(k, bar, slot, t, o)
-      height = bounceScale(slot, t, o.degreesPerSecond)
-      turn = turnOf(slot, t)
+      height = bounceScale(slot, t, o)
+      turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
@@ -299,8 +320,8 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
 }
 
 /** How much of frame k is visible: dragged out by its cursor from 0 to 1, or there at once when it spawns. */
-export function drawn(k: number, t: number) {
-  if (!isDrawn(k)) return t >= spawnTime(k) ? 1 : 0
+export function drawn(k: number, t: number, o: Orbit) {
+  if (!isDrawn(k)) return t >= spawnTime(k, o.images) ? 1 : 0
   const start = T.drawStarts[k]
   return ramp(t, start, start + T.drawLength, Easing.bezier(0.45, 0, 0.15, 1))
 }
@@ -311,12 +332,12 @@ export function drawn(k: number, t: number) {
  */
 export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand' } {
   const { rect } = onOrbit(k, 0, o)
-  const angle = ((place(k, 0) + travelled(0, o.degreesPerSecond)) * Math.PI) / 180
+  const angle = ((place(k, 0, o) + travelled(0, o)) * Math.PI) / 180
   const outside = { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
   const start = T.drawStarts[k]
   const end = start + T.drawLength
   if (k === 0 && t < start) {
-    const first = travelled(0, o.degreesPerSecond)
+    const first = travelled(0, o)
     const pen = inkPoint(first + penProgress(t) * (360 + OVERLAP), t, o)
     const arrive = ramp(t, T.cursorsIn, T.pathStart, Easing.out(Easing.cubic))
     const lift = ramp(t, T.pathStart + T.pathLength, start, Easing.inOut(Easing.cubic))
@@ -330,7 +351,7 @@ export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number
     const p = ramp(t, start - 0.42, start - 0.04, Easing.inOut(Easing.cubic))
     return { x: mix(outside.x, rect.x, p), y: mix(outside.y, rect.y, p), tool: p === 1 ? 'frame' : 'pointer' }
   }
-  const p = drawn(k, t)
+  const p = drawn(k, t, o)
   const leaving = ramp(t, end + 0.06, end + 0.06 + T.cursorsOut, Easing.in(Easing.cubic))
   return {
     x: mix(rect.x + rect.w * p, outside.x, leaving),
@@ -343,7 +364,7 @@ export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number
 export function penAt(t: number, o: Orbit): ReturnType<typeof cursorAt> {
   const inked = T.pathStart + T.pathLength
   if (t < inked) return cursorAt(0, t, o)
-  const from = inkPoint(travelled(0, o.degreesPerSecond) + 360 + OVERLAP, t, o)
+  const from = inkPoint(travelled(0, o) + 360 + OVERLAP, t, o)
   const to = cursorAt(0, 0, o)
   const p = ramp(t, inked, inked + T.cursorsOut, Easing.in(Easing.cubic))
   return { x: mix(from.x, to.x, p), y: mix(from.y, to.y, p), tool: 'pen' }
@@ -354,7 +375,7 @@ export const HAND = 1
 
 /** Off screen, straight out from where frame k is at time t. */
 function outsideOf(k: number, t: number, o: Orbit) {
-  const angle = ((place(k, t) + travelled(t, o.degreesPerSecond)) * Math.PI) / 180
+  const angle = ((place(k, t, o) + travelled(t, o)) * Math.PI) / 180
   return { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
 }
 
@@ -411,8 +432,8 @@ const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
  * Returns null when it has nothing to throw yet.
  */
 export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<typeof cursorAt> | null {
-  const first = Array.from({ length: COUNT }, (_, k) => k).find((k) => barSlot(k, o) === 0) ?? 0
-  const grab = leavesAt(0, o.degreesPerSecond) - GRAB_EARLY
+  const first = Array.from({ length: o.images }, (_, k) => k).find((k) => barSlot(k, o) === 0) ?? 0
+  const grab = leavesAt(0, o) - GRAB_EARLY
   const release = grab + GRAB_EARLY + CARRY
   const arrives = grab - T.cursorsOut
 

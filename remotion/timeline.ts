@@ -36,6 +36,8 @@ export const T = {
   /** Any other frames burst out from behind it while it is at full size. */
   spawnStart: 2.72,
   spawnStagger: 0.08,
+  /** The last one appears no later than this after the first. */
+  spawnSpread: 0.2,
   spawnLength: 0.4,
 
   /** The ink's tail chases its head around the loop until the line is gone. */
@@ -52,12 +54,10 @@ export const T = {
 
   /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. */
   turnStart: 4.4,
-  turnStagger: 0.09,
+  /** From the first box starting to turn to the last one starting. */
+  turnSpread: 0.36,
   turnLength: 0.56,
 
   /** The boxes turn once more in the same way, from the customer logo to the semicolon tile, just in time for the loop. */
-  returnStart: 6.85,
-
-  /** The tile comes off the boxes and grows from here to the end of the clip. The box in the middle has to have turned by now. */
-  growStart: 7.6,
+  returnStart: 7,
 } as const
