@@ -42,6 +42,10 @@ export function Root() {
           shutterAngle: 40,
           samples: 24,
         },
+        grid: {
+          enabled: true,
+          zoom: 1,
+        },
         hands: {
           throwImages: true,
           shadow: 0.3,

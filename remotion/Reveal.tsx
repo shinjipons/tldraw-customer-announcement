@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
 import { InkPath } from './InkPath'
 import { CustomerLogo } from './CustomerLogo'
+import { Grid } from './Grid'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
 import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
@@ -49,6 +50,12 @@ export const revealSchema = z.object({
     /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
     samples: z.number().min(2).max(64).step(1),
   }),
+  /** The dotted grid of the tldraw canvas, behind everything. */
+  grid: z.object({
+    enabled: z.boolean(),
+    /** 1 is 100% in tldraw. The dots spread out as this grows, and finer ones fade in between them. */
+    zoom: z.number().min(0.1).max(8).step(0.05),
+  }),
   hands: z.object({
     /** The hand throws the large frame over tldraw, and the first image into the row. Otherwise it only spins the ring. */
     throwImages: z.boolean(),
@@ -94,7 +101,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ stage, flipRate, orbit, ink, showOrbitPath, pose }: RevealProps & { pose: number }) {
+function Scene({ stage, flipRate, orbit, ink, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -107,6 +114,7 @@ function Scene({ stage, flipRate, orbit, ink, showOrbitPath, pose }: RevealProps
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
     >
+      {grid.enabled && <Grid zoom={grid.zoom} />}
       {showOrbitPath && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
           <polygon
