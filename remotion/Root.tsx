@@ -37,6 +37,16 @@ export function Root() {
             y2: 1,
           },
         },
+        echo: {
+          enabled: true,
+          count: 4,
+          delay: 0.08,
+          scaleStart: 1,
+          scaleEnd: 0.8,
+          fade: 0.55,
+          originX: 0.495,
+          originY: 0.72,
+        },
         motionBlur: {
           enabled: false,
           shutterAngle: 40,

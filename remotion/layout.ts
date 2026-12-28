@@ -87,7 +87,7 @@ const STAGES = {
 const BAR_HEIGHTS = [310, 268, 352, 285, 330]
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
+export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
   interpolate(t, [from, to], [0, 1], { ...clamp, easing })
 export const mix = (a: number, b: number, p: number) => a + (b - a) * p
 const mixRect = (a: Rect, b: Rect, p: number): Rect => ({

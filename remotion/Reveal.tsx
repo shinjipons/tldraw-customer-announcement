@@ -1,7 +1,7 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
 import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
-import { InkPath } from './InkPath'
+import { InkEchoes, InkPath } from './InkPath'
 import { CustomerLogo } from './CustomerLogo'
 import { Grid } from './Grid'
 import { Opening } from './Opening'
@@ -42,6 +42,22 @@ export const revealSchema = z.object({
       y2: z.number().min(0).max(1).step(0.05),
     }),
   }),
+  /** Fainter copies of the drawn ellipse that follow it and shrink towards a point. */
+  echo: z.object({
+    enabled: z.boolean(),
+    count: z.number().min(1).max(12).step(1),
+    /** Seconds each copy runs behind the one before it. */
+    delay: z.number().min(0).max(0.3).step(0.01),
+    /** Size of each copy relative to the one before it, when the ellipse starts being drawn. Above 1, copies are larger. */
+    scaleStart: z.number().min(0.3).max(1.5).step(0.01),
+    /** The same when the ellipse is gone. The size moves from start to end the whole time in between. */
+    scaleEnd: z.number().min(0.3).max(1.5).step(0.01),
+    /** Opacity of each copy, relative to the one before it. */
+    fade: z.number().min(0.1).max(1).step(0.05),
+    /** The point the copies shrink towards. 0 to 1 spans the frame, and the point may lie outside it. */
+    originX: z.number().min(-0.5).max(1.5).step(0.005),
+    originY: z.number().min(-0.5).max(1.5).step(0.005),
+  }),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
@@ -62,6 +78,7 @@ export const revealSchema = z.object({
     /** Strength of the soft shadow below the hand. 0 removes it. */
     shadow: z.number().min(0).max(1).step(0.05),
   }),
+  /** Guides for the ring and for the point the echoes shrink towards. */
   showOrbitPath: z.boolean(),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
   showFrameCursors: z.boolean(),
@@ -101,7 +118,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ stage, flipRate, orbit, ink, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
+function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -121,9 +138,13 @@ function Scene({ stage, flipRate, orbit, ink, grid, showOrbitPath, pose }: Revea
             points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')}
             fill="none" stroke="#ff7556" strokeWidth={3} strokeDasharray="14 12"
           />
+          {echo.enabled && (
+            <path d={`M${echo.originX * W - 24} ${echo.originY * H}h48m-24 -24v48`} stroke="#ff7556" strokeWidth={4} />
+          )}
         </svg>
       )}
 
+      {echo.enabled && <InkEchoes t={poseTime} orbit={orbit} ink={ink} echo={echo} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
       <Welcome />
