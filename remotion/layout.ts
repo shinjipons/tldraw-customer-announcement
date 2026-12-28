@@ -49,8 +49,8 @@ const SIZES = [
 ]
 /** Frames shrink when there are more than the ring has room for. */
 const crowding = (images: number) => Math.min(1, Math.sqrt(TUNED_FOR / images))
-/** The large frame that hides the tldraw logo. It fills most of the shot, and its message scales with its width. */
-export const COVER = { w: 1440, h: 866 }
+/** The large frame that hides the tldraw logo. Its message scales with its width. */
+export const COVER = { w: 1224, h: 736 }
 /**
  * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
  * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
@@ -69,7 +69,7 @@ function placeLogo({ w, h, art }: Logo, space: { w: number; h: number; top?: num
 }
 
 /** The customer on its own, and below the X in the lockup. */
-export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 840, h: 220 })
+export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 1240, h: 380 })
 export const logoInLockup = (logo: Logo) => placeLogo(logo, { w: 840, h: 155, top: 647 })
 
 /** The cross between the logos in the row. */
@@ -101,7 +101,7 @@ export const LOCKUP = {
 }
 
 /** Every bar has the same height, tall enough to hide everything behind it, and is centred in the shot. */
-const BAR_HEIGHT = { customer: 300, lockup: 600 }
+const BAR_HEIGHT = { customer: 460, lockup: 600 }
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
