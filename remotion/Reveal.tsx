@@ -18,6 +18,8 @@ export const revealSchema = z.object({
   stage: z.enum(['customer', 'lockup']),
   /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
   imageCount: z.number().min(DRAWN).max(10).step(1),
+  /** Corner rounding of the images while they circle: 0 keeps them square, and 1 matches the semicolon tile. They are always square in the row. */
+  imageRounding: z.number().min(0).max(2).step(0.05),
   /** 12 looks like animation drawn on twos; 60 is fully smooth. The video itself stays at 60 fps. */
   posesPerSecond: z.number().min(6).max(60).step(1),
   /** Images each frame flips through per second. 3, 4 and 6 divide evenly into 12 poses per second. */
@@ -130,7 +132,7 @@ export function Reveal({ imageCount, ...settings }: RevealProps) {
   )
 }
 
-function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
+function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -184,22 +186,23 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
         />
       )}
 
-      {t < T.turnStart && frames.map(({ k, rect, z }) => {
+      {t < T.turnStart && frames.map(({ k, rect, z, radius }) => {
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
+        const borderRadius = radius * imageRounding
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
           <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10) }}>
             {!filled && progress === 1 && (
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}
-            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff' }}>
+            <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff', borderRadius }}>
               {filled && <Placeholder index={imageOf(k)} />}
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && (
-              <div style={{ position: 'absolute', inset: 0, boxShadow: `inset 0 0 0 ${progress < 1 ? 3 : 2}px ${progress < 1 ? BLUE : INK}` }} />
+              <div style={{ position: 'absolute', inset: 0, borderRadius, boxShadow: `inset 0 0 0 ${progress < 1 ? 3 : 2}px ${progress < 1 ? BLUE : INK}` }} />
             )}
           </div>
         )

@@ -18,6 +18,7 @@ export function Root() {
         customerName: 'The Onion',
         stage: 'customer' as const,
         imageCount: 5,
+        imageRounding: 1,
         posesPerSecond: 12,
         flipRate: 3,
         orbit: {

@@ -278,6 +278,9 @@ function spawnTime(k: number, images: number) {
   return T.spawnStart + (k - DRAWN) * stagger
 }
 
+/** Corner radius of the semicolon tile, relative to its shorter side. */
+const TILE_RADIUS = 29.7333 / 228.773
+
 export function layoutFrames(t: number, o: Orbit, stage: Stage) {
   const full = BAR_HEIGHT[stage]
   const barWidth = ROW_WIDTH / o.images
@@ -288,6 +291,11 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     let z = 10 + orbit.near * 5
     let height = 1
     let turn = 0
+    // Square when drawn, as round as the semicolon tile on the ring, and square again on landing in the row.
+    const leaves = leavesAt(slot, o)
+    const round =
+      ramp(t, T.orbitStart, T.orbitStart + T.tipLength, Easing.inOut(Easing.cubic)) -
+      ramp(t, leaves, leaves + T.hopLength, Easing.inOut(Easing.quad))
 
     if (!isDrawn(k)) {
       const out = ramp(t, spawnTime(k, o.images), spawnTime(k, o.images) + T.spawnLength, Easing.out(Easing.back(1.1)))
@@ -303,7 +311,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       if (amount > 0) z = 30
     }
 
-    if (t > leavesAt(slot, o)) {
+    if (t > leaves) {
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(ROW_LEFT + slot * barWidth)
       const bar = { x: left, y: (H - full) / 2, w: Math.round(ROW_LEFT + (slot + 1) * barWidth) - left, h: full }
@@ -315,7 +323,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     }
     // Resize the frame itself, from its bottom edge. The image inside is cropped to cover it, never distorted.
     rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
-    return { k, rect, z, turn }
+    return { k, rect, z, turn, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
 
