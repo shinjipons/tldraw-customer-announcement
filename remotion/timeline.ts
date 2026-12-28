@@ -15,6 +15,8 @@ export const T = {
   handIn: 1.45,
   handGrab: 1.85,
   handRelease: 2.4,
+  /** When the hand throws images, it holds on until here and flings its frame over tldraw. */
+  throwCover: 2.74,
 
   orbitStart: 1.98,
   orbitRamp: 0.4,

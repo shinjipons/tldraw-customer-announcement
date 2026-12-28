@@ -388,3 +388,62 @@ export function handAt(t: number, o: Orbit, drawsFrame: boolean): ReturnType<typ
     tool: t >= T.handGrab && t < T.handRelease + 0.1 ? 'hand' : 'pointer',
   }
 }
+
+interface Point {
+  x: number
+  y: number
+}
+
+/** When the hand lets go of the image it carries into the row, in seconds after the image leaves the ring. */
+const CARRY = T.hopLength * 0.5
+/** The hand takes hold just before the image leaves the ring. */
+const GRAB_EARLY = 0.06
+
+/** Moves from a to b, leaving and arriving at the given velocities, so a hand follows through after a throw. */
+function glide(a: Point, va: Point, b: Point, vb: Point, seconds: number, elapsed: number): Point {
+  const u = Math.min(1, Math.max(0, elapsed / seconds))
+  const axis = (p0: number, v0: number, p1: number, v1: number) =>
+    (2 * u ** 3 - 3 * u ** 2 + 1) * p0 + (u ** 3 - 2 * u ** 2 + u) * v0 * seconds + (3 * u ** 2 - 2 * u ** 3) * p1 + (u ** 3 - u ** 2) * v1 * seconds
+  return { x: axis(a.x, va.x, b.x, vb.x), y: axis(a.y, va.y, b.y, vb.y) }
+}
+
+const STILL: Point = { x: 0, y: 0 }
+const speedOf = (at: (t: number) => Point, t: number): Point => {
+  const [a, b] = [at(t - 0.02), at(t)]
+  return { x: (b.x - a.x) / 0.02, y: (b.y - a.y) / 0.02 }
+}
+
+/** Where a hand holds frame k. */
+const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
+  const { rect } = layoutFrames(t, o, stage)[k]
+  return { x: rect.x + rect.w * 0.6, y: rect.y + rect.h * 0.6 }
+}
+
+/**
+ * The customer's hand when it throws images. It flings the large frame over the tldraw logo, and later comes
+ * back to throw the first image into the row. The rest follow by themselves.
+ * Returns null when it has nothing to throw yet.
+ */
+export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<typeof cursorAt> | null {
+  const first = Array.from({ length: COUNT }, (_, k) => k).find((k) => barSlot(k, o) === 0) ?? 0
+  const grab = leavesAt(0, o.degreesPerSecond) - GRAB_EARLY
+  const release = grab + GRAB_EARLY + CARRY
+  const arrives = grab - T.cursorsOut
+
+  if (t < arrives) {
+    if (coverIndex(o) !== HAND || t < T.handGrab) return null
+    const grip = gripOn(HAND, o, stage)
+    if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
+    const since = t - T.throwCover
+    const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: W + 200, y: 700 }, STILL, T.cursorsOut, since)
+    return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
+  }
+
+  const grip = gripOn(first, o, stage)
+  if (t < grab) return { ...glide({ x: W + 200, y: 330 }, STILL, grip(grab), speedOf(grip, grab), T.cursorsOut, t - arrives), tool: 'pointer' }
+  if (t < release) return { ...grip(t), tool: 'hand' }
+  // It leaves over the top, clear of the images that come next.
+  const since = t - release
+  const out = glide(grip(release), speedOf(grip, release), { x: 820, y: -220 }, STILL, T.cursorsOut, since)
+  return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
+}

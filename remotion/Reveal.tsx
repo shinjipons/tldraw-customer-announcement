@@ -1,6 +1,6 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, type Rect } from './layout'
+import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
 import { InkPath } from './InkPath'
 import { CustomerLogo } from './CustomerLogo'
 import { Opening } from './Opening'
@@ -48,6 +48,12 @@ export const revealSchema = z.object({
     shutterAngle: z.number().min(0).max(360).step(10),
     /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
     samples: z.number().min(2).max(64).step(1),
+  }),
+  hands: z.object({
+    /** The hand throws the large frame over tldraw, and the first image into the row. Otherwise it only spins the ring. */
+    throwImages: z.boolean(),
+    /** Strength of the soft shadow below the hand. 0 removes it. */
+    shadow: z.number().min(0).max(1).step(0.05),
   }),
   showOrbitPath: z.boolean(),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
@@ -142,7 +148,7 @@ function Scene({ stage, flipRate, orbit, ink, showOrbitPath, pose }: RevealProps
 }
 
 /** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
-function Cursors({ customerName, orbit, showFrameCursors }: RevealProps) {
+function Cursors({ customerName, stage, orbit, hands, showFrameCursors }: RevealProps) {
   const { fps } = useVideoConfig()
   const t = useCurrentFrame() / fps + 0.0005
   const cursors = [
@@ -156,10 +162,12 @@ function Cursors({ customerName, orbit, showFrameCursors }: RevealProps) {
       {cursors.map((c, i) => {
         if (!showFrameCursors && i !== 0 && i !== HAND) return null
         const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)
-        const p = i === HAND ? handAt(t, orbit, showFrameCursors) : own
+        const thrower = hands.throwImages && i === HAND ? throwingHandAt(t, orbit, stage) : null
+        const p = thrower ?? (i === HAND ? handAt(t, orbit, showFrameCursors) : own)
+        const shadow = p.tool === 'hand' && hands.shadow > 0 ? `drop-shadow(0 12px 9px rgba(0, 0, 0, ${hands.shadow}))` : undefined
         return (
           <div key={i} style={{ position: 'absolute', left: p.x, top: p.y, zIndex: 1000 }}>
-            {p.tool !== 'frame' && <ToolIcon tool={p.tool} />}
+            {p.tool !== 'frame' && <div style={{ filter: shadow }}><ToolIcon tool={p.tool} /></div>}
             {p.tool === 'frame' && (
               <svg width="42" height="42" style={{ position: 'absolute', left: -21, top: -21 }}>
                 <path d="M21 0V42M0 21H42" stroke={c.color} strokeWidth="4" />

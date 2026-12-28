@@ -42,6 +42,10 @@ export function Root() {
           shutterAngle: 40,
           samples: 24,
         },
+        hands: {
+          throwImages: true,
+          shadow: 0.3,
+        },
         showOrbitPath: false,
         showFrameCursors: false,
       }}
