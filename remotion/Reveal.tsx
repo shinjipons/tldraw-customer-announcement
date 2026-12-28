@@ -92,7 +92,7 @@ export const revealSchema = z.object({
     zoom: z.number().min(0.1).max(8).step(0.05),
   }),
   hands: z.object({
-    /** The hand throws the large frame over tldraw, and the first image into the row. Otherwise it only spins the ring. */
+    /** The hand throws the large frame over tldraw. Otherwise it only spins the ring. */
     throwImages: z.boolean(),
     /** Strength of the soft shadow below the hand. 0 removes it. */
     shadow: z.number().min(0).max(1).step(0.05),

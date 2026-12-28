@@ -473,11 +473,6 @@ interface Point {
   y: number
 }
 
-/** How far into its drop the hand lets go of the image it carries. */
-const CARRY = 0.4
-/** The hand takes hold just before the ring speeds up. */
-const GRAB_EARLY = 0.06
-
 /** Moves from a to b, leaving and arriving at the given velocities, so a hand follows through after a throw. */
 function glide(a: Point, va: Point, b: Point, vb: Point, seconds: number, elapsed: number): Point {
   const u = Math.min(1, Math.max(0, elapsed / seconds))
@@ -499,37 +494,14 @@ const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
 }
 
 /**
- * The customer's hand when it throws images. It flings the large frame over the tldraw logo, and later comes
- * back to throw the first image into the row. The rest follow by themselves.
- * Returns null when it has nothing to throw yet.
+ * The customer's hand when it throws the large frame over the tldraw logo. It leaves to the right and stays away:
+ * the images go into the row by themselves. Returns null when it has nothing to throw yet.
  */
 export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<typeof cursorAt> | null {
-  const first = Array.from({ length: o.images }, (_, k) => k).find((k) => barSlot(k, o) === 0) ?? 0
-  const grab = T.gatherStart - GRAB_EARLY
-  const { leaves, lands } = dropOf(first, 0, o)
-  const release = mix(leaves, lands, CARRY)
-  const arrives = grab - T.cursorsOut
-
-  if (t < arrives) {
-    if (t < T.handGrab) return null
-    const grip = gripOn(HAND, o, stage)
-    if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
-    const since = t - T.throwCover
-    const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: W + 200, y: 700 }, STILL, T.cursorsOut, since)
-    return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
-  }
-
-  const grip = gripOn(first, o, stage)
-  if (t < grab) return { ...glide({ x: W + 200, y: 330 }, STILL, grip(grab), speedOf(grip, grab), T.cursorsOut, t - arrives), tool: 'pointer' }
-  if (t < release) return { ...grip(t), tool: 'hand' }
-  // It follows through in one sweep, curving down and out past the left edge.
-  const since = t - release
-  const thrown = speedOf(grip, release)
-  const exit: Point = { x: -260, y: 900 }
-  const exitSpeed: Point = { x: -2000, y: 2640 }
-  const seconds = 0.5
-  const past = Math.max(0, since - seconds)
-  const out = glide(grip(release), { x: thrown.x, y: thrown.y * 0.3 }, exit, exitSpeed, seconds, since)
-  // It keeps going after the curve ends, so a long name label also clears the frame.
-  return { x: out.x + exitSpeed.x * past, y: out.y + exitSpeed.y * past, tool: 'hand' }
+  if (t < T.handGrab) return null
+  const grip = gripOn(HAND, o, stage)
+  if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
+  const since = t - T.throwCover
+  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: W + 200, y: 700 }, STILL, T.cursorsOut, since)
+  return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
 }
