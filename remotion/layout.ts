@@ -442,8 +442,14 @@ export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<ty
   const grip = gripOn(first, o, stage)
   if (t < grab) return { ...glide({ x: W + 200, y: 330 }, STILL, grip(grab), speedOf(grip, grab), T.cursorsOut, t - arrives), tool: 'pointer' }
   if (t < release) return { ...grip(t), tool: 'hand' }
-  // It leaves over the top, clear of the images that come next.
+  // It follows through in one sweep, curving down and out past the left edge.
   const since = t - release
-  const out = glide(grip(release), speedOf(grip, release), { x: 820, y: -220 }, STILL, T.cursorsOut, since)
-  return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
+  const thrown = speedOf(grip, release)
+  const exit: Point = { x: -260, y: 900 }
+  const exitSpeed: Point = { x: -2000, y: 2640 }
+  const seconds = 0.5
+  const past = Math.max(0, since - seconds)
+  const out = glide(grip(release), { x: thrown.x, y: thrown.y * 0.3 }, exit, exitSpeed, seconds, since)
+  // It keeps going after the curve ends, so a long name label also clears the frame.
+  return { x: out.x + exitSpeed.x * past, y: out.y + exitSpeed.y * past, tool: 'hand' }
 }
