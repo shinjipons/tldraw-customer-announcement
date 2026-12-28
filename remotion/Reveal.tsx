@@ -20,6 +20,8 @@ export const revealSchema = z.object({
   customer: z.enum(CUSTOMER_IDS),
   /** The customer's name, on their cursor and in the message. Leave it empty to use the customer's own name. */
   customerName: z.string(),
+  /** The name on the second customer cursor, the purple one. Leave it empty to use the company's name. */
+  secondCustomerName: z.string(),
   /** The message inside the large frame. {customer} becomes the customer's name. Leave it empty for no message. */
   welcomeText: z.string(),
   /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
@@ -124,6 +126,7 @@ export function Reveal(saved: RevealProps) {
     ...settings,
     customer,
     customerName: settings.customerName || customer.name,
+    secondCustomerName: settings.secondCustomerName || customer.name,
     orbit: { ...settings.orbit, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo) },
   }
   const frame = useCurrentFrame()
@@ -192,7 +195,7 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
       {turning && (
         <LogoBoxes
           cameraDistance={boxes.cameraDistance}
-          boxes={frames.map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame) }))}
+          boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame) }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} stage={stage} listed={box === 0} />,
           ].map((logo) => (box: number) => (
@@ -204,7 +207,8 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
         />
       )}
 
-      {t < T.turnStart && frames.map((frame) => {
+      {/* The first boxes already turn while the last images are still on their way. */}
+      {t < TURNED && frames.filter((frame) => t < T.turnStart || !frame.landed).map((frame) => {
         const { k, rect, z, radius, cover } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
@@ -232,13 +236,13 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
 }
 
 /** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
-function Cursors({ customerName, stage, orbit, hands, showFrameCursors }: SceneProps) {
+function Cursors({ customerName, secondCustomerName, stage, orbit, hands, showFrameCursors }: SceneProps) {
   const { fps } = useVideoConfig()
   const t = useCurrentFrame() / fps + 0.0005
   const cursors = [
     { name: 'tldraw', color: BLUE },
     { name: customerName, color: '#1b6b47' },
-    { name: customerName, color: '#9747ff' },
+    { name: secondCustomerName, color: '#9747ff' },
   ]
 
   return (

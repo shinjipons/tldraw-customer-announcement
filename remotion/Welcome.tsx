@@ -6,8 +6,8 @@ import { T } from './timeline'
 /** The headline typeface on tldraw.dev. */
 const { fontFamily } = loadFont('normal', { weights: ['600'], subsets: ['latin'] })
 
-const PADDING = 60
-const LARGEST = 176
+const PADDING = COVER.w * 0.065
+const LARGEST = COVER.w * 0.19
 /** Average width of a letter in this typeface, relative to the font size. Rounded up, so long names stay inside. */
 const LETTER = 0.5
 

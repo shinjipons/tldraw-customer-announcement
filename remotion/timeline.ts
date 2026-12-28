@@ -60,8 +60,8 @@ export const T = {
   /** Each frame takes the shape of its place in the row over this long, up to its landing. */
   shapeLength: 0.2,
 
-  /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. */
-  turnStart: 4.38,
+  /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. The first is barely turning when the last image lands, on frame 259. */
+  turnStart: 4.23,
   /** From the first box starting to turn to the last one starting. */
   turnSpread: 0.36,
   turnLength: 0.56,

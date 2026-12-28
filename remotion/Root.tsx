@@ -16,7 +16,8 @@ export function Root() {
       durationInFrames={DURATION * FPS}
       defaultProps={{
         customer: 'walter-p-moore' as const,
-        customerName: '',
+        customerName: 'Steve Ruiz',
+        secondCustomerName: 'Andreas Aslaksen',
         welcomeText: 'welcomes',
         buildLogo: false,
         stage: 'customer' as const,

@@ -49,8 +49,8 @@ const SIZES = [
 ]
 /** Frames shrink when there are more than the ring has room for. */
 const crowding = (images: number) => Math.min(1, Math.sqrt(TUNED_FOR / images))
-/** Large enough to hide the whole tldraw logo. */
-export const COVER = { w: 930, h: 560 }
+/** The large frame that hides the tldraw logo. It fills most of the shot, and its message scales with its width. */
+export const COVER = { w: 1440, h: 866 }
 /**
  * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
  * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
@@ -410,7 +410,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     }
     // Resize the frame itself, from its bottom edge. The image inside keeps its size and stands on that edge.
     rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
-    return { k, rect, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
+    return { k, rect, landed: t >= drop.lands, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
 
