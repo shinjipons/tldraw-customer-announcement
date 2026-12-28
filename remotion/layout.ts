@@ -79,12 +79,8 @@ export const LOCKUP = {
   customer: { ...CUSTOMER, y: 647 - LOGO_ART.y * LOGO_SCALE },
 }
 
-/** The bars stand on the baseline, and grow by `extra` so they still hide everything behind them. */
-const STAGES = {
-  customer: { baseline: 660, extra: 0 },
-  lockup: { baseline: 830, extra: 290 },
-}
-const BAR_HEIGHTS = [310, 268, 352, 285, 330]
+/** Every bar has the same height, tall enough to hide everything behind it, and is centred in the shot. */
+const BAR_HEIGHT = { customer: 300, lockup: 600 }
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
@@ -223,10 +219,24 @@ const LANDING = {
   damping: 5.5,
 }
 
+const turnsAt = (slot: number) => T.turnStart + slot * T.turnStagger
+
+const quarter = (t: number, from: number) => ramp(t, from, from + T.turnLength, Easing.bezier(0.6, 0, 0.25, 1))
+
+/** Quarter turns made by the box in this slot: 0 shows its image, 1 the customer logo, and 2 tldraw. */
+const turnOf = (slot: number, t: number) => quarter(t, turnsAt(slot)) + quarter(t, T.returnStart + slot * T.turnStagger)
+
+const LAST_TURN = (COUNT - 1) * T.turnStagger + T.turnLength
+/** When the whole customer logo has been revealed, and later the whole of tldraw. */
+export const TURNED = T.turnStart + LAST_TURN
+export const RETURNED = T.returnStart + LAST_TURN
+
 /** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
 function bounceScale(slot: number, t: number, speed: number) {
   const since = Math.max(0, t - leavesAt(slot, speed) - T.hopLength)
-  return 1 - LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
+  // It has to stand still by the time it turns, so that every box has the same height.
+  const calm = ramp(t, turnsAt(slot) - 0.2, turnsAt(slot), (n) => n)
+  return 1 - (1 - calm) * LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
 }
 
 /** The pen goes a little past where it started, as a hand-drawn loop does. */
@@ -260,21 +270,11 @@ export function inkPoints(t: number, o: Orbit) {
 const eraseProgress = (t: number) => ramp(t, T.eraseStart, T.eraseStart + T.eraseLength, Easing.bezier(0.5, 0, 0.6, 1))
 const penProgress = (t: number) => ramp(t, T.pathStart, T.pathStart + T.pathLength, Easing.bezier(0.4, 0.1, 0.45, 1))
 
-/** Height of a bar, relative to its full height. Bars squash into the baseline until nothing is left, and stretch back up from it. */
-function barScale(slot: number, t: number) {
-  const drop = T.dropStart + slot * T.dropStagger
-  const rise = T.riseStart + slot * T.riseStagger
-  const close = T.closeStart + (COUNT - 1 - slot) * T.closeStagger
-  if (t < T.riseStart) return 1 - ramp(t, drop, drop + T.dropLength, Easing.bezier(0.6, 0, 0.2, 1))
-  if (t < T.closeStart) return ramp(t, rise, rise + T.riseLength, Easing.out(Easing.back(1.4)))
-  return 1 - ramp(t, close, close + T.closeLength, Easing.bezier(0.6, 0, 0.3, 1))
-}
-
 /** Undrawn frames burst out from behind the large frame, one after another. */
 const spawnTime = (k: number) => T.spawnStart + (k - DRAWN) * T.spawnStagger
 
 export function layoutFrames(t: number, o: Orbit, stage: Stage) {
-  const { baseline, extra } = STAGES[stage]
+  const full = BAR_HEIGHT[stage]
   const cover = coverIndex(o)
   return Array.from({ length: COUNT }, (_, k) => {
     const slot = barSlot(k, o)
@@ -282,6 +282,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     let rect = orbit.rect
     let z = 10 + orbit.near * 5
     let height = 1
+    let turn = 0
 
     if (!isDrawn(k)) {
       const out = ramp(t, spawnTime(k), spawnTime(k) + T.spawnLength, Easing.out(Easing.back(1.1)))
@@ -297,18 +298,18 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     }
 
     if (t > leavesAt(slot, o.degreesPerSecond)) {
-      const full = BAR_HEIGHTS[slot] + extra
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(ROW_LEFT + slot * BAR_WIDTH)
-      const bar = { x: left, y: baseline - full, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: full }
+      const bar = { x: left, y: (H - full) / 2, w: Math.round(ROW_LEFT + (slot + 1) * BAR_WIDTH) - left, h: full }
       rect = hop(k, bar, slot, t, o)
-      height = bounceScale(slot, t, o.degreesPerSecond) * barScale(slot, t)
+      height = bounceScale(slot, t, o.degreesPerSecond)
+      turn = turnOf(slot, t)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
     // Resize the frame itself, from its bottom edge. The image inside is cropped to cover it, never distorted.
     rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
-    return { k, rect, z }
+    return { k, rect, z, turn }
   })
 }
 

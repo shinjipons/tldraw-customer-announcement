@@ -49,20 +49,17 @@ export const T = {
   gatherRamp: 0.3,
   /** Time each frame takes from leaving the ring to landing in the row. */
   hopLength: 0.36,
-  showCustomer: 5.28,
 
-  dropStart: 5.3,
-  dropStagger: 0.05,
-  dropLength: 0.28,
+  /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. */
+  turnStart: 5.2,
+  turnStagger: 0.09,
+  turnLength: 0.56,
 
-  riseStart: 6.72,
-  riseStagger: 0.012,
-  riseLength: 0.24,
-  swapBack: 7.03,
+  /** The boxes turn once more in the same way, from the customer logo to tldraw. */
+  returnStart: 6.7,
 
-  closeStart: 7.06,
-  closeStagger: 0.03,
-  closeLength: 0.23,
+  /** Tldraw starts growing towards its size in the opening. Any earlier, and it outgrows the boxes before they have turned. */
+  growStart: 7.3,
 
   /** The wordmark folds back behind the tile, which returns to the centre. */
   tuckStart: 7.64,

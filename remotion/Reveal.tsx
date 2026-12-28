@@ -1,9 +1,10 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
+import { COUNT, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Rect } from './layout'
 import { InkEchoes, InkPath } from './InkPath'
 import { CustomerLogo } from './CustomerLogo'
 import { Grid } from './Grid'
+import { LogoBoxes } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
 import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
@@ -125,7 +126,10 @@ function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }:
   // Not blurred: pictures only change between poses, so two never blend, and the ink ends exactly at the sharp pen.
   const poseTime = pose / fps + 0.0005
 
-  const showCustomer = t >= T.showCustomer && t < T.swapBack
+  const showCustomer = t >= TURNED && t < T.returnStart
+  const turning = (t >= T.turnStart && t < TURNED) || (t >= T.returnStart && t < RETURNED)
+  const frames = layoutFrames(t, orbit, stage)
+  const imageOf = (k: number) => (k * 4 + Math.floor(poseTime * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
 
   return (
     <AbsoluteFill
@@ -148,14 +152,28 @@ function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }:
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
       <Welcome />
-      {t >= T.swapBack && <TldrawEnding t={t} />}
+      {t >= RETURNED && <TldrawEnding t={t} />}
       {showCustomer && <CustomerLogo stage={stage} />}
 
-      {layoutFrames(t, orbit, stage).map(({ k, rect, z }) => {
+      {turning && (
+        <LogoBoxes
+          boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <Placeholder index={imageOf(k)} /> }))}
+          logos={[
+            (box: number) => <CustomerLogo stage={stage} listed={box === 0} />,
+            () => <TldrawEnding t={t} />,
+          ].map((logo) => (box: number) => (
+            <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+              {grid.enabled && <Grid zoom={grid.zoom} />}
+              {logo(box)}
+            </AbsoluteFill>
+          ))}
+        />
+      )}
+
+      {t < T.turnStart && frames.map(({ k, rect, z }) => {
         const progress = drawn(k, t)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
-        const image = (k * 4 + Math.floor(poseTime * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
           <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10) }}>
@@ -163,7 +181,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }:
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff' }}>
-              {filled && <Placeholder index={image} />}
+              {filled && <Placeholder index={imageOf(k)} />}
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && (

@@ -22,8 +22,8 @@ export function TldrawEnding({ t }: { t: number }) {
   const x = mix(TLDRAW.x + TILE_CENTER.x * SCALE, 960, tucked)
   const y = TLDRAW.y + TILE_CENTER.y * SCALE
   const wordX = mix(TLDRAW.x, x - WORD_RIGHT * SCALE, wordTucked)
-  // Grows the whole time it is on screen, up to the size Opening starts at.
-  const zoom = mix(0.9, OPENING_SCALE, ramp(t, T.closeStart, T.tuckStart + T.tuckLength - T.closeStart, Easing.bezier(0.87, 0, 0.13, 1)))
+  // Grows up to the size Opening starts at.
+  const zoom = mix(0.9, OPENING_SCALE, ramp(t, T.growStart, T.tuckStart + T.tuckLength - T.growStart, Easing.bezier(0.87, 0, 0.13, 1)))
   return (
     <svg width={1920} height={1080} style={{ position: 'absolute', zIndex: 10 }}>
       <defs>
