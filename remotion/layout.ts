@@ -1,4 +1,5 @@
 import { Easing, interpolate } from 'remotion'
+import type { Logo } from './customers'
 import { T } from './timeline'
 
 export interface Rect {
@@ -18,14 +19,12 @@ export interface Orbit {
   depth: number
   /** Images on the ring, and later in the row. At least the three that are drawn. */
   images: number
+  /** Width of the row the images stack into, in pixels. */
+  rowWidth: number
 }
 
 export const W = 1920
 export const H = 1080
-
-/** The customer logo file is 1223 × 231. This is the part of it that holds artwork. */
-const LOGO_FILE = { w: 1223, h: 231 }
-const LOGO_ART = { x: 35, y: 15, w: 1128, h: 179 }
 
 /** The image count that the timings, the frame sizes and the opening layout were tuned for. */
 const TUNED_FOR = 5
@@ -49,27 +48,28 @@ const SIZES = [
 /** Frames shrink when there are more than the ring has room for. */
 const crowding = (images: number) => Math.min(1, Math.sqrt(TUNED_FOR / images))
 /** Large enough to hide the whole tldraw logo. */
-const COVER = { w: 930, h: 560 }
+export const COVER = { w: 930, h: 560 }
 /**
  * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
  * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
  */
-const COVER_DRIFT = { speed: 240, centredAt: 2.84 }
+const COVER_DRIFT = { speed: 140, centredAt: 2.95 }
 
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
-/** The customer artwork is centred and scaled to 840 px wide. */
-const LOGO_SCALE = 840 / LOGO_ART.w
-export const CUSTOMER: Rect = {
-  x: W / 2 - (LOGO_ART.x + LOGO_ART.w / 2) * LOGO_SCALE,
-  y: H / 2 - (LOGO_ART.y + LOGO_ART.h / 2) * LOGO_SCALE,
-  w: LOGO_FILE.w * LOGO_SCALE,
-  h: LOGO_FILE.h * LOGO_SCALE,
+/** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
+function placeLogo({ w, h, art }: Logo, space: { w: number; h: number; top?: number }): Rect {
+  const scale = Math.min(space.w / art.w, space.h / art.h)
+  const top = space.top ?? (H - art.h * scale) / 2
+  return { x: W / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
 }
 
+/** The customer on its own, and below the X in the lockup. */
+export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 840, h: 220 })
+export const logoInLockup = (logo: Logo) => placeLogo(logo, { w: 840, h: 155, top: 647 })
+
 /** The bars share one row, just wider than whichever logo is wider. */
-const ROW_WIDTH = Math.max(LOGO_ART.w * LOGO_SCALE, TLDRAW.w) + 24
-const ROW_LEFT = (W - ROW_WIDTH) / 2
+export const rowWidthFor = (logo: Logo) => Math.max((logoAlone(logo).w * logo.art.w) / logo.w, TLDRAW.w) + 24
 
 /** What the bars reveal: the customer alone, or tldraw above the customer with an X between them. */
 export type Stage = 'customer' | 'lockup'
@@ -77,7 +77,6 @@ export type Stage = 'customer' | 'lockup'
 export const LOCKUP = {
   tldraw: { x: 660, y: 300, w: 600, h: 155.5 },
   cross: { x: 926, y: 521, w: 68, h: 68 },
-  customer: { ...CUSTOMER, y: 647 - LOGO_ART.y * LOGO_SCALE },
 }
 
 /** Every bar has the same height, tall enough to hide everything behind it, and is centred in the shot. */
@@ -128,18 +127,21 @@ const wrap = (degrees: number, by: number) => ((degrees % by) + by) % by
 /** The same angle moved by whole steps to be as close to 0 as possible. */
 const nearest = (degrees: number, step: number) => wrap(degrees + step / 2, step) - step / 2
 
-/** Starting angle of the ring. It does not depend on the number of images, so the opening always looks the same. */
-const startAngle = (o: Orbit) => nearest(EXIT - turned(T.gatherStart, o), stepOf(TUNED_FOR))
+/** Starting angle of the ring, just past the right-hand side. The pen starts here, whatever the speed or the number of images. */
+const START = -1.5
 
-const travelled = (t: number, o: Orbit) => startAngle(o) + turned(t, o)
+const travelled = (t: number, o: Orbit) => START + turned(t, o)
+
+/** How far the ring has rearranged itself for all its images, from 0 to 1. The large frame hides most of it. */
+const settled = (t: number) => ramp(t, T.spawnStart, T.spawnStart + T.settleLength, Easing.inOut(Easing.cubic))
 
 /** Drawn frames open evenly spaced, then shuffle along to make room for the new ones. */
 function place(k: number, t: number, o: Orbit) {
   const step = stepOf(o.images)
   // One frame has to reach the exit exactly at gatherStart, whatever the number of images.
-  const settled = step * placeOnRing(k, o.images) + nearest(EXIT - travelled(T.gatherStart, o), step)
-  if (!isDrawn(k)) return settled
-  return mix((360 / DRAWN) * k, settled, ramp(t, T.spawnStart, T.coverOut, Easing.inOut(Easing.cubic)))
+  const target = step * placeOnRing(k, o.images) + nearest(EXIT - travelled(T.gatherStart, o), step)
+  if (!isDrawn(k)) return target
+  return mix((360 / DRAWN) * k, target, settled(t))
 }
 
 /** The ring is drawn flat and tips into 3D as it starts to spin. */
@@ -172,7 +174,7 @@ function frameAt(k: number, degrees: number, t: number, o: Orbit) {
   const { x: cx, y: cy, zoom } = onRing(degrees, t, o)
   const [wide, tall] = SIZES[k % SIZES.length]
   // Shrinks behind the large frame, while the others spawn.
-  const fit = mix(1, crowding(o.images), ramp(t, T.spawnStart, T.coverOut, Easing.inOut(Easing.cubic)))
+  const fit = mix(1, crowding(o.images), settled(t))
   const scale = mix(1 + 0.32 * near, zoom, o.depth * tipped(t)) * fit
   const w = 195 * wide * scale
   const h = 165 * tall * scale
@@ -283,7 +285,8 @@ const TILE_RADIUS = 29.7333 / 228.773
 
 export function layoutFrames(t: number, o: Orbit, stage: Stage) {
   const full = BAR_HEIGHT[stage]
-  const barWidth = ROW_WIDTH / o.images
+  const barWidth = o.rowWidth / o.images
+  const rowLeft = (W - o.rowWidth) / 2
   return Array.from({ length: o.images }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
@@ -291,6 +294,8 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     let z = 10 + orbit.near * 5
     let height = 1
     let turn = 0
+    /** 0 on the ring, and 1 while this is the large frame in front of tldraw. */
+    let cover = 0
     // Square when drawn, as round as the semicolon tile on the ring, and square again on landing in the row.
     const leaves = leavesAt(slot, o)
     const round =
@@ -305,16 +310,16 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     // The frame the hand holds swings in front of tldraw.
     if (k === HAND) {
       const inOut = Easing.inOut(Easing.cubic)
-      const amount = ramp(t, T.coverIn, T.coverFull, inOut) - ramp(t, T.coverHoldEnd, T.coverOut, inOut)
+      cover = ramp(t, T.coverIn, T.coverFull, inOut) - ramp(t, T.coverHoldEnd, T.coverOut, inOut)
       const drift = COVER_DRIFT.speed * (t - COVER_DRIFT.centredAt)
-      rect = mixRect(rect, { x: W / 2 - COVER.w / 2 + drift, y: H / 2 - COVER.h / 2, w: COVER.w, h: COVER.h }, amount)
-      if (amount > 0) z = 30
+      rect = mixRect(rect, { x: W / 2 - COVER.w / 2 + drift, y: H / 2 - COVER.h / 2, w: COVER.w, h: COVER.h }, cover)
+      if (cover > 0) z = 30
     }
 
     if (t > leaves) {
       // Whole pixels, so nothing shows through between neighbours.
-      const left = Math.round(ROW_LEFT + slot * barWidth)
-      const bar = { x: left, y: (H - full) / 2, w: Math.round(ROW_LEFT + (slot + 1) * barWidth) - left, h: full }
+      const left = Math.round(rowLeft + slot * barWidth)
+      const bar = { x: left, y: (H - full) / 2, w: Math.round(rowLeft + (slot + 1) * barWidth) - left, h: full }
       rect = hop(k, bar, slot, t, o)
       height = bounceScale(slot, t, o)
       turn = turnOf(slot, t, o)
@@ -323,7 +328,7 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     }
     // Resize the frame itself, from its bottom edge. The image inside is cropped to cover it, never distorted.
     rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
-    return { k, rect, z, turn, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
+    return { k, rect, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
 

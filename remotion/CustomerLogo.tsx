@@ -1,5 +1,6 @@
 import { Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from 'remotion'
-import { CUSTOMER, H, W, type Stage } from './layout'
+import type { Logo } from './customers'
+import { H, W, logoAlone, type Stage } from './layout'
 import { Lockup } from './Lockup'
 
 /**
@@ -9,8 +10,9 @@ import { Lockup } from './Lockup'
  * Keep the scale at 1 or below while the images turn, or its edges will be cut off.
  * Each turning image draws its own copy, so only one of them is `listed` in the timeline.
  */
-export function CustomerLogo({ stage, listed = true }: { stage: Stage; listed?: boolean }) {
+export function CustomerLogo({ logo, stage, listed = true }: { logo: Logo; stage: Stage; listed?: boolean }) {
   const frame = useCurrentFrame()
+  const { x, y, w, h } = logoAlone(logo)
   return (
     <Interactive.Div
       name="Customer logo"
@@ -22,9 +24,9 @@ export function CustomerLogo({ stage, listed = true }: { stage: Stage; listed?: 
         width: W,
         height: H,
         zIndex: 10,
-        // The logo file has a solid white background. This lets the grid show through it.
+        // Some logo files have a solid white background. This lets the grid show through it.
         mixBlendMode: 'multiply',
-        scale: interpolate(frame, [270, 410], [0.88, 1], {
+        scale: interpolate(frame, [275, 410], [0.88, 1], {
           easing: Easing.bezier(0.45, 0, 0.55, 1),
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
@@ -32,9 +34,9 @@ export function CustomerLogo({ stage, listed = true }: { stage: Stage; listed?: 
       }}
     >
       {stage === 'lockup' ? (
-        <Lockup />
+        <Lockup logo={logo} />
       ) : (
-        <Img src={staticFile('the-onion.png')} style={{ position: 'absolute', left: CUSTOMER.x, top: CUSTOMER.y, width: CUSTOMER.w, height: CUSTOMER.h }} />
+        <Img src={staticFile(logo.src)} style={{ position: 'absolute', left: x, top: y, width: w, height: h }} />
       )}
     </Interactive.Div>
   )

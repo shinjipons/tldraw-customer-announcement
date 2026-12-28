@@ -1,19 +1,25 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { DRAWN, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, throwingHandAt, type Orbit, type Rect } from './layout'
+import { COVER, DRAWN, H, HAND, RETURNED, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
 import { InkEchoes, InkPath } from './InkPath'
+import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
+import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
 import { Grid } from './Grid'
 import { LogoBoxes } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
-import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
 import { TldrawEnding } from './TldrawEnding'
 import { Welcome } from './Welcome'
 import { T } from './timeline'
 
 export const revealSchema = z.object({
+  /** Whose logo and images to show. Customers are set up in customers.ts. */
+  customer: z.enum(CUSTOMER_IDS),
+  /** The customer's name, on their cursor and in the message. Leave it empty to use the customer's own name. */
   customerName: z.string(),
+  /** The message inside the large frame. {customer} becomes the customer's name. Leave it empty for no message. */
+  welcomeText: z.string(),
   /** What the bars reveal. */
   stage: z.enum(['customer', 'lockup']),
   /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
@@ -22,8 +28,8 @@ export const revealSchema = z.object({
   imageRounding: z.number().min(0).max(2).step(0.05),
   /** 12 looks like animation drawn on twos; 60 is fully smooth. The video itself stays at 60 fps. */
   posesPerSecond: z.number().min(6).max(60).step(1),
-  /** Images each frame flips through per second. 3, 4 and 6 divide evenly into 12 poses per second. */
-  flipRate: z.number().min(1).max(12).step(1),
+  /** Images each frame flips through per second. 0 keeps one image in each frame. 3, 4 and 6 divide evenly into 12 poses per second. */
+  flipRate: z.number().min(0).max(12).step(1),
   orbit: z.object({
     centerX: z.number().min(0).max(1).step(0.005),
     centerY: z.number().min(0).max(1).step(0.005),
@@ -101,13 +107,19 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 type RevealProps = z.infer<typeof revealSchema>
-type SceneProps = Omit<RevealProps, 'orbit' | 'imageCount'> & { orbit: Orbit }
+type SceneProps = Omit<RevealProps, 'orbit' | 'imageCount' | 'customer'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal({ imageCount, ...settings }: RevealProps) {
+export function Reveal({ imageCount, customer: customerId, ...settings }: RevealProps) {
+  const customer: Customer = CUSTOMERS[customerId]
   // Studio lets people type any number, so keep it whole and in range.
   const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
-  const props: SceneProps = { ...settings, orbit: { ...settings.orbit, images } }
+  const props: SceneProps = {
+    ...settings,
+    customer,
+    customerName: settings.customerName || customer.name,
+    orbit: { ...settings.orbit, images, rowWidth: rowWidthFor(customer.logo) },
+  }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const hold = Math.max(1, Math.round(fps / props.posesPerSecond))
@@ -117,6 +129,7 @@ export function Reveal({ imageCount, ...settings }: RevealProps) {
   const shutter = (shutterAngle / 360) * hold
   return (
     <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+      <PreloadImages images={customer.images} />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
       {Array.from({ length: count }, (_, i) => (
         <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
@@ -132,7 +145,7 @@ export function Reveal({ imageCount, ...settings }: RevealProps) {
   )
 }
 
-function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, customerName, welcomeText, stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -142,9 +155,10 @@ function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, 
   const showCustomer = t >= TURNED && t < T.returnStart
   const turning = (t >= T.turnStart && t < TURNED) || (t >= T.returnStart && t < RETURNED)
   const frames = layoutFrames(t, orbit, stage)
-  // From the sixth frame on, 3 more keeps every frame at least two pictures away from the others, so no two ever match.
-  const imageOf = (k: number) =>
-    (k * 4 + 3 * Math.floor(k / 5) + Math.floor(poseTime * flipRate + k / orbit.images)) % PLACEHOLDER_COUNT
+  const pictures = pictureCount(customer.images)
+  // Spreads the frames over all the pictures, so no two frames show the same one at the same time.
+  const apart = Math.max(1, Math.floor(pictures / orbit.images))
+  const imageOf = (k: number) => (k * apart + Math.floor(poseTime * flipRate + k / orbit.images)) % pictures
 
   return (
     <AbsoluteFill
@@ -166,16 +180,15 @@ function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, 
       {echo.enabled && <InkEchoes t={poseTime} orbit={orbit} ink={ink} echo={echo} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
-      <Welcome />
       {t >= RETURNED && <TldrawEnding />}
-      {showCustomer && <CustomerLogo stage={stage} />}
+      {showCustomer && <CustomerLogo logo={customer.logo} stage={stage} />}
 
       {turning && (
         <LogoBoxes
           cameraDistance={boxes.cameraDistance}
-          boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <Placeholder index={imageOf(k)} /> }))}
+          boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <CustomerImage images={customer.images} index={imageOf(k)} /> }))}
           logos={[
-            (box: number) => <CustomerLogo stage={stage} listed={box === 0} />,
+            (box: number) => <CustomerLogo logo={customer.logo} stage={stage} listed={box === 0} />,
             () => <TldrawEnding />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
@@ -186,7 +199,7 @@ function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, 
         />
       )}
 
-      {t < T.turnStart && frames.map(({ k, rect, z, radius }) => {
+      {t < T.turnStart && frames.map(({ k, rect, z, radius, cover }) => {
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
@@ -198,7 +211,8 @@ function Scene({ stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, 
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff', borderRadius }}>
-              {filled && <Placeholder index={imageOf(k)} />}
+              {filled && <CustomerImage images={customer.images} index={imageOf(k)} />}
+              {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', customerName)} t={t} amount={cover} scale={rect.w / COVER.w} />}
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && (

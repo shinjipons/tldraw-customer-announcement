@@ -1,66 +1,70 @@
-import { Easing, Interactive, interpolate, useCurrentFrame } from 'remotion'
+import { Easing, Interactive } from 'remotion'
 import { loadFont } from '@remotion/google-fonts/Archivo'
+import { COVER, ramp } from './layout'
+import { T } from './timeline'
 
 /** The headline typeface on tldraw.dev. */
 const { fontFamily } = loadFont('normal', { weights: ['600'], subsets: ['latin'] })
 
-const LETTERS = [...'welcomes']
-
-/** All in frames at 60 fps. Multiples of 5 line up with the 12 poses per second. */
-const APPEAR_START = 200
-const APPEAR_EVERY = 5
-const BLINK_START = 240
-/** How long each letter stays transparent. The next one starts as it returns, so only one is ever missing. */
-const BLINK_LENGTH = 10
-
-/** Both passes run from the last letter to the first, and switch with no fade. */
-function isVisible(index: number, frame: number) {
-  const fromEnd = LETTERS.length - 1 - index
-  const appears = APPEAR_START + fromEnd * APPEAR_EVERY
-  const blinks = BLINK_START + fromEnd * BLINK_LENGTH
-  return frame >= appears && !(frame >= blinks && frame < blinks + BLINK_LENGTH)
-}
+const PADDING = 60
+const LARGEST = 176
+/** Average width of a letter in this typeface, relative to the font size. Rounded up, so long names stay inside. */
+const LETTER = 0.5
 
 /**
- * "welcomes" appears letter by letter at the right edge, then crosses to the left at a steady speed and leaves
- * the screen. On the way, one letter at a time blinks. Letters keep their space while hidden.
- *
- * The translate keyframes are written out in full so they can be edited in Remotion Studio.
+ * The welcome message inside the large frame. It is part of the frame: it grows, drifts and shrinks with it.
+ * `amount` runs from 0 on the ring to 1 at full size, and `scale` is the size of the frame relative to full size.
  */
-export function Welcome() {
-  const frame = useCurrentFrame()
+export function Welcome({ text, t, amount, scale }: { text: string; t: number; amount: number; scale: number }) {
+  const lines = text.split('\n')
+  const longest = Math.max(1, ...lines.map((line) => line.length))
+  const stagger = Math.min(T.welcomeStagger, T.welcomeSpread / Math.max(1, text.length - 1))
+  /** Same easing as the letters of the tldraw wordmark in Opening.tsx. */
+  const rise = (index: number) => {
+    const start = T.welcomeStart + index * stagger
+    return ramp(t, start, start + T.welcomeLength, Easing.bezier(0.333, 1.367, 0.667, 1))
+  }
+  const opacity = ramp(amount, 0.1, 0.45, (n) => n)
   return (
-    <Interactive.Div
-      name="Welcomes"
-      style={{
-        position: 'absolute',
-        left: 0,
-        top: 440,
-        height: 200,
-        // Above the images and below the cursors.
-        zIndex: 900,
-        display: 'flex',
-        alignItems: 'center',
-        whiteSpace: 'nowrap',
-        fontFamily,
-        fontWeight: 600,
-        fontSize: 140,
-        letterSpacing: '-0.03em',
-        color: '#000',
-        translate: interpolate(frame, [235, 350], ['1240px 0px', '0px 0px'], {
-          easing: Easing.linear,
-          extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
-          outputType: 'translate'
-        })
-      }}
-      hidden
-    >
-      {LETTERS.map((letter, i) => (
-        <span key={i} style={{ visibility: isVisible(i, frame) ? 'visible' : 'hidden' }}>
-          {letter}
-        </span>
-      ))}
+    <Interactive.Div name="Welcomes" style={{ position: 'absolute', inset: 0, opacity }}>
+      {/* Darkens the image, most behind the text, so that white reads on any photo. */}
+      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.1))' }} />
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: COVER.w,
+          height: COVER.h,
+          boxSizing: 'border-box',
+          // At the top, clear of the hand that throws the frame.
+          padding: PADDING,
+          transform: `scale(${scale})`,
+          transformOrigin: '0 0',
+          whiteSpace: 'pre',
+          fontFamily,
+          fontWeight: 600,
+          fontSize: Math.min(LARGEST, (COVER.w - 2 * PADDING) / (longest * LETTER)),
+          lineHeight: 1.05,
+          letterSpacing: '-0.03em',
+          color: '#fff',
+        }}
+      >
+        {lines.map((line, i) => {
+          const before = lines.slice(0, i).join('').length
+          // Hides the letters while they are still below the line they stand on, or below their tails if they have any.
+          const cut = /[gjpqy,;Q]/.test(line) ? 0 : 0.17
+          return (
+            <div key={i} style={{ clipPath: `inset(-1em -2em ${cut}em -1em)` }}>
+              {[...line].map((letter, n) => (
+                <span key={n} style={{ display: 'inline-block', transform: `translateY(${1.1 * (1 - rise(before + n))}em)` }}>
+                  {letter}
+                </span>
+              ))}
+            </div>
+          )
+        })}
+      </div>
     </Interactive.Div>
   )
 }

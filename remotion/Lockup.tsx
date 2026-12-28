@@ -1,12 +1,13 @@
 import { Img, staticFile } from 'remotion'
-import { H, LOCKUP, W, type Rect } from './layout'
+import type { Logo } from './customers'
+import { H, LOCKUP, W, logoInLockup, type Rect } from './layout'
 import { SEMICOLON, TILE, WORDMARK } from './logoPaths'
 
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 /** Both logos stacked: tldraw on top, a clean X, and the customer below. */
-export function Lockup() {
-  const { tldraw, cross, customer } = LOCKUP
+export function Lockup({ logo }: { logo: Logo }) {
+  const { tldraw, cross } = LOCKUP
   return (
     <>
       <svg width={W} height={H} style={{ position: 'absolute', zIndex: 10 }}>
@@ -21,7 +22,7 @@ export function Lockup() {
           strokeWidth={3}
         />
       </svg>
-      <Img src={staticFile('the-onion.png')} style={{ ...box(customer), zIndex: 10 }} />
+      <Img src={staticFile(logo.src)} style={{ ...box(logoInLockup(logo)), zIndex: 10 }} />
     </>
   )
 }

@@ -1,0 +1,16 @@
+import { Img, staticFile } from 'remotion'
+import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
+
+/** How many different pictures there are to flip through. */
+export const pictureCount = (images: string[]) => images.length || PLACEHOLDER_COUNT
+
+/** One of the customer's images, cropped to cover its frame, or a placeholder while there are none. */
+export function CustomerImage({ images, index }: { images: string[]; index: number }) {
+  if (images.length === 0) return <Placeholder index={index} />
+  return <Img src={staticFile(images[index])} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
+}
+
+/** Keeps every image loaded but out of sight, so none of them flashes white the first time it shows in Studio. */
+export function PreloadImages({ images }: { images: string[] }) {
+  return images.map((src) => <Img key={src} src={staticFile(src)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />)
+}

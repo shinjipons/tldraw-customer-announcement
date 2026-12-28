@@ -15,12 +15,14 @@ export function Root() {
       fps={60}
       durationInFrames={DURATION * FPS}
       defaultProps={{
-        customerName: 'The Onion',
+        customer: 'walter-p-moore' as const,
+        customerName: '',
+        welcomeText: 'welcomes',
         stage: 'customer' as const,
         imageCount: 5,
         imageRounding: 1,
         posesPerSecond: 12,
-        flipRate: 3,
+        flipRate: 0,
         orbit: {
           centerX: 0.5,
           centerY: 0.495,
@@ -66,7 +68,7 @@ export function Root() {
           shadow: 0.3,
         },
         showOrbitPath: false,
-        showFrameCursors: false,
+        showFrameCursors: true,
       }}
     />
   )

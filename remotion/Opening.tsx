@@ -15,7 +15,7 @@ export function Opening() {
   return (
     <Interactive.Div
       name="Logo scale"
-      durationInFrames={177}
+      durationInFrames={168}
       style={{
         position: 'absolute',
         left: 0,
@@ -24,7 +24,7 @@ export function Opening() {
         height: 1080,
         zIndex: 10,
         // Makes room for the ring, then swells to meet the image that covers it.
-        scale: interpolate(frame, [28, 130, 177], [1, 0.8, 1.25], {
+        scale: interpolate(frame, [28, 121, 168], [1, 0.8, 1.25], {
           easing: [Easing.bezier(0.87, 0, 0.13, 1), Easing.bezier(0.87, 0, 0.13, 1)],
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
@@ -33,7 +33,7 @@ export function Opening() {
     >
       <Interactive.Div
         name="Logo position"
-        durationInFrames={177}
+        durationInFrames={168}
         style={{
           position: 'absolute',
           left: 630,
