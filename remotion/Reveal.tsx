@@ -12,6 +12,7 @@ import { LogoBoxes } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
 import { Welcome } from './Welcome'
+import { useEllipseEditor } from './useEllipseEditor'
 import { T } from './timeline'
 
 export const revealSchema = z.object({
@@ -110,6 +111,8 @@ export const revealSchema = z.object({
     crops: z.boolean(),
     /** The path of the images, and the point the echoes shrink towards. */
     ring: z.boolean(),
+    /** Handles on the preview to drag the ellipse with: its centre, width, height, speed and depth. Letting go saves to `orbit`. */
+    ellipseHandles: z.boolean(),
   }),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
   showFrameCursors: z.boolean(),
@@ -125,15 +128,17 @@ type RevealProps = z.infer<typeof revealSchema>
 type SceneProps = Omit<RevealProps, 'orbit' | 'imageCount' | 'customer'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal({ imageCount, customer: customerId, ...settings }: RevealProps) {
+export function Reveal(saved: RevealProps) {
+  const { imageCount, customer: customerId, ...settings } = saved
   const customer: Customer = CUSTOMERS[customerId]
+  const ellipse = useEllipseEditor('Reveal', saved)
   // Studio lets people type any number, so keep it whole and in range.
   const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
   const props: SceneProps = {
     ...settings,
     customer,
     customerName: settings.customerName || customer.name,
-    orbit: { ...settings.orbit, images, rowWidth: rowWidthFor(customer.logo) },
+    orbit: { ...settings.orbit, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo) },
   }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -159,6 +164,8 @@ export function Reveal({ imageCount, customer: customerId, ...settings }: Reveal
           settings={props.guides}
           orbit={props.orbit}
           echoOrigin={props.echo.enabled ? { x: props.echo.originX, y: props.echo.originY } : null}
+          onDrag={ellipse.drag}
+          onDrop={ellipse.drop}
         />
       </Freeze>
     </AbsoluteFill>

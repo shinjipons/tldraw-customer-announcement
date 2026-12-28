@@ -177,13 +177,16 @@ function place(k: number, t: number, o: Orbit) {
 /** The ring is drawn flat and tips into 3D as it starts to spin. */
 const tipped = (t: number) => ramp(t, T.orbitStart, T.orbitStart + T.tipLength, Easing.inOut(Easing.cubic))
 
+/** How strongly perspective distorts the ring at time t. 0 is flat. */
+export const ringStrength = (t: number, o: Orbit) => 0.3 * o.depth * tipped(t)
+
 /**
  * A point on the ring as the camera sees it. The ellipse is a circle seen at an angle, so its bottom is
  * nearest: points there spread out and points at the top draw together. `push` moves the point outwards in pixels.
  */
 export function onRing(degrees: number, t: number, o: Orbit, push = 0) {
   const a = (degrees * Math.PI) / 180
-  const strength = 0.3 * o.depth * tipped(t)
+  const strength = ringStrength(t, o)
   const zoom = 1 / (1 + strength * Math.sin(a))
   // Perspective lowers the ring's middle, so lift it back to the centre of the logo.
   const lift = (H * o.radiusY * strength) / (1 - strength ** 2)

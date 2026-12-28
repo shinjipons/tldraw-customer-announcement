@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { AbsoluteFill, getRemotionEnvironment, useCurrentFrame, useVideoConfig } from 'remotion'
+import { EllipseHandles, type EllipseValues } from './EllipseHandles'
 import { H, W, onRing, type Orbit } from './layout'
 
 export interface GuideSettings {
@@ -9,6 +10,7 @@ export interface GuideSettings {
   margins: boolean
   crops: boolean
   ring: boolean
+  ellipseHandles: boolean
 }
 
 const PINK = '#ff2d87'
@@ -17,7 +19,13 @@ const VIOLET = '#8b5cf6'
 const ORANGE = '#ff7556'
 
 /** Lines to compose the shot with. They only ever show in the Studio preview, never in a render, whatever the settings. */
-export function Guides({ settings, orbit, echoOrigin }: { settings: GuideSettings; orbit: Orbit; echoOrigin: { x: number; y: number } | null }) {
+export function Guides({ settings, orbit, echoOrigin, onDrag, onDrop }: {
+  settings: GuideSettings
+  orbit: Orbit
+  echoOrigin: { x: number; y: number } | null
+  onDrag: (values: Partial<EllipseValues>) => void
+  onDrop: (values: Partial<EllipseValues>) => void
+}) {
   const t = useCurrentFrame() / useVideoConfig().fps
   const { isStudio, isRendering } = getRemotionEnvironment()
   if (!isStudio || isRendering || !settings.enabled) return null
@@ -48,6 +56,7 @@ export function Guides({ settings, orbit, echoOrigin }: { settings: GuideSetting
           </g>
         )}
         {settings.centre && <path d={`M${W / 2} 0V${H}M0 ${H / 2}H${W}`} stroke={PINK} />}
+        {settings.ellipseHandles && <EllipseHandles orbit={orbit} onDrag={onDrag} onDrop={onDrop} />}
       </svg>
     </AbsoluteFill>
   )
