@@ -18,6 +18,7 @@ export function Root() {
         customer: 'walter-p-moore' as const,
         customerName: '',
         welcomeText: 'welcomes',
+        buildLogo: false,
         stage: 'customer' as const,
         imageCount: 4,
         imageRounding: 1,
@@ -67,7 +68,14 @@ export function Root() {
           throwImages: true,
           shadow: 0.3,
         },
-        showOrbitPath: false,
+        guides: {
+          enabled: true,
+          centre: true,
+          thirds: false,
+          margins: true,
+          crops: false,
+          ring: false,
+        },
         showFrameCursors: true,
       }}
     />

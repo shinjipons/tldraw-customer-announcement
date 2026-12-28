@@ -8,7 +8,7 @@ import { T } from './timeline'
 const FILE = { w: 933.33, tileX: 114.386, baseline: 209.3 }
 /** How far a letter sinks to be completely below that line. */
 const SINK = 172.5
-/** How far tldraw slides to the left as it appears. It has to start clear of the cross. */
+/** How far each logo slides to the left: tldraw as it appears, and the customer as it leaves. Both have to stay clear of the cross. */
 const SLIDE = 50
 
 const smooth = Easing.bezier(0.6, 0, 0.2, 1)
@@ -17,11 +17,12 @@ const mixRect = (a: Rect, b: Rect, p: number): Rect => ({ x: mix(a.x, b.x, p), y
 /**
  * The end of the clip. The customer logo slides aside, a plus appears in the centre and turns into a cross, and
  * tldraw appears on the other side, sliding left into place. After a moment side by side, everything folds back into the semicolon
- * tile in the centre, exactly where Opening starts, so the clip loops.
+ * tile in the centre, exactly where Opening starts, so the clip loops. With `buildLogo` off, Opening starts with the
+ * whole logo, so tldraw keeps its letters and moves to the centre as it is.
  *
  * With the stacked lockup, both logos and the cross are already there and only move into one row.
  */
-export function Finale({ t, logo, stage }: { t: number; logo: Logo; stage: Stage }) {
+export function Finale({ t, logo, stage, buildLogo }: { t: number; logo: Logo; stage: Stage; buildLogo: boolean }) {
   const stacked = stage === 'lockup'
   const end = sideBySide(logo)
   const aside = ramp(t, T.lockupStart, T.lockupStart + T.lockupLength, smooth)
@@ -31,9 +32,6 @@ export function Finale({ t, logo, stage }: { t: number; logo: Logo; stage: Stage
   const zoomed = (r: Rect): Rect => ({ x: W / 2 + (r.x - W / 2) * zoom, y: H / 2 + (r.y - H / 2) * zoom, w: r.w * zoom, h: r.h * zoom })
 
   const customer = zoomed(mixRect(stacked ? logoInLockup(logo) : logoAlone(logo), end.customer, aside))
-  /** Left edge of the artwork, which can start further in than the file does. */
-  const artLeft = customer.x + (logo.art.x / logo.w) * customer.w
-  const artRight = artLeft + (logo.art.w / logo.w) * customer.w
 
   const start = LOCKUP.cross
   const crossX = W / 2
@@ -45,21 +43,22 @@ export function Finale({ t, logo, stage }: { t: number; logo: Logo; stage: Stage
   const crossSize = (stacked ? 1 : ramp(t, T.plusStart, T.plusStart + 0.16, Easing.out(Easing.back(1.6)))) * (1 - shrink)
   const crossTurn = (stacked ? 45 : 45 * ramp(t, T.crossTurn, T.crossTurn + T.crossTurnLength, Easing.inOut(Easing.quad))) + 90 * shrink
 
-  const hide = ramp(t, T.foldStart, T.foldStart + 0.2, Easing.in(Easing.cubic))
-  const customerShift = -hide * (artRight - crossX)
+  // The reverse of how tldraw appears: it speeds up instead of slowing down, and disappears without fading.
+  const customerGone = t >= T.customerOut + T.customerOutLength
+  const customerShift = -SLIDE * ramp(t, T.customerOut, T.customerOut + T.customerOutLength, Easing.in(Easing.cubic))
 
-  // From the lockup to the centre of the shot, where only its tile is left.
+  // From the lockup to the centre of the shot, where only its tile is left, or the whole logo.
   const slide = stacked ? 1 : ramp(t, T.tldrawOut, T.tldrawOut + T.tldrawLength, Easing.out(Easing.cubic))
   const inRow = zoomed(mixRect(stacked ? LOCKUP.tldraw : end.tldraw, end.tldraw, aside))
-  const alone = { ...TLDRAW, x: W / 2 - (FILE.tileX * TLDRAW.w) / FILE.w }
+  const alone = buildLogo ? { ...TLDRAW, x: W / 2 - (FILE.tileX * TLDRAW.w) / FILE.w } : TLDRAW
   const tldraw = mixRect(inRow, alone, leave)
   const tldrawShift = (1 - slide) * SLIDE
 
   return (
     <>
-      {hide < 1 && (
+      {!customerGone && (
         // Some logo files have a solid white background. This lets the grid show through it.
-        <div style={{ position: 'absolute', inset: 0, mixBlendMode: 'multiply', clipPath: hide > 0 ? `inset(0 0 0 ${crossX}px)` : undefined }}>
+        <div style={{ position: 'absolute', inset: 0, mixBlendMode: 'multiply' }}>
           <Img
             src={staticFile(logo.src)}
             style={{ position: 'absolute', left: customer.x + customerShift, top: customer.y, width: customer.w, height: customer.h }}
@@ -80,7 +79,8 @@ export function Finale({ t, logo, stage }: { t: number; logo: Logo; stage: Stage
               {Object.entries(LETTERS).map(([letter, d], i, all) => {
                 // The last letter goes first, the reverse of how they rise in the opening.
                 const from = T.foldStart + (all.length - 1 - i) * 0.03
-                return <path key={letter} d={d} transform={`translate(0 ${SINK * ramp(t, from, from + 0.2, Easing.in(Easing.quad))})`} />
+                const sunk = buildLogo ? ramp(t, from, from + 0.2, Easing.in(Easing.quad)) : 0
+                return <path key={letter} d={d} transform={`translate(0 ${SINK * sunk})`} />
               })}
             </g>
           </g>

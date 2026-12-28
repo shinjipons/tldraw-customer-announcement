@@ -1,12 +1,13 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
-import { COVER, DRAWN, H, HAND, TURNED, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
+import { COVER, DRAWN, HAND, TURNED, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
 import { InkEchoes, InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
 import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
 import { Finale } from './Finale'
 import { Grid } from './Grid'
+import { Guides } from './Guides'
 import { LogoBoxes } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
@@ -20,6 +21,8 @@ export const revealSchema = z.object({
   customerName: z.string(),
   /** The message inside the large frame. {customer} becomes the customer's name. Leave it empty for no message. */
   welcomeText: z.string(),
+  /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
+  buildLogo: z.boolean(),
   /** What the bars reveal. */
   stage: z.enum(['customer', 'lockup']),
   /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
@@ -94,8 +97,20 @@ export const revealSchema = z.object({
     /** Strength of the soft shadow below the hand. 0 removes it. */
     shadow: z.number().min(0).max(1).step(0.05),
   }),
-  /** Guides for the ring and for the point the echoes shrink towards. */
-  showOrbitPath: z.boolean(),
+  /** Lines to compose the shot with. They only show here in Studio, and are never part of a render. */
+  guides: z.object({
+    /** Shows or hides all of them. */
+    enabled: z.boolean(),
+    /** Lines through the exact centre. */
+    centre: z.boolean(),
+    thirds: z.boolean(),
+    /** Broadcast margins: 5% for movement, and 10% for text. */
+    margins: z.boolean(),
+    /** What stays visible if the clip is cropped to 4:3 or 1:1. */
+    crops: z.boolean(),
+    /** The path of the images, and the point the echoes shrink towards. */
+    ring: z.boolean(),
+  }),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
   showFrameCursors: z.boolean(),
 })
@@ -140,12 +155,17 @@ export function Reveal({ imageCount, customer: customerId, ...settings }: Reveal
       ))}
       <Freeze frame={pose}>
         <Cursors {...props} />
+        <Guides
+          settings={props.guides}
+          orbit={props.orbit}
+          echoOrigin={props.echo.enabled ? { x: props.echo.originX, y: props.echo.originY } : null}
+        />
       </Freeze>
     </AbsoluteFill>
   )
 }
 
-function Scene({ customer, customerName, welcomeText, stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -172,22 +192,10 @@ function Scene({ customer, customerName, welcomeText, stage, imageRounding, flip
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
     >
       {grid.enabled && <Grid zoom={grid.zoom} />}
-      {showOrbitPath && (
-        <svg width={W} height={H} style={{ position: 'absolute' }}>
-          <polygon
-            points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')}
-            fill="none" stroke="#ff7556" strokeWidth={3} strokeDasharray="14 12"
-          />
-          {echo.enabled && (
-            <path d={`M${echo.originX * W - 24} ${echo.originY * H}h48m-24 -24v48`} stroke="#ff7556" strokeWidth={4} />
-          )}
-        </svg>
-      )}
-
       {echo.enabled && <InkEchoes t={poseTime} orbit={orbit} ink={ink} echo={echo} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
-      <Opening />
-      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} stage={stage} />}
+      <Opening buildLogo={buildLogo} />
+      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} stage={stage} buildLogo={buildLogo} />}
       {showCustomer && <CustomerLogo logo={customer.logo} stage={stage} />}
 
       {turning && (

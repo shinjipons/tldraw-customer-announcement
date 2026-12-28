@@ -53,16 +53,15 @@ export const T = {
   eraseStart: 2.95,
   eraseLength: 0.6,
 
-  /** Frames leave the ring one by one, in travel order, and stack from left to right in the centre. */
+  /** The ring speeds up and whips its frames along the ellipse. One by one, each drops into the row as it passes above its place, from left to right. */
   gatherStart: 3.55,
-  gatherLength: 1.02,
-  /** The ring speeds up over this long as it starts to empty. */
-  gatherRamp: 0.2,
-  /** Time each frame takes from leaving the ring to landing in the row. */
-  hopLength: 0.3,
+  /** From the ring speeding up to the last frame leaving the ellipse. Its drop then takes less than 0.1 seconds. */
+  gatherLength: 0.7,
+  /** Each frame takes the shape of its place in the row over this long, up to its landing. */
+  shapeLength: 0.2,
 
   /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. */
-  turnStart: 4.48,
+  turnStart: 4.38,
   /** From the first box starting to turn to the last one starting. */
   turnSpread: 0.36,
   turnLength: 0.56,
@@ -77,6 +76,9 @@ export const T = {
   /** tldraw appears at once, already moving, and slows down as it slides left into place. */
   tldrawOut: 6.45,
   tldrawLength: 0.45,
+  /** The customer logo leaves the way tldraw came: it speeds up to the left, then is gone at once. It has to be gone before tldraw moves far. */
+  customerOut: 7.17,
+  customerOutLength: 0.28,
   /** Everything folds back into the semicolon tile. The tile then holds still for the last 0.25 seconds. */
   foldStart: 7.25,
   foldLength: 0.5,

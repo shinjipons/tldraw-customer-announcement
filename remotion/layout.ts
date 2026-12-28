@@ -112,34 +112,45 @@ const mixRect = (a: Rect, b: Rect, p: number): Rect => ({
   h: mix(a.h, b.h, p),
 })
 
-/** Where frames leave the ring for the row, in degrees: upper right, heading up and over to the left. */
+/** Where the first frame is when the ring starts to speed up, in degrees: upper right, heading up and over to the left. */
 const EXIT = 48
 
-/** Time from the first frame leaving the ring to the last one leaving. */
-const LEAVING = T.gatherLength - T.hopLength
+/** How far before its bar, in pixels, a frame leaves the ellipse to drop in. */
+const DROP_AHEAD = 140
 
-/** Extra speed the ring picks up while it empties, so that the last frame leaves on time. */
-const boost = ({ degreesPerSecond, images }: Orbit) =>
-  (stepOf(images) * (images - 1) - degreesPerSecond * LEAVING) / (LEAVING - T.gatherRamp / 2)
+/** Centre of a bar in the row. */
+const barCentre = (slot: number, o: Orbit) => (W - o.rowWidth) / 2 + ((slot + 0.5) * o.rowWidth) / o.images
 
-/** Degrees turned since the orbit began: easing up to full speed, then faster still as the ring empties into the row. */
+/** Degrees the ring turns, from the moment it speeds up, until the frame for this slot is just short of its bar. */
+function runUp(slot: number, o: Orbit) {
+  const x = barCentre(slot, o) + DROP_AHEAD
+  // Along the top of the ellipse, x only ever falls as the angle grows, so halving the range finds the angle.
+  let [low, high] = [0, 180]
+  for (let i = 0; i < 30; i++) {
+    const middle = (low + high) / 2
+    if (onRing(middle, T.gatherStart, o).x > x) low = middle
+    else high = middle
+  }
+  return low - EXIT + stepOf(o.images) * slot
+}
+
+/** How fast the ring gains speed while it empties, in degrees per second squared, so that the last frame drops on time. */
+const whip = (o: Orbit) =>
+  Math.max(0, (2 * (runUp(o.images - 1, o) - o.degreesPerSecond * T.gatherLength)) / T.gatherLength ** 2)
+
+/** Degrees turned since the orbit began: easing up to full speed, then faster and faster as the ring whips its frames into the row. */
 function turned(t: number, o: Orbit) {
   const speed = o.degreesPerSecond
   const s = Math.max(0, t - T.orbitStart)
   const cruising = speed * (s < T.orbitRamp ? (s * s) / (2 * T.orbitRamp) : s - T.orbitRamp / 2)
   const g = Math.max(0, t - T.gatherStart)
-  return cruising + boost(o) * (g < T.gatherRamp ? (g * g) / (2 * T.gatherRamp) : g - T.gatherRamp / 2)
+  return g > 0 ? cruising + (whip(o) * g * g) / 2 : cruising
 }
 
-/** When the frame in this slot reaches the exit. Neighbours are one step apart, so they arrive one after another. */
+/** When the frame in this slot leaves the ellipse. */
 function leavesAt(slot: number, o: Orbit) {
-  const speed = o.degreesPerSecond
-  const distance = stepOf(o.images) * slot
-  const extra = boost(o)
-  const steady = (distance + (extra * T.gatherRamp) / 2) / (speed + extra)
-  if (steady >= T.gatherRamp) return T.gatherStart + steady
-  const a = extra / (2 * T.gatherRamp)
-  return T.gatherStart + (Math.abs(a) < 1e-6 ? distance / speed : (Math.sqrt(speed * speed + 4 * a * distance) - speed) / (2 * a))
+  const [turn, speed, gain] = [runUp(slot, o), o.degreesPerSecond, whip(o)]
+  return T.gatherStart + (gain < 1e-6 ? turn / speed : (Math.sqrt(speed * speed + 2 * gain * turn) - speed) / gain)
 }
 
 const wrap = (degrees: number, by: number) => ((degrees % by) + by) % by
@@ -209,33 +220,50 @@ function barSlot(k: number, o: Orbit) {
   return Math.round(wrap(EXIT - angle, 360) / stepOf(o.images)) % o.images
 }
 
-/**
- * A frame leaving the ring: it carries on along the curve until it is above its bar, and drops in as it goes.
- * `picture` is the size of the image inside. It only ever grows, until it touches down, and then never changes.
- */
-function hop(k: number, bar: Rect, slot: number, t: number, o: Orbit): { rect: Rect; picture: Size } {
+/** A frame drops in this share of the time it would need at the speed it leaves the ring with. Below 1, it lands faster than it left. */
+const DROP_TIME = 0.8
+
+const centreOf = ({ x, y, w, h }: Rect) => ({ x: x + w / 2, y: y + h / 2 })
+
+/** The last stretch of a frame's way into the row. It carries on in the direction of the ellipse, then bends straight down into its bar. */
+function dropOf(k: number, slot: number, o: Orbit) {
   const leaves = leavesAt(slot, o)
-  const p = ramp(t, leaves, leaves + T.hopLength, (n) => n)
-  const cx = bar.x + bar.w / 2
-  const above = (Math.acos((cx - W * o.centerX) / (W * o.radiusX)) * 180) / Math.PI
-  const { rect } = frameAt(k, mix(EXIT, above, Easing.out(Easing.quad)(p)), t, o)
-  // Still moving when it touches down, so that the impact has weight.
-  const land = Easing.bezier(0.55, 0, 0.75, 0.85)(p)
-  // Grows from its size at the exit, because the ring would make it shrink first as it moves away.
-  const from = frameAt(k, EXIT, t, o).rect
-  const w = mix(from.w, bar.w, land)
-  const h = mix(from.h, bar.h, land)
+  const start = centreOf(onOrbit(k, leaves, o).rect)
+  const before = centreOf(onOrbit(k, leaves - 0.002, o).rect)
+  const end = { x: barCentre(slot, o), y: H / 2 }
+  const reach = (end.x - start.x) / (start.x - before.x)
+  const bend = { x: end.x, y: start.y + (start.y - before.y) * reach }
+  const curve = (u: number) => ({
+    x: mix(mix(start.x, bend.x, u), mix(bend.x, end.x, u), u),
+    y: mix(mix(start.y, bend.y, u), mix(bend.y, end.y, u), u),
+  })
+  // Lengths along the curve, so that the speed on screen follows the timing exactly.
+  const points = Array.from({ length: 41 }, (_, i) => curve(i / 40))
+  const lengths = [0]
+  points.slice(1).forEach((p, i) => lengths.push(lengths[i] + Math.hypot(p.x - points[i].x, p.y - points[i].y)))
+  const speed = Math.hypot(start.x - before.x, start.y - before.y) / 0.002
+  return { leaves, lands: leaves + (DROP_TIME * lengths[40]) / speed, curve, lengths }
+}
+
+/**
+ * A frame on its way into the row. It races along the ellipse with the ring, which keeps speeding up, then drops
+ * into its bar, faster still.
+ * `picture` is the size of the image inside. It grows with the frame, and never changes once it has landed.
+ */
+function hop(k: number, bar: Rect, t: number, o: Orbit, { leaves, lands, curve, lengths }: ReturnType<typeof dropOf>): { rect: Rect; picture: Size } {
+  const p = ramp(t, leaves, lands, (n) => n)
+  const flown = (DROP_TIME * p + (1 - DROP_TIME) * p ** 3) * lengths[40]
+  const next = Math.max(1, lengths.findIndex((length) => length >= flown - 1e-6))
+  const at = t < leaves ? centreOf(onOrbit(k, t, o).rect) : curve((next - 1 + (flown - lengths[next - 1]) / (lengths[next] - lengths[next - 1])) / 40)
+
+  // Takes the shape of its bar while it is still on the ellipse, because the drop itself is very short.
+  const from = onOrbit(k, lands - T.shapeLength, o).rect
+  const shaped = ramp(t, lands - T.shapeLength, lands, Easing.in(Easing.quad))
+  const w = mix(from.w, bar.w, shaped)
+  const h = mix(from.h, bar.h, shaped)
   // Keeps its proportions, and ends just large enough to fill the bar at the top of its rebound.
-  const grown = mix(1, Math.max(bar.w / from.w, (bar.h * LANDING.headroom) / from.h), land)
-  return {
-    rect: {
-      x: mix(rect.x + rect.w / 2, cx, land) - w / 2,
-      y: mix(rect.y + rect.h / 2, bar.y + bar.h / 2, land) - h / 2,
-      w,
-      h,
-    },
-    picture: { w: from.w * grown, h: from.h * grown },
-  }
+  const grown = mix(1, Math.max(bar.w / from.w, (bar.h * LANDING.headroom) / from.h), shaped)
+  return { rect: { x: at.x - w / 2, y: at.y - h / 2, w, h }, picture: { w: from.w * grown, h: from.h * grown } }
 }
 
 /** How an image settles once it reaches the row. */
@@ -263,8 +291,8 @@ const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o
 export const TURNED = T.turnStart + T.turnSpread + T.turnLength
 
 /** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
-function bounceScale(slot: number, t: number, o: Orbit) {
-  const since = Math.max(0, t - leavesAt(slot, o) - T.hopLength)
+function bounceScale(slot: number, lands: number, t: number, o: Orbit) {
+  const since = Math.max(0, t - lands)
   // It has to stand still by the time it turns, so that every box has the same height.
   const calm = ramp(t, turnsAt(slot, o) - 0.2, turnsAt(slot, o), (n) => n)
   return 1 - (1 - calm) * LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
@@ -327,10 +355,11 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     /** 0 on the ring, and 1 while this is the large frame in front of tldraw. */
     let cover = 0
     // Square when drawn, as round as the semicolon tile on the ring, and square again on landing in the row.
-    const leaves = leavesAt(slot, o)
+    const drop = dropOf(k, slot, o)
+    const reshapes = drop.lands - T.shapeLength
     const round =
       ramp(t, T.orbitStart, T.orbitStart + T.tipLength, Easing.inOut(Easing.cubic)) -
-      ramp(t, leaves, leaves + T.hopLength, Easing.inOut(Easing.quad))
+      ramp(t, reshapes, drop.lands, Easing.inOut(Easing.quad))
 
     if (!isDrawn(k)) {
       const out = ramp(t, spawnTime(k, o.images), spawnTime(k, o.images) + T.spawnLength, Easing.out(Easing.back(1.1)))
@@ -346,12 +375,12 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       if (cover > 0) z = 30
     }
 
-    if (t > leaves) {
+    if (t > reshapes) {
       // Whole pixels, so nothing shows through between neighbours.
       const left = Math.round(rowLeft + slot * barWidth)
       const bar = { x: left, y: (H - full) / 2, w: Math.round(rowLeft + (slot + 1) * barWidth) - left, h: full }
-      ;({ rect, picture } = hop(k, bar, slot, t, o))
-      height = bounceScale(slot, t, o)
+      ;({ rect, picture } = hop(k, bar, t, o, drop))
+      height = bounceScale(slot, drop.lands, t, o)
       turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
@@ -444,9 +473,9 @@ interface Point {
   y: number
 }
 
-/** When the hand lets go of the image it carries into the row, in seconds after the image leaves the ring. */
-const CARRY = T.hopLength * 0.5
-/** The hand takes hold just before the image leaves the ring. */
+/** How far into its drop the hand lets go of the image it carries. */
+const CARRY = 0.4
+/** The hand takes hold just before the ring speeds up. */
 const GRAB_EARLY = 0.06
 
 /** Moves from a to b, leaving and arriving at the given velocities, so a hand follows through after a throw. */
@@ -476,8 +505,9 @@ const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
  */
 export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<typeof cursorAt> | null {
   const first = Array.from({ length: o.images }, (_, k) => k).find((k) => barSlot(k, o) === 0) ?? 0
-  const grab = leavesAt(0, o) - GRAB_EARLY
-  const release = grab + GRAB_EARLY + CARRY
+  const grab = T.gatherStart - GRAB_EARLY
+  const { leaves, lands } = dropOf(first, 0, o)
+  const release = mix(leaves, lands, CARRY)
   const arrives = grab - T.cursorsOut
 
   if (t < arrives) {
