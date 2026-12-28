@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCurrentFrame, useVideoConfig } from 'remotion'
-import { H, W, onRing, ringStrength, type Orbit } from './layout'
+import { H, W, onRing, ringStrength, rotate, type Orbit } from './layout'
 
 /** The settings of the ellipse that can be dragged. */
-export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'degreesPerSecond' | 'depth'>
+export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'degreesPerSecond' | 'depth'>
 
 /** The same limits as the schema in Reveal.tsx: lowest, highest and step. */
 const LIMITS: Record<keyof EllipseValues, [number, number, number]> = {
@@ -11,13 +11,14 @@ const LIMITS: Record<keyof EllipseValues, [number, number, number]> = {
   centerY: [0, 1, 0.005],
   radiusX: [0.1, 0.6, 0.005],
   radiusY: [0.1, 0.6, 0.005],
+  rotation: [-45, 45, 1],
   degreesPerSecond: [60, 300, 5],
   depth: [0, 1, 0.05],
 }
 
 function tidy(key: keyof EllipseValues, value: number) {
   const [min, max, step] = LIMITS[key]
-  return Number((Math.round(Math.min(max, Math.max(min, value)) / step) * step).toFixed(3))
+  return Number((Math.round(Math.min(max, Math.max(min, value)) / step) * step).toFixed(3)) + 0
 }
 
 interface Point {
@@ -56,22 +57,31 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
   const centre = { x: W * orbit.centerX, y: H * orbit.centerY }
   const half = { x: orbit.radiusX * grownX, y: orbit.radiusY * grownY }
 
-  // Kept on screen, next to the ring.
-  const track = { x: Math.min(W - 70, centre.x + half.x + 70), y: Math.min(H - TRACK / 2 - 60, Math.max(TRACK / 2 + 60, centre.y)) }
+  /** From the upright ellipse to the shot, and back. */
+  const turn = (p: Point) => rotate(p, centre, orbit.rotation)
+  const unturn = (p: Point) => rotate(p, centre, -orbit.rotation)
+
+  // Kept on screen, next to the ring, and turned with it.
+  const beside = turn({ x: centre.x + half.x + 70, y: centre.y })
+  const track = { x: Math.min(W - 70, Math.max(70, beside.x)), y: Math.min(H - TRACK / 2 - 60, Math.max(TRACK / 2 + 60, beside.y)) }
+  const onTrack = (depth: number) => rotate({ x: track.x, y: track.y + TRACK * (0.5 - depth) }, track, orbit.rotation)
+  // Above the ellipse, or inside it when there is no room above.
+  const top = { x: centre.x, y: centre.y - half.y }
+  const stem = turn({ x: top.x, y: top.y + (top.y > 100 ? -65 : 65) })
   const inner: Orbit = { ...orbit, radiusX: orbit.radiusX * 0.82, radiusY: orbit.radiusY * 0.82 }
   const arc = Array.from({ length: 41 }, (_, i) => onRing((orbit.degreesPerSecond * SPEED_SECONDS * i) / 40, t, inner))
 
   const square = <rect x={-10} y={-10} width={20} height={20} fill="#fff" />
   const round = <circle r={11} fill="#fff" />
-  const across = (p: Point) => ({ radiusX: Math.abs(p.x - centre.x) / grownX })
-  const down = (p: Point) => ({ radiusY: Math.abs(p.y - centre.y) / grownY })
+  const across = (p: Point) => ({ radiusX: Math.abs(unturn(p).x - centre.x) / grownX })
+  const down = (p: Point) => ({ radiusY: Math.abs(unturn(p).y - centre.y) / grownY })
 
   const handles: Handle[] = [
-    ...[-1, 1].map((side) => ({ name: `width ${side}`, at: { x: centre.x + side * half.x, y: centre.y }, cursor: 'ew-resize', valuesAt: across, shape: square })),
-    ...[-1, 1].map((side) => ({ name: `height ${side}`, at: { x: centre.x, y: centre.y + side * half.y }, cursor: 'ns-resize', valuesAt: down, shape: square })),
+    ...[-1, 1].map((side) => ({ name: `width ${side}`, at: turn({ x: centre.x + side * half.x, y: centre.y }), cursor: 'ew-resize', valuesAt: across, shape: square })),
+    ...[-1, 1].map((side) => ({ name: `height ${side}`, at: turn({ x: centre.x, y: centre.y + side * half.y }), cursor: 'ns-resize', valuesAt: down, shape: square })),
     ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => ({
       name: `corner ${sx} ${sy}`,
-      at: { x: centre.x + sx * half.x, y: centre.y + sy * half.y },
+      at: turn({ x: centre.x + sx * half.x, y: centre.y + sy * half.y }),
       cursor: sx === sy ? 'nwse-resize' : 'nesw-resize',
       valuesAt: (p: Point) => ({ ...across(p), ...down(p) }),
       shape: square,
@@ -85,6 +95,18 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
         <>
           <circle r={15} fill="#fff" />
           <path d="M-8 0H8M0 -8V8" />
+        </>
+      ),
+    },
+    {
+      name: 'rotation',
+      at: stem,
+      cursor: 'grab',
+      valuesAt: (p) => ({ rotation: (Math.atan2(p.x - centre.x, centre.y - p.y) * 180) / Math.PI }),
+      shape: (
+        <>
+          <circle r={15} fill="#fff" />
+          <path d="M6 -4A7 7 0 1 0 7 2M7 -9V-3H1" strokeWidth={2.5} />
         </>
       ),
     },
@@ -105,9 +127,9 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
     },
     {
       name: 'depth',
-      at: { x: track.x, y: track.y + TRACK * (0.5 - orbit.depth) },
+      at: onTrack(orbit.depth),
       cursor: 'ns-resize',
-      valuesAt: (p) => ({ depth: 0.5 - (p.y - track.y) / TRACK }),
+      valuesAt: (p) => ({ depth: 0.5 - (rotate(p, track, -orbit.rotation).y - track.y) / TRACK }),
       shape: round,
     },
   ]
@@ -201,9 +223,10 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
       {/* Studio's selection boxes set a cursor of their own. */}
       {cursor && <style>{`* { cursor: ${cursor} !important; }`}</style>}
       <polygon points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')} />
-      <rect x={centre.x - half.x} y={centre.y - half.y} width={half.x * 2} height={half.y * 2} strokeWidth={1.5} strokeDasharray="6 6" />
+      <rect x={centre.x - half.x} y={centre.y - half.y} width={half.x * 2} height={half.y * 2} transform={`rotate(${orbit.rotation} ${centre.x} ${centre.y})`} strokeWidth={1.5} strokeDasharray="6 6" />
       <path d={`M${arc.map((p) => `${p.x} ${p.y}`).join('L')}`} strokeWidth={6} opacity={0.55} />
-      <path d={`M${track.x} ${track.y - TRACK / 2}v${TRACK}`} strokeWidth={6} opacity={0.55} strokeLinecap="round" />
+      <path d={`M${turn(top).x} ${turn(top).y}L${stem.x} ${stem.y}`} strokeWidth={1.5} />
+      <path d={`M${onTrack(0).x} ${onTrack(0).y}L${onTrack(1).x} ${onTrack(1).y}`} strokeWidth={6} opacity={0.55} strokeLinecap="round" />
 
       {handles.map(({ name, at, shape }) => (
         <g key={name} data-handle={name} transform={`translate(${at.x} ${at.y})`} style={{ pointerEvents: 'all' }}>
@@ -215,11 +238,12 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
 
       <g fill={COLOR} stroke="#fff" strokeWidth={6} paintOrder="stroke" fontSize={24} fontWeight={600} textAnchor="middle" style={{ pointerEvents: 'none' }}>
         <text x={arc[40].x} y={arc[40].y + 46}>{orbit.degreesPerSecond}°/s</text>
-        <text x={track.x} y={track.y + TRACK / 2 + 42}>depth {orbit.depth}</text>
+        <text x={onTrack(0).x} y={onTrack(0).y + 42}>depth {orbit.depth}</text>
         {active === 'centre' && <text x={centre.x} y={centre.y + 52}>{orbit.centerX}, {orbit.centerY}</text>}
         {active && /width|height|corner/.test(active) && (
-          <text x={centre.x} y={centre.y - half.y - 26}>{orbit.radiusX} × {orbit.radiusY}</text>
+          <text x={centre.x} y={centre.y + 52}>{orbit.radiusX} × {orbit.radiusY}</text>
         )}
+        {(active === 'rotation' || orbit.rotation !== 0) && <text x={stem.x + 28} y={stem.y + 8} textAnchor="start">{orbit.rotation}°</text>}
       </g>
     </g>
   )

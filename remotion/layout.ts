@@ -14,6 +14,8 @@ export interface Orbit {
   centerY: number
   radiusX: number
   radiusY: number
+  /** Turns the whole ring on screen, in degrees. Positive is clockwise. */
+  rotation: number
   degreesPerSecond: number
   /** 0 keeps the ring flat; 1 gives it full perspective. */
   depth: number
@@ -124,8 +126,8 @@ const barCentre = (slot: number, o: Orbit) => (W - o.rowWidth) / 2 + ((slot + 0.
 /** Degrees the ring turns, from the moment it speeds up, until the frame for this slot is just short of its bar. */
 function runUp(slot: number, o: Orbit) {
   const x = barCentre(slot, o) + DROP_AHEAD
-  // Along the top of the ellipse, x only ever falls as the angle grows, so halving the range finds the angle.
-  let [low, high] = [0, 180]
+  // Over the top, from its rightmost to its leftmost point, x only ever falls as the angle grows, so halving the range finds the angle.
+  let [low, high] = sidesOf(T.gatherStart, o)
   for (let i = 0; i < 30; i++) {
     const middle = (low + high) / 2
     if (onRing(middle, T.gatherStart, o).x > x) low = middle
@@ -190,11 +192,29 @@ export function onRing(degrees: number, t: number, o: Orbit, push = 0) {
   const zoom = 1 / (1 + strength * Math.sin(a))
   // Perspective lowers the ring's middle, so lift it back to the centre of the logo.
   const lift = (H * o.radiusY * strength) / (1 - strength ** 2)
-  return {
-    x: W * o.centerX + (W * o.radiusX + push) * Math.cos(a) * zoom,
-    y: H * o.centerY - (H * o.radiusY + push) * Math.sin(a) * zoom - lift,
-    zoom,
+  const centre = { x: W * o.centerX, y: H * o.centerY }
+  const flat = {
+    x: centre.x + (W * o.radiusX + push) * Math.cos(a) * zoom,
+    y: centre.y - (H * o.radiusY + push) * Math.sin(a) * zoom - lift,
   }
+  return { ...rotate(flat, centre, o.rotation), zoom }
+}
+
+/** Turns a point around another one, clockwise on screen. */
+export function rotate(p: Point, around: Point, degrees: number): Point {
+  const a = (degrees * Math.PI) / 180
+  const [dx, dy] = [p.x - around.x, p.y - around.y]
+  return { x: around.x + dx * Math.cos(a) - dy * Math.sin(a), y: around.y + dx * Math.sin(a) + dy * Math.cos(a) }
+}
+
+/** The angles where the ring reaches furthest right and furthest left on screen: where the slope of x in `onRing` is 0. */
+function sidesOf(t: number, o: Orbit) {
+  const a = (o.rotation * Math.PI) / 180
+  const wide = W * o.radiusX * Math.cos(a)
+  const tall = H * o.radiusY * Math.sin(a)
+  const turn = Math.atan2(tall, wide)
+  const shift = Math.asin((ringStrength(t, o) * wide) / Math.hypot(wide, tall))
+  return [turn - shift, turn + Math.PI + shift].map((radians) => (radians * 180) / Math.PI)
 }
 
 /** Frame k on the ring at time t. Anticlockwise on screen. Frames at the bottom are nearest, so they are largest. */
@@ -407,8 +427,7 @@ export function drawn(k: number, t: number, o: Orbit) {
  */
 export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand' } {
   const { rect } = onOrbit(k, 0, o)
-  const angle = ((place(k, 0, o) + travelled(0, o)) * Math.PI) / 180
-  const outside = { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
+  const outside = outsideOf(k, 0, o)
   const start = T.drawStarts[k]
   const end = start + T.drawLength
   if (k === 0 && t < start) {
@@ -450,7 +469,7 @@ export const HAND = 1
 
 /** Off screen, straight out from where frame k is at time t. */
 function outsideOf(k: number, t: number, o: Orbit) {
-  const angle = ((place(k, t, o) + travelled(t, o)) * Math.PI) / 180
+  const angle = ((place(k, t, o) + travelled(t, o) - o.rotation) * Math.PI) / 180
   return { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
 }
 

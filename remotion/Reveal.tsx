@@ -1,7 +1,7 @@
 import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
 import { COVER, DRAWN, HAND, TURNED, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
-import { InkEchoes, InkPath } from './InkPath'
+import { InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
 import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
@@ -39,6 +39,8 @@ export const revealSchema = z.object({
     centerY: z.number().min(0).max(1).step(0.005),
     radiusX: z.number().min(0.1).max(0.6).step(0.005),
     radiusY: z.number().min(0.1).max(0.6).step(0.005),
+    /** Turns the whole path, in degrees. Positive is clockwise. The images stay upright. */
+    rotation: z.number().min(-45).max(45).step(1),
     degreesPerSecond: z.number().min(60).max(300).step(5),
     /** 0 keeps the ring flat; 1 gives it full perspective. */
     depth: z.number().min(0).max(1).step(0.05),
@@ -56,22 +58,6 @@ export const revealSchema = z.object({
       x2: z.number().min(0).max(1).step(0.05),
       y2: z.number().min(0).max(1).step(0.05),
     }),
-  }),
-  /** Fainter copies of the drawn ellipse that follow it and shrink towards a point. */
-  echo: z.object({
-    enabled: z.boolean(),
-    count: z.number().min(1).max(12).step(1),
-    /** Seconds each copy runs behind the one before it. */
-    delay: z.number().min(0).max(0.3).step(0.01),
-    /** Size of each copy relative to the one before it, when the ellipse starts being drawn. Above 1, copies are larger. */
-    scaleStart: z.number().min(0.3).max(1.5).step(0.01),
-    /** The same when the ellipse is gone. The size moves from start to end the whole time in between. */
-    scaleEnd: z.number().min(0.3).max(1.5).step(0.01),
-    /** Opacity of each copy, relative to the one before it. */
-    fade: z.number().min(0.1).max(1).step(0.05),
-    /** The point the copies shrink towards. 0 to 1 spans the frame, and the point may lie outside it. */
-    originX: z.number().min(-0.5).max(1.5).step(0.005),
-    originY: z.number().min(-0.5).max(1.5).step(0.005),
   }),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
@@ -109,7 +95,7 @@ export const revealSchema = z.object({
     margins: z.boolean(),
     /** What stays visible if the clip is cropped to 4:3 or 1:1. */
     crops: z.boolean(),
-    /** The path of the images, and the point the echoes shrink towards. */
+    /** The path of the images. */
     ring: z.boolean(),
     /** Handles on the preview to drag the ellipse with: its centre, width, height, speed and depth. Letting go saves to `orbit`. */
     ellipseHandles: z.boolean(),
@@ -163,7 +149,6 @@ export function Reveal(saved: RevealProps) {
         <Guides
           settings={props.guides}
           orbit={props.orbit}
-          echoOrigin={props.echo.enabled ? { x: props.echo.originX, y: props.echo.originY } : null}
           onDrag={ellipse.drag}
           onDrop={ellipse.drop}
         />
@@ -172,7 +157,7 @@ export function Reveal(saved: RevealProps) {
   )
 }
 
-function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRounding, flipRate, orbit, ink, echo, boxes, grid, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRounding, flipRate, orbit, ink, boxes, grid, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -199,7 +184,6 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
     >
       {grid.enabled && <Grid zoom={grid.zoom} />}
-      {echo.enabled && <InkEchoes t={poseTime} orbit={orbit} ink={ink} echo={echo} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening buildLogo={buildLogo} />
       {t >= T.lockupStart && <Finale t={t} logo={customer.logo} stage={stage} buildLogo={buildLogo} />}

@@ -19,10 +19,9 @@ const VIOLET = '#8b5cf6'
 const ORANGE = '#ff7556'
 
 /** Lines to compose the shot with. They only ever show in the Studio preview, never in a render, whatever the settings. */
-export function Guides({ settings, orbit, echoOrigin, onDrag, onDrop }: {
+export function Guides({ settings, orbit, onDrag, onDrop }: {
   settings: GuideSettings
   orbit: Orbit
-  echoOrigin: { x: number; y: number } | null
   onDrag: (values: Partial<EllipseValues>) => void
   onDrop: (values: Partial<EllipseValues>) => void
 }) {
@@ -52,7 +51,6 @@ export function Guides({ settings, orbit, echoOrigin, onDrag, onDrop }: {
         {settings.ring && (
           <g stroke={ORANGE} strokeWidth={3}>
             <polygon points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')} strokeDasharray="14 12" />
-            {echoOrigin && <path d={`M${echoOrigin.x * W - 24} ${echoOrigin.y * H}h48m-24 -24v48`} strokeWidth={4} />}
           </g>
         )}
         {settings.centre && <path d={`M${W / 2} 0V${H}M0 ${H / 2}H${W}`} stroke={PINK} />}
