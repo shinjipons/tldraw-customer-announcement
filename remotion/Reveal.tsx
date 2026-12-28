@@ -1,4 +1,4 @@
-import { AbsoluteFill, Freeze, useCurrentFrame, useVideoConfig } from 'remotion'
+import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
 import { z } from 'zod'
 import { COUNT, H, HAND, W, cursorAt, drawn, handAt, layoutFrames, onRing, penAt, type Rect } from './layout'
 import { InkPath } from './InkPath'
@@ -41,6 +41,14 @@ export const revealSchema = z.object({
       y2: z.number().min(0).max(1).step(0.05),
     }),
   }),
+  /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
+  motionBlur: z.object({
+    enabled: z.boolean(),
+    /** Length of the blur. 360 covers all the movement from one pose to the next, and 180 covers half of it. */
+    shutterAngle: z.number().min(0).max(360).step(10),
+    /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
+    samples: z.number().min(2).max(64).step(1),
+  }),
   showOrbitPath: z.boolean(),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
   showFrameCursors: z.boolean(),
@@ -59,24 +67,35 @@ export function Reveal(props: RevealProps) {
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
   const hold = Math.max(1, Math.round(fps / props.posesPerSecond))
+  const pose = Math.floor(frame / hold) * hold
+  const { enabled, shutterAngle, samples } = props.motionBlur
+  const count = enabled && shutterAngle > 0 ? samples : 1
+  const shutter = (shutterAngle / 360) * hold
   return (
-    <Freeze frame={Math.floor(frame / hold) * hold}>
-      <Scene {...props} />
-    </Freeze>
+    <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+      {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
+      {Array.from({ length: count }, (_, i) => (
+        <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
+          <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
+            <Scene {...props} pose={pose} />
+          </Freeze>
+        </Sequence>
+      ))}
+      <Freeze frame={pose}>
+        <Cursors {...props} />
+      </Freeze>
+    </AbsoluteFill>
   )
 }
 
-function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showFrameCursors }: RevealProps) {
+function Scene({ stage, flipRate, orbit, ink, showOrbitPath, pose }: RevealProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
+  // Not blurred: pictures only change between poses, so two never blend, and the ink ends exactly at the sharp pen.
+  const poseTime = pose / fps + 0.0005
 
   const showCustomer = t >= T.showCustomer && t < T.swapBack
-  const cursors = [
-    { name: 'tldraw', color: BLUE },
-    { name: customerName, color: '#1b6b47' },
-    { name: customerName, color: '#9747ff' },
-  ]
 
   return (
     <AbsoluteFill
@@ -91,7 +110,7 @@ function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showF
         </svg>
       )}
 
-      <InkPath t={t} orbit={orbit} ink={ink} />
+      <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
       <Welcome />
       {t >= T.swapBack && <TldrawEnding t={t} />}
@@ -101,7 +120,7 @@ function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showF
         const progress = drawn(k, t)
         if (progress <= 0 || rect.h < 1) return null
         const filled = t >= T.fillStart + k * T.fillStagger
-        const image = (k * 4 + Math.floor(t * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
+        const image = (k * 4 + Math.floor(poseTime * flipRate + k / COUNT)) % PLACEHOLDER_COUNT
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
           <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10) }}>
@@ -118,7 +137,22 @@ function Scene({ customerName, stage, flipRate, orbit, ink, showOrbitPath, showF
           </div>
         )
       })}
+    </AbsoluteFill>
+  )
+}
 
+/** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
+function Cursors({ customerName, orbit, showFrameCursors }: RevealProps) {
+  const { fps } = useVideoConfig()
+  const t = useCurrentFrame() / fps + 0.0005
+  const cursors = [
+    { name: 'tldraw', color: BLUE },
+    { name: customerName, color: '#1b6b47' },
+    { name: customerName, color: '#9747ff' },
+  ]
+
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT }}>
       {cursors.map((c, i) => {
         if (!showFrameCursors && i !== 0 && i !== HAND) return null
         const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)

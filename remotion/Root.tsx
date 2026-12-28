@@ -37,6 +37,11 @@ export function Root() {
             y2: 1,
           },
         },
+        motionBlur: {
+          enabled: false,
+          shutterAngle: 40,
+          samples: 24,
+        },
         showOrbitPath: false,
         showFrameCursors: false,
       }}

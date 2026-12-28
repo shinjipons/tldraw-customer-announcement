@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Easing, interpolate } from 'remotion'
 import { TLDRAW, mix } from './layout'
 import { SEMICOLON, TILE, WORDMARK } from './logoPaths'
@@ -14,6 +15,8 @@ const ramp = (t: number, from: number, length: number, easing: (n: number) => nu
 
 /** The logo holds, then the wordmark tucks behind the tile, which returns to the centre where Opening starts. */
 export function TldrawEnding({ t }: { t: number }) {
+  // Motion blur draws this several times at once, and each copy needs its own clip path.
+  const clip = useId()
   const tucked = ramp(t, T.tuckStart, T.tuckLength, Easing.inOut(Easing.cubic))
   const wordTucked = ramp(t, T.tuckStart, T.tuckLength * 0.7, Easing.in(Easing.cubic))
   const x = mix(TLDRAW.x + TILE_CENTER.x * SCALE, 960, tucked)
@@ -24,12 +27,12 @@ export function TldrawEnding({ t }: { t: number }) {
   return (
     <svg width={1920} height={1080} style={{ position: 'absolute', zIndex: 10 }}>
       <defs>
-        <clipPath id="behind-tile">
+        <clipPath id={clip}>
           <rect x={x} y={0} width={1920} height={1080} />
         </clipPath>
       </defs>
       <g transform={`translate(960 540) scale(${zoom}) translate(-960 -540)`}>
-        <g clipPath="url(#behind-tile)">
+        <g clipPath={`url(#${clip})`}>
           <path d={WORDMARK} transform={`translate(${wordX} ${TLDRAW.y}) scale(${SCALE})`} />
         </g>
         <g transform={`translate(${x} ${y}) scale(${SCALE}) translate(${-TILE_CENTER.x} ${-TILE_CENTER.y})`}>
