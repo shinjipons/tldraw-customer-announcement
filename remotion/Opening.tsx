@@ -1,9 +1,10 @@
 import { Easing, Interactive, interpolate, useCurrentFrame } from 'remotion'
-import { SEMICOLON, TILE, WORDMARK } from './logoPaths'
+import { LETTERS, SEMICOLON, TILE } from './logoPaths'
 
 /**
- * The semicolon tile starts alone in the centre, then moves to its place in the logo while the
- * wordmark slides out from behind it.
+ * The semicolon tile starts alone in the centre, so large that only its black shows, and
+ * scales all the way down to its real size. The whole logo then slides to the left
+ * while the letters rise into place, one after another.
  *
  * Every animated value here is written out in full so it can be edited in Remotion Studio.
  * Constants, maths or loops would make Studio show the value as read-only.
@@ -15,7 +16,7 @@ export function Opening() {
   return (
     <Interactive.Div
       name="Logo scale"
-      durationInFrames={195}
+      durationInFrames={177}
       style={{
         position: 'absolute',
         left: 0,
@@ -23,9 +24,11 @@ export function Opening() {
         width: 1920,
         height: 1080,
         zIndex: 10,
-        // Shrinks as the wordmark slides out, makes room for the ring, then swells to meet the image that covers it.
-        scale: interpolate(frame, [0, 40, 130, 195], [1.6, 1, 0.8, 1.25], {
-          easing: [Easing.bezier(0.87, 0, 0.13, 1), Easing.bezier(0.87, 0, 0.13, 1), Easing.bezier(0.87, 0, 0.13, 1)],
+        // The middle of the black gap between the dot and the comma. From a scale of 53, nothing else is in the frame.
+        transformOrigin: '960px 530.7px',
+        // Settles to its real size, makes room for the ring, then swells to meet the image that covers it.
+        scale: interpolate(frame, [0, 28, 130, 177], [60, 1, 0.8, 1.25], {
+          easing: [Easing.bezier(0.1, 0.8, 0.2, 1), Easing.bezier(0.87, 0, 0.13, 1), Easing.bezier(0.87, 0, 0.13, 1)],
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         }),
@@ -33,7 +36,7 @@ export function Opening() {
     >
       <Interactive.Div
         name="Logo position"
-        durationInFrames={195}
+        durationInFrames={177}
         style={{
           position: 'absolute',
           left: 630,
@@ -41,33 +44,98 @@ export function Opening() {
           width: 660,
           height: 171,
           zIndex: 10,
-          translate: interpolate(frame, [20, 45], ['249.11px 0px', '0px 0px'], {
-            easing: Easing.bezier(0.333, 1.433, 0.667, 1),
+          translate: interpolate(frame, [25, 63], ['249.11px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.6, 0, 0.2, 1),
             extrapolateLeft: 'clamp',
             extrapolateRight: 'clamp',
           }),
         }}
       >
-        {/* Hides whatever part of the wordmark is still left of the tile's centre. */}
-        <div style={{ position: 'absolute', left: 80.89, top: 0, width: 660, height: 171, clipPath: 'inset(-1000px -2000px -1000px 0px)' }}>
+        {/* Hides the letters while they are still below the line they stand on. */}
+        <div style={{ position: 'absolute', inset: 0, clipPath: 'inset(-1000px -1000px 23px -1000px)' }}>
           <Interactive.Div
-            name="Wordmark"
+            name="Letter t"
             style={{
               position: 'absolute',
-              left: -80.89,
-              top: 0,
-              width: 660,
-              height: 171,
-              translate: interpolate(frame, [23, 47], ['-578.2px 0px', '0px 0px'], {
+              inset: 0,
+              translate: interpolate(frame, [27, 45], ['0px 122px', '0px 0px'], {
                 easing: Easing.bezier(0.333, 1.367, 0.667, 1),
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               }),
             }}
           >
-            <svg viewBox="0 0 933.33 241.82" width={660} height={171} style={{ display: 'block', overflow: 'visible' }}>
-              <path d={WORDMARK} />
-            </svg>
+            <Letter d={LETTERS.t} />
+          </Interactive.Div>
+          <Interactive.Div
+            name="Letter l"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              translate: interpolate(frame, [32, 50], ['0px 122px', '0px 0px'], {
+                easing: Easing.bezier(0.333, 1.367, 0.667, 1),
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
+            <Letter d={LETTERS.l} />
+          </Interactive.Div>
+          <Interactive.Div
+            name="Letter d"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              translate: interpolate(frame, [37, 55], ['0px 122px', '0px 0px'], {
+                easing: Easing.bezier(0.333, 1.367, 0.667, 1),
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
+            <Letter d={LETTERS.d} />
+          </Interactive.Div>
+          <Interactive.Div
+            name="Letter r"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              translate: interpolate(frame, [42, 60], ['0px 122px', '0px 0px'], {
+                easing: Easing.bezier(0.333, 1.367, 0.667, 1),
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
+            <Letter d={LETTERS.r} />
+          </Interactive.Div>
+          <Interactive.Div
+            name="Letter a"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              translate: interpolate(frame, [47, 65], ['0px 122px', '0px 0px'], {
+                easing: Easing.bezier(0.333, 1.367, 0.667, 1),
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
+            <Letter d={LETTERS.a} />
+          </Interactive.Div>
+          <Interactive.Div
+            name="Letter w"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              translate: interpolate(frame, [52, 70], ['0px 122px', '0px 0px'], {
+                easing: Easing.bezier(0.333, 1.367, 0.667, 1),
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
+            <Letter d={LETTERS.w} />
           </Interactive.Div>
         </div>
         <Interactive.Div
@@ -89,5 +157,13 @@ export function Opening() {
         </Interactive.Div>
       </Interactive.Div>
     </Interactive.Div>
+  )
+}
+
+function Letter({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 933.33 241.82" width={660} height={171} style={{ display: 'block', overflow: 'visible' }}>
+      <path d={d} />
+    </svg>
   )
 }

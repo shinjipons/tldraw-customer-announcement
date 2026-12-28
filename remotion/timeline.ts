@@ -14,9 +14,9 @@ export const T = {
   /** A customer cursor lands on its frame, turns into the hand, and pushes the ring into its spin. */
   handIn: 1.45,
   handGrab: 1.85,
-  handRelease: 2.4,
+  handRelease: 2.25,
   /** When the hand throws images, it holds on until here and flings its frame over tldraw. */
-  throwCover: 2.74,
+  throwCover: 2.57,
 
   orbitStart: 1.98,
   orbitRamp: 0.4,
@@ -26,42 +26,38 @@ export const T = {
   fillStagger: 0.05,
 
   /** One frame swings in front of tldraw, hides it, and swings back. */
-  coverIn: 2.5,
-  coverFull: 2.93,
-  /** Opening.tsx ends here too: 195 frames. */
-  hideTldraw: 3.25,
-  coverHoldEnd: 3.31,
-  coverOut: 3.62,
+  coverIn: 2.35,
+  coverFull: 2.72,
+  /** Opening.tsx ends here too: 177 frames. */
+  hideTldraw: 2.95,
+  coverHoldEnd: 2.97,
+  coverOut: 3.22,
 
   /** Any other frames burst out from behind it while it is at full size. */
-  spawnStart: 2.93,
-  spawnStagger: 0.1,
-  spawnLength: 0.48,
+  spawnStart: 2.72,
+  spawnStagger: 0.08,
+  spawnLength: 0.4,
 
   /** The ink's tail chases its head around the loop until the line is gone. */
-  eraseStart: 3.23,
-  eraseLength: 0.72,
+  eraseStart: 2.87,
+  eraseLength: 0.6,
 
   /** Frames leave the ring one by one, in travel order, and stack from left to right in the centre. */
-  gatherStart: 3.95,
-  gatherLength: 1.21,
+  gatherStart: 3.47,
+  gatherLength: 1.02,
   /** The ring speeds up over this long as it starts to empty. */
-  gatherRamp: 0.3,
+  gatherRamp: 0.2,
   /** Time each frame takes from leaving the ring to landing in the row. */
-  hopLength: 0.36,
+  hopLength: 0.3,
 
   /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. */
-  turnStart: 5.2,
+  turnStart: 4.4,
   turnStagger: 0.09,
   turnLength: 0.56,
 
-  /** The boxes turn once more in the same way, from the customer logo to tldraw. */
-  returnStart: 6.7,
+  /** The boxes turn once more in the same way, from the customer logo to the semicolon tile, just in time for the loop. */
+  returnStart: 6.85,
 
-  /** Tldraw starts growing towards its size in the opening. Any earlier, and it outgrows the boxes before they have turned. */
-  growStart: 7.3,
-
-  /** The wordmark folds back behind the tile, which returns to the centre. */
-  tuckStart: 7.64,
-  tuckLength: 0.27,
+  /** The tile comes off the boxes and grows from here to the end of the clip. The box in the middle has to have turned by now. */
+  growStart: 7.6,
 } as const

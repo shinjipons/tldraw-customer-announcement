@@ -52,7 +52,7 @@ const COVER = { w: 930, h: 560 }
  * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
  * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
  */
-const COVER_DRIFT = { speed: 240, centredAt: 3.1 }
+const COVER_DRIFT = { speed: 240, centredAt: 2.84 }
 
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
@@ -128,14 +128,8 @@ function place(k: number, t: number) {
 }
 
 const wrap = (degrees: number, by: number) => ((degrees % by) + by) % by
-/** Starting angle of the ring: a frame has to reach the exit exactly at gatherStart, with a drawn frame near the front when tldraw is swapped out. */
-function startAngle(speed: number) {
-  const level = wrap(EXIT - turned(T.gatherStart, speed), STEP)
-  const missesFront = (start: number) =>
-    Math.min(...[0, 1, 2].map((k) => Math.abs(wrap(start + turned(T.hideTldraw, speed) + place(k, T.hideTldraw) - 90, 360) - 180)))
-  const options = Array.from({ length: COUNT }, (_, i) => level + i * STEP)
-  return options.reduce((best, option) => (missesFront(option) < missesFront(best) - 0.01 ? option : best))
-}
+/** Starting angle of the ring: a frame has to reach the exit exactly at gatherStart, and the pen starts as close to the right as that allows. */
+const startAngle = (speed: number) => wrap(EXIT - turned(T.gatherStart, speed) + STEP / 2, STEP) - STEP / 2
 
 const travelled = (t: number, speed: number) => startAngle(speed) + turned(t, speed)
 
@@ -171,15 +165,6 @@ function frameAt(k: number, degrees: number, t: number, o: Orbit) {
   const w = 195 * SIZES[k][0] * scale
   const h = 165 * SIZES[k][1] * scale
   return { rect: { x: cx - w / 2, y: cy - h / 2, w, h }, near }
-}
-
-/** The drawn frame closest to the front when tldraw has to disappear. */
-function coverIndex(o: Orbit) {
-  let best = 0
-  for (let k = 1; k < DRAWN; k++) {
-    if (onOrbit(k, T.hideTldraw, o).near > onOrbit(best, T.hideTldraw, o).near) best = k
-  }
-  return best
 }
 
 /**
@@ -223,11 +208,11 @@ const turnsAt = (slot: number) => T.turnStart + slot * T.turnStagger
 
 const quarter = (t: number, from: number) => ramp(t, from, from + T.turnLength, Easing.bezier(0.6, 0, 0.25, 1))
 
-/** Quarter turns made by the box in this slot: 0 shows its image, 1 the customer logo, and 2 tldraw. */
+/** Quarter turns made by the box in this slot: 0 shows its image, 1 the customer logo, and 2 the semicolon tile. */
 const turnOf = (slot: number, t: number) => quarter(t, turnsAt(slot)) + quarter(t, T.returnStart + slot * T.turnStagger)
 
 const LAST_TURN = (COUNT - 1) * T.turnStagger + T.turnLength
-/** When the whole customer logo has been revealed, and later the whole of tldraw. */
+/** When the whole customer logo has been revealed, and later the semicolon tile. */
 export const TURNED = T.turnStart + LAST_TURN
 export const RETURNED = T.returnStart + LAST_TURN
 
@@ -275,7 +260,6 @@ const spawnTime = (k: number) => T.spawnStart + (k - DRAWN) * T.spawnStagger
 
 export function layoutFrames(t: number, o: Orbit, stage: Stage) {
   const full = BAR_HEIGHT[stage]
-  const cover = coverIndex(o)
   return Array.from({ length: COUNT }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
@@ -289,7 +273,8 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       rect = mixRect({ x: W / 2 - rect.w / 4, y: H / 2 - rect.h / 4, w: rect.w / 2, h: rect.h / 2 }, rect, out)
     }
 
-    if (k === cover) {
+    // The frame the hand holds swings in front of tldraw.
+    if (k === HAND) {
       const inOut = Easing.inOut(Easing.cubic)
       const amount = ramp(t, T.coverIn, T.coverFull, inOut) - ramp(t, T.coverHoldEnd, T.coverOut, inOut)
       const drift = COVER_DRIFT.speed * (t - COVER_DRIFT.centredAt)
@@ -432,7 +417,7 @@ export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<ty
   const arrives = grab - T.cursorsOut
 
   if (t < arrives) {
-    if (coverIndex(o) !== HAND || t < T.handGrab) return null
+    if (t < T.handGrab) return null
     const grip = gripOn(HAND, o, stage)
     if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
     const since = t - T.throwCover

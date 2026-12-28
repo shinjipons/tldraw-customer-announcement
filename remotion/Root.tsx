@@ -29,11 +29,11 @@ export function Root() {
         },
         ink: {
           minWidth: 6,
-          maxWidth: 14,
+          maxWidth: 27,
           curve: {
-            x1: 0.4,
-            y1: 0,
-            x2: 0.6,
+            x1: 1,
+            y1: 0.35,
+            x2: 1,
             y2: 1,
           },
         },

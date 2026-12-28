@@ -24,8 +24,8 @@ export function CustomerLogo({ stage, listed = true }: { stage: Stage; listed?: 
         zIndex: 10,
         // The logo file has a solid white background. This lets the grid show through it.
         mixBlendMode: 'multiply',
-        scale: interpolate(frame, [318, 414], [0.88, 1], {
-          easing: Easing.bezier(0.87, 0, 0.13, 1),
+        scale: interpolate(frame, [270, 418], [0.88, 1], {
+          easing: Easing.bezier(0.45, 0, 0.55, 1),
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         }),

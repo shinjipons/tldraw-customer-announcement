@@ -157,7 +157,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening />
       <Welcome />
-      {t >= RETURNED && <TldrawEnding t={t} />}
+      {t >= Math.min(T.growStart, RETURNED) && <TldrawEnding t={t} />}
       {showCustomer && <CustomerLogo stage={stage} />}
 
       {turning && (
@@ -166,7 +166,8 @@ function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, 
           boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <Placeholder index={imageOf(k)} /> }))}
           logos={[
             (box: number) => <CustomerLogo stage={stage} listed={box === 0} />,
-            () => <TldrawEnding t={t} />,
+            // Stays at its first size here. It grows in front of the boxes, so they do not cut it off.
+            () => <TldrawEnding t={Math.min(t, T.growStart)} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
               {grid.enabled && <Grid zoom={grid.zoom} />}

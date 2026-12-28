@@ -1,41 +1,24 @@
-import { useId } from 'react'
-import { Easing, interpolate } from 'remotion'
-import { TLDRAW, mix } from './layout'
-import { SEMICOLON, TILE, WORDMARK } from './logoPaths'
-import { T } from './timeline'
+import { Easing } from 'remotion'
+import { H, TLDRAW, W, ramp } from './layout'
+import { SEMICOLON, TILE } from './logoPaths'
+import { DURATION, T } from './timeline'
 
 const SCALE = TLDRAW.w / 933.33
 const TILE_CENTER = { x: 114.386, y: 120.56 }
-const WORD_RIGHT = 932
 /** Has to match the first "Logo scale" keyframe in Opening.tsx, or the loop will jump. */
-const OPENING_SCALE = 1.6
+const OPENING_SCALE = 60
+/** Height of the black gap between the dot and the comma. Has to match the transform origin of "Logo scale". */
+const GAP_Y = 530.7
 
-const ramp = (t: number, from: number, length: number, easing: (n: number) => number) =>
-  interpolate(t, [from, from + length], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing })
-
-/** The logo holds, then the wordmark tucks behind the tile, which returns to the centre where Opening starts. */
+/** The semicolon tile alone in the centre. It grows until the clip ends, where Opening scales it back down. */
 export function TldrawEnding({ t }: { t: number }) {
-  // Motion blur draws this several times at once, and each copy needs its own clip path.
-  const clip = useId()
-  const tucked = ramp(t, T.tuckStart, T.tuckLength, Easing.inOut(Easing.cubic))
-  const wordTucked = ramp(t, T.tuckStart, T.tuckLength * 0.7, Easing.in(Easing.cubic))
-  const x = mix(TLDRAW.x + TILE_CENTER.x * SCALE, 960, tucked)
-  const y = TLDRAW.y + TILE_CENTER.y * SCALE
-  const wordX = mix(TLDRAW.x, x - WORD_RIGHT * SCALE, wordTucked)
-  // Grows up to the size Opening starts at.
-  const zoom = mix(0.9, OPENING_SCALE, ramp(t, T.growStart, T.tuckStart + T.tuckLength - T.growStart, Easing.bezier(0.87, 0, 0.13, 1)))
+  // Still growing at the last frame, so the loop never comes to a stop.
+  // Multiplies by a steady amount, because adding one makes a large zoom look like it slows down.
+  const zoom = OPENING_SCALE ** ramp(t, T.growStart, DURATION, Easing.in(Easing.ease))
   return (
-    <svg width={1920} height={1080} style={{ position: 'absolute', zIndex: 10 }}>
-      <defs>
-        <clipPath id={clip}>
-          <rect x={x} y={0} width={1920} height={1080} />
-        </clipPath>
-      </defs>
-      <g transform={`translate(960 540) scale(${zoom}) translate(-960 -540)`}>
-        <g clipPath={`url(#${clip})`}>
-          <path d={WORDMARK} transform={`translate(${wordX} ${TLDRAW.y}) scale(${SCALE})`} />
-        </g>
-        <g transform={`translate(${x} ${y}) scale(${SCALE}) translate(${-TILE_CENTER.x} ${-TILE_CENTER.y})`}>
+    <svg width={W} height={H} style={{ position: 'absolute', zIndex: 30 }}>
+      <g transform={`translate(${W / 2} ${GAP_Y}) scale(${zoom}) translate(0 ${TLDRAW.y + TILE_CENTER.y * SCALE - GAP_Y})`}>
+        <g transform={`scale(${SCALE}) translate(${-TILE_CENTER.x} ${-TILE_CENTER.y})`}>
           <path d={TILE} />
           <path d={SEMICOLON} fill="#fff" />
         </g>
