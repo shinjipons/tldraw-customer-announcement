@@ -67,6 +67,11 @@ export const revealSchema = z.object({
     /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
     samples: z.number().min(2).max(64).step(1),
   }),
+  /** The images turning as 3D boxes to show the logos. */
+  boxes: z.object({
+    /** Pixels from the camera to the boxes. Near 1500 the perspective is strong, and from 10000 up it looks almost orthographic. */
+    cameraDistance: z.number().min(1000).max(20000).step(500),
+  }),
   /** The dotted grid of the tldraw canvas, behind everything. */
   grid: z.object({
     enabled: z.boolean(),
@@ -119,7 +124,7 @@ export function Reveal(props: RevealProps) {
   )
 }
 
-function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
+function Scene({ stage, flipRate, orbit, ink, echo, boxes, grid, showOrbitPath, pose }: RevealProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -157,6 +162,7 @@ function Scene({ stage, flipRate, orbit, ink, echo, grid, showOrbitPath, pose }:
 
       {turning && (
         <LogoBoxes
+          cameraDistance={boxes.cameraDistance}
           boxes={frames.map(({ k, rect, turn }) => ({ k, rect, turn, image: <Placeholder index={imageOf(k)} /> }))}
           logos={[
             (box: number) => <CustomerLogo stage={stage} listed={box === 0} />,

@@ -52,6 +52,9 @@ export function Root() {
           shutterAngle: 40,
           samples: 24,
         },
+        boxes: {
+          cameraDistance: 10000,
+        },
         grid: {
           enabled: true,
           zoom: 4,

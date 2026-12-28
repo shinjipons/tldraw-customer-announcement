@@ -10,8 +10,6 @@ export interface Box {
   image: ReactNode
 }
 
-/** Distance from the camera in pixels. Smaller exaggerates the perspective. */
-const PERSPECTIVE = 1800
 /** How dark a face gets when it has turned fully away from the viewer. */
 const SHADE = 0.45
 const SIDE = '#c9ced3'
@@ -23,10 +21,10 @@ const fill = { position: 'absolute', inset: 0 } as const
  * at a time: from the image on the front to a slice of each of the `logos`. A logo covers the whole shot, background
  * included, so the slices join up with each other and with everything around them once every box has turned.
  */
-export function LogoBoxes({ boxes, logos }: { boxes: Box[]; logos: ((box: number) => ReactNode)[] }) {
+export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logos: ((box: number) => ReactNode)[]; cameraDistance: number }) {
   return (
     // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly.
-    <AbsoluteFill style={{ perspective: PERSPECTIVE, zIndex: 25 }}>
+    <AbsoluteFill style={{ perspective: cameraDistance, zIndex: 25 }}>
       <AbsoluteFill style={{ transformStyle: 'preserve-3d' }}>
         {boxes.map(({ k, rect, turn, image }, i) => {
           const depth = rect.h / 2
