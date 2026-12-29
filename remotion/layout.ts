@@ -284,20 +284,9 @@ function hop(k: number, bar: Rect, t: number, o: Orbit, { leaves, lands, curve, 
   const shaped = ramp(t, lands - T.shapeLength, lands, Easing.in(Easing.quad))
   const w = mix(from.w, bar.w, shaped)
   const h = mix(from.h, bar.h, shaped)
-  // Keeps its proportions, and ends just large enough to fill the bar at the top of its rebound.
-  const grown = mix(1, Math.max(bar.w / from.w, (bar.h * LANDING.headroom) / from.h), shaped)
+  // Keeps its proportions, and ends just large enough to fill the bar.
+  const grown = mix(1, Math.max(bar.w / from.w, bar.h / from.h), shaped)
   return { rect: { x: at.x - w / 2, y: at.y - h / 2, w, h }, picture: { w: from.w * grown, h: from.h * grown } }
-}
-
-/** How an image settles once it reaches the row. */
-const LANDING = {
-  /** Height lost on impact, before damping. It rebounds past full height, then settles. */
-  squash: 0.07,
-  /** Seconds per swing, and how quickly the swings die away. */
-  period: 0.36,
-  damping: 9,
-  /** How much taller than the bar the image is, so that it still fills the bar when it rebounds. */
-  headroom: 1.02,
 }
 
 /** The boxes turn one after another, and always take the same time in total. */
@@ -312,14 +301,6 @@ const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o
 
 /** When the whole customer logo has been revealed. */
 export const TURNED = T.turnStart + T.turnSpread + T.turnLength
-
-/** Height of the frame in this slot, relative to its settled height: it squashes as it lands, rebounds, and settles. */
-function bounceScale(slot: number, lands: number, t: number, o: Orbit) {
-  const since = Math.max(0, t - lands)
-  // It has to stand still by the time it turns, so that every box has the same height.
-  const calm = ramp(t, turnsAt(slot, o) - 0.2, turnsAt(slot, o), (n) => n)
-  return 1 - (1 - calm) * LANDING.squash * Math.exp(-LANDING.damping * since) * Math.sin((2 * Math.PI * since) / LANDING.period)
-}
 
 /** The pen goes a little past where it started, as a hand-drawn loop does. */
 const OVERLAP = 13
@@ -373,7 +354,6 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
     let rect = orbit.rect
     let z = 10 + orbit.near * 5
     let picture: Size | null = null
-    let height = 1
     let turn = 0
     /** 0 on the ring, and 1 while this is the large frame in front of tldraw. */
     let cover = 0
@@ -403,13 +383,10 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
       const left = Math.round(rowLeft + slot * barWidth)
       const bar = { x: left, y: (H - full) / 2, w: Math.round(rowLeft + (slot + 1) * barWidth) - left, h: full }
       ;({ rect, picture } = hop(k, bar, t, o, drop))
-      height = bounceScale(slot, drop.lands, t, o)
       turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
-    // Resize the frame itself, from its bottom edge. The image inside keeps its size and stands on that edge.
-    rect = { ...rect, y: rect.y + rect.h * (1 - height), h: rect.h * height }
     return { k, rect, landed: t >= drop.lands, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
