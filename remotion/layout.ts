@@ -17,6 +17,8 @@ export interface Orbit {
   /** Turns the whole ring on screen, in degrees. Positive is clockwise. */
   rotation: number
   degreesPerSecond: number
+  /** Degrees per second at which a frame already travels along the ring while its cursor draws it. 0 keeps it still. */
+  speedWhileDrawn: number
   /** 0 keeps the ring flat; 1 gives it full perspective. */
   depth: number
   /** Images on the ring, and later in the row. At least the three that are drawn. */
@@ -131,11 +133,13 @@ function runUp(slot: number, o: Orbit) {
 const whip = (o: Orbit) =>
   Math.max(0, (2 * (runUp(o.images - 1, o) - o.degreesPerSecond * T.gatherLength)) / T.gatherLength ** 2)
 
+/** Seconds of full-speed travel covered after `s` seconds, when the first `length` seconds go into getting up to speed. */
+const easedIn = (s: number, length: number) => (s <= 0 ? 0 : s < length ? (s * s) / (2 * length) : s - length / 2)
+
 /** Degrees turned since the orbit began: easing up to full speed, then faster and faster as the ring whips its frames into the row. */
 function turned(t: number, o: Orbit) {
   const speed = o.degreesPerSecond
-  const s = Math.max(0, t - T.orbitStart)
-  const cruising = speed * (s < T.orbitRamp ? (s * s) / (2 * T.orbitRamp) : s - T.orbitRamp / 2)
+  const cruising = speed * easedIn(t - T.orbitStart, T.orbitRamp)
   const g = Math.max(0, t - T.gatherStart)
   return g > 0 ? cruising + (whip(o) * g * g) / 2 : cruising
 }
@@ -208,8 +212,22 @@ function sidesOf(t: number, o: Orbit) {
   return [turn - shift, turn + Math.PI + shift].map((radians) => (radians * 180) / Math.PI)
 }
 
+/** Seconds a frame takes to start moving under its cursor. */
+const DRAWN_RAMP = 0.15
+
+/**
+ * Degrees that a drawn frame is still behind its place on the ring. It starts moving as soon as its cursor starts
+ * to draw, and has caught up exactly when the ring reaches full speed. From then on this is 0.
+ */
+function behind(k: number, t: number, o: Orbit) {
+  if (!isDrawn(k)) return 0
+  const start = T.drawStarts[k]
+  const covered = (at: number) => easedIn(at - start, DRAWN_RAMP) - easedIn(at - T.orbitStart, T.orbitRamp)
+  return o.speedWhileDrawn * (covered(T.orbitStart + T.orbitRamp) - covered(t))
+}
+
 /** Frame k on the ring at time t. Anticlockwise on screen. Frames at the bottom are nearest, so they are largest. */
-const onOrbit = (k: number, t: number, o: Orbit) => frameAt(k, place(k, t, o) + travelled(t, o), t, o)
+const onOrbit = (k: number, t: number, o: Orbit) => frameAt(k, place(k, t, o) + travelled(t, o) - behind(k, t, o), t, o)
 
 /** Frame k at any angle of the ring. */
 function frameAt(k: number, degrees: number, t: number, o: Orbit) {
@@ -394,7 +412,8 @@ export function drawn(k: number, t: number, o: Orbit) {
  * The first one inks the ellipse and twirls its pen before drawing its frame. `spin` turns the pen, in degrees.
  */
 export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand'; spin?: number } {
-  const { rect } = onOrbit(k, 0, o)
+  // The frame may already be moving, so the cursor moves along with it.
+  const { rect } = onOrbit(k, t, o)
   const outside = outsideOf(k, 0, o)
   const start = T.drawStarts[k]
   const end = start + T.drawLengths[k]

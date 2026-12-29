@@ -51,6 +51,8 @@ export const revealSchema = z.object({
     /** Turns the whole path, in degrees. Positive is clockwise. The images stay upright. */
     rotation: z.number().min(-45).max(45).step(1),
     degreesPerSecond: z.number().min(60).max(300).step(5),
+    /** Degrees per second at which the first frames already travel while the cursors draw them. 0 keeps them still until they are all drawn. */
+    speedWhileDrawn: z.number().min(0).max(100).step(5),
     /** 0 keeps the ring flat; 1 gives it full perspective. */
     depth: z.number().min(0).max(1).step(0.05),
     /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, and are never part of a render. */
@@ -145,29 +147,27 @@ export function Reveal(saved: RevealProps) {
   const count = enabled ? samples : 1
   const shutter = SHUTTER * hold
   return (
-    <>
-      <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-        <PreloadImages images={customer.images} />
-        {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
-        {Array.from({ length: count }, (_, i) => (
-          <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
-            <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
-              <Scene {...props} pose={pose} />
-            </Freeze>
-          </Sequence>
-        ))}
-        <Freeze frame={pose}>
-          <Cursors {...props} />
-          <Guides
-            settings={props.guides}
-            ellipseHandles={ellipseProperties.ellipseHandles}
-            orbit={props.orbit}
-            onDrag={ellipse.drag}
-            onDrop={ellipse.drop}
-          />
-        </Freeze>
-      </AbsoluteFill>
-    </>
+    <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+      <PreloadImages images={customer.images} />
+      {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
+      {Array.from({ length: count }, (_, i) => (
+        <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
+          <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
+            <Scene {...props} pose={pose} />
+          </Freeze>
+        </Sequence>
+      ))}
+      <Freeze frame={pose}>
+        <Cursors {...props} />
+        <Guides
+          settings={props.guides}
+          ellipseHandles={ellipseProperties.ellipseHandles}
+          orbit={props.orbit}
+          onDrag={ellipse.drag}
+          onDrop={ellipse.drop}
+        />
+      </Freeze>
+    </AbsoluteFill>
   )
 }
 

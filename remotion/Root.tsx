@@ -32,6 +32,7 @@ export function Root() {
           radiusY: 0.25,
           rotation: -8,
           degreesPerSecond: 150,
+          speedWhileDrawn: 40,
           depth: 1,
           ellipseHandles: false,
         },
