@@ -22,6 +22,7 @@ export function Root() {
         buildLogo: false,
         imageCount: 4,
         imageRounding: 0.45,
+        blurBehindLargeImage: 16,
         posesPerSecond: 60,
         flipRate: 0,
         ellipseProperties: {

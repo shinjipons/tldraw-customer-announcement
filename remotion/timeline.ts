@@ -52,8 +52,8 @@ export const T = {
   /** From spawnStart, the frames already on the ring take this long to make room. */
   settleLength: 0.5,
 
-  /** The ink's tail chases its head around the loop until the line is gone. */
-  eraseStart: 2.95,
+  /** From frame 141, the ink's tail chases its head around the loop until the line is gone. */
+  eraseStart: 2.35,
   eraseLength: 0.6,
 
   /** The ring speeds up and whips its frames along the ellipse. One by one, each drops into the row as it passes above its place, from left to right. */

@@ -1,4 +1,10 @@
-import { AbsoluteFill, Freeze, Sequence, useCurrentFrame, useVideoConfig } from 'remotion'
+import {
+  AbsoluteFill,
+  Freeze,
+  Sequence,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion'
 import { z } from 'zod'
 import { COVER, DRAWN, HAND, TURNED, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
 import { InkPath } from './InkPath'
@@ -30,6 +36,8 @@ export const revealSchema = z.object({
   imageCount: z.number().min(DRAWN).max(10).step(1),
   /** Corner rounding of the images while they circle: 0 keeps them square, and 1 matches the semicolon tile. They are always square in the row. */
   imageRounding: z.number().min(0).max(2).step(0.05),
+  /** Pixels of blur on everything behind the large image while it covers tldraw. It fades in and out as the image grows and shrinks. 0 keeps it all sharp. */
+  blurBehindLargeImage: z.number().min(0).max(40).step(1),
   /** 12 looks like animation drawn on twos; 60 is fully smooth. The video itself stays at 60 fps. */
   posesPerSecond: z.number().min(6).max(60).step(1),
   /** Images each frame flips through per second. 0 keeps one image in each frame. 3, 4 and 6 divide evenly into 12 poses per second. */
@@ -137,31 +145,33 @@ export function Reveal(saved: RevealProps) {
   const count = enabled ? samples : 1
   const shutter = SHUTTER * hold
   return (
-    <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-      <PreloadImages images={customer.images} />
-      {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
-      {Array.from({ length: count }, (_, i) => (
-        <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
-          <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
-            <Scene {...props} pose={pose} />
-          </Freeze>
-        </Sequence>
-      ))}
-      <Freeze frame={pose}>
-        <Cursors {...props} />
-        <Guides
-          settings={props.guides}
-          ellipseHandles={ellipseProperties.ellipseHandles}
-          orbit={props.orbit}
-          onDrag={ellipse.drag}
-          onDrop={ellipse.drop}
-        />
-      </Freeze>
-    </AbsoluteFill>
+    <>
+      <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+        <PreloadImages images={customer.images} />
+        {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
+        {Array.from({ length: count }, (_, i) => (
+          <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
+            <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
+              <Scene {...props} pose={pose} />
+            </Freeze>
+          </Sequence>
+        ))}
+        <Freeze frame={pose}>
+          <Cursors {...props} />
+          <Guides
+            settings={props.guides}
+            ellipseHandles={ellipseProperties.ellipseHandles}
+            orbit={props.orbit}
+            onDrag={ellipse.drag}
+            onDrop={ellipse.drop}
+          />
+        </Freeze>
+      </AbsoluteFill>
+    </>
   )
 }
 
-function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, flipRate, orbit, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -171,6 +181,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, fli
   const showCustomer = t >= TURNED && t < T.lockupStart
   const turning = t >= T.turnStart && t < TURNED
   const frames = layoutFrames(t, orbit)
+  const blur = blurBehindLargeImage * Math.max(...frames.map((frame) => frame.cover))
   const pictures = pictureCount(customer.images)
   // Spreads the frames over all the pictures, so no two frames show the same one at the same time.
   const apart = Math.max(1, Math.floor(pictures / orbit.images))
@@ -207,6 +218,9 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, fli
           ))}
         />
       )}
+
+      {/* Just below the large image, which is at 300, and above all the others. */}
+      {blur > 0 && <AbsoluteFill style={{ zIndex: 299, backdropFilter: `blur(${blur}px)` }} />}
 
       {/* The first boxes already turn while the last images are still on their way. */}
       {t < TURNED && frames.filter((frame) => t < T.turnStart || !frame.landed).map((frame) => {
