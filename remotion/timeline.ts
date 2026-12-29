@@ -5,10 +5,13 @@ export const T = {
   cursorsIn: 0.43,
   /** The tldraw cursor inks the ellipse in one stroke. */
   pathStart: 0.67,
-  pathLength: 0.72,
-  /** Each frame is drawn just after the ink has passed: tldraw, then the two customer cursors. */
-  drawStarts: [1.45, 0.99, 1.33],
-  drawLength: 0.36,
+  pathLength: 0.69,
+  /** Then the pen spins once in the fingers, from frame 82, before its cursor draws a frame. */
+  twirlLength: 0.255,
+  /** The customer cursors draw their frames just after the ink has passed, and tldraw draws its own after the twirl, from frame 97. */
+  drawStarts: [1.615, 0.99, 1.33],
+  /** The tldraw cursor is quick, because the images appear as soon as it is done. */
+  drawLengths: [0.245, 0.36, 0.36],
   cursorsOut: 0.45,
 
   /** A customer cursor lands on its frame, turns into the hand, and pushes the ring into its spin. */

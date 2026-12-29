@@ -418,27 +418,29 @@ export function layoutFrames(t: number, o: Orbit, stage: Stage) {
 export function drawn(k: number, t: number, o: Orbit) {
   if (!isDrawn(k)) return t >= spawnTime(k, o.images) ? 1 : 0
   const start = T.drawStarts[k]
-  return ramp(t, start, start + T.drawLength, Easing.bezier(0.45, 0, 0.15, 1))
+  return ramp(t, start, start + T.drawLengths[k], Easing.bezier(0.45, 0, 0.15, 1))
 }
 
 /**
  * Each cursor comes in from the edge nearest its frame, drags the frame out, and leaves the way it came.
- * The first one inks the ellipse before drawing its frame.
+ * The first one inks the ellipse and twirls its pen before drawing its frame. `spin` turns the pen, in degrees.
  */
-export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand' } {
+export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number; tool: 'pointer' | 'frame' | 'pen' | 'hand'; spin?: number } {
   const { rect } = onOrbit(k, 0, o)
   const outside = outsideOf(k, 0, o)
   const start = T.drawStarts[k]
-  const end = start + T.drawLength
+  const end = start + T.drawLengths[k]
   if (k === 0 && t < start) {
     const first = travelled(0, o)
     const pen = inkPoint(first + penProgress(t) * (360 + OVERLAP), t, o)
     const arrive = ramp(t, T.cursorsIn, T.pathStart, Easing.out(Easing.cubic))
-    const lift = ramp(t, T.pathStart + T.pathLength, start, Easing.inOut(Easing.cubic))
+    const lift = ramp(t, INKED, start, Easing.inOut(Easing.cubic))
+    const { spin, hop } = twirl(t)
     return {
       x: mix(mix(outside.x, pen.x, arrive), rect.x, lift),
-      y: mix(mix(outside.y, pen.y, arrive), rect.y, lift),
-      tool: t < T.pathStart + T.pathLength ? 'pen' : 'frame',
+      y: mix(mix(outside.y, pen.y, arrive), rect.y, lift) - hop,
+      tool: 'pen',
+      spin,
     }
   }
   if (t < start) {
@@ -454,14 +456,31 @@ export function cursorAt(k: number, t: number, o: Orbit): { x: number; y: number
   }
 }
 
-/** The pen on its own: it inks the ellipse, then leaves the way it came instead of drawing a frame. */
+/** The ink is done and the pen is free to twirl. */
+const INKED = T.pathStart + T.pathLength
+
+/** How high the twirling pen bounces, in pixels, and the smaller bounce when it lands. */
+const TWIRL_BOUNCE = { up: 48, again: 10, landsAt: 0.76 }
+
+/** One full clockwise turn while the pen bounces up off the line. */
+function twirl(t: number) {
+  const p = ramp(t, INKED, INKED + T.twirlLength, (n) => n)
+  const { up, again, landsAt } = TWIRL_BOUNCE
+  const arc = (n: number) => 4 * n * (1 - n)
+  return {
+    spin: 360 * Easing.inOut(Easing.sin)(p),
+    hop: p < landsAt ? up * arc(p / landsAt) : again * arc((p - landsAt) / (1 - landsAt)),
+  }
+}
+
+/** The pen on its own: it inks the ellipse, twirls, then leaves the way it came instead of drawing a frame. */
 export function penAt(t: number, o: Orbit): ReturnType<typeof cursorAt> {
-  const inked = T.pathStart + T.pathLength
-  if (t < inked) return cursorAt(0, t, o)
+  if (t < INKED) return cursorAt(0, t, o)
   const from = inkPoint(travelled(0, o) + 360 + OVERLAP, t, o)
   const to = cursorAt(0, 0, o)
-  const p = ramp(t, inked, inked + T.cursorsOut, Easing.in(Easing.cubic))
-  return { x: mix(from.x, to.x, p), y: mix(from.y, to.y, p), tool: 'pen' }
+  const p = ramp(t, INKED, INKED + T.twirlLength + T.cursorsOut, Easing.in(Easing.cubic))
+  const { spin, hop } = twirl(t)
+  return { x: mix(from.x, to.x, p), y: mix(from.y, to.y, p) - hop, tool: 'pen', spin }
 }
 
 /** The customer cursor whose frame gets pushed. */
@@ -475,7 +494,7 @@ function outsideOf(k: number, t: number, o: Orbit) {
 
 /** The hand holds its frame while the ring gets up to speed, then lets go and leaves as a pointer. */
 export function handAt(t: number, o: Orbit, drawsFrame: boolean): ReturnType<typeof cursorAt> {
-  const drawnBy = T.drawStarts[HAND] + T.drawLength + 0.06
+  const drawnBy = T.drawStarts[HAND] + T.drawLengths[HAND] + 0.06
   if (drawsFrame && t < drawnBy) return cursorAt(HAND, t, o)
   const { rect } = onOrbit(HAND, Math.min(t, T.handRelease), o)
   const grip = { x: rect.x + rect.w * 0.6, y: rect.y + rect.h * 0.6 }

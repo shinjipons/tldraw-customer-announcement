@@ -213,7 +213,7 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
         const { k, rect, z, radius, cover } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
-        const filled = t >= T.fillStart + k * T.fillStagger
+        const filled = progress === 1 && t >= T.fillStart + k * T.fillStagger
         const borderRadius = radius * imageRounding
         const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
         return (
@@ -256,7 +256,7 @@ function Cursors({ customerName, secondCustomerName, stage, orbit, hands, showFr
         const shadow = p.tool === 'hand' && hands.shadow > 0 ? `drop-shadow(0 12px 9px rgba(0, 0, 0, ${hands.shadow}))` : undefined
         return (
           <div key={i} style={{ position: 'absolute', left: p.x, top: p.y, zIndex: 1000 }}>
-            {p.tool !== 'frame' && <div style={{ filter: shadow }}><ToolIcon tool={p.tool} /></div>}
+            {p.tool !== 'frame' && <div style={{ filter: shadow }}><ToolIcon tool={p.tool} spin={p.spin} /></div>}
             {p.tool === 'frame' && (
               <svg width="42" height="42" style={{ position: 'absolute', left: -21, top: -21 }}>
                 <path d="M21 0V42M0 21H42" stroke={c.color} strokeWidth="4" />
