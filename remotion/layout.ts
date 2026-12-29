@@ -62,15 +62,14 @@ export type Size = Pick<Rect, 'w' | 'h'>
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
 /** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
-function placeLogo({ w, h, art }: Logo, space: { w: number; h: number; top?: number }): Rect {
+function placeLogo({ w, h, art }: Logo, space: Size): Rect {
   const scale = Math.min(space.w / art.w, space.h / art.h)
-  const top = space.top ?? (H - art.h * scale) / 2
+  const top = (H - art.h * scale) / 2
   return { x: W / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
 }
 
-/** The customer on its own, and below the X in the lockup. */
+/** The customer on its own, as the images reveal it. */
 export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 1240, h: 380 })
-export const logoInLockup = (logo: Logo) => placeLogo(logo, { w: 840, h: 155, top: 647 })
 
 /** The cross between the logos in the row. */
 export const CROSS = { length: 62, stroke: 5 }
@@ -92,16 +91,8 @@ export function sideBySide(logo: Logo) {
 /** The bars share one row, just wider than whichever logo is wider. */
 export const rowWidthFor = (logo: Logo) => Math.max((logoAlone(logo).w * logo.art.w) / logo.w, TLDRAW.w) + 24
 
-/** What the bars reveal: the customer alone, or tldraw above the customer with an X between them. */
-export type Stage = 'customer' | 'lockup'
-
-export const LOCKUP = {
-  tldraw: { x: 660, y: 300, w: 600, h: 155.5 },
-  cross: { x: 926, y: 521, w: 68, h: 68 },
-}
-
 /** Every bar has the same height, tall enough to hide everything behind it, and is centred in the shot. */
-const BAR_HEIGHT = { customer: 460, lockup: 600 }
+const BAR_HEIGHT = 460
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
@@ -344,8 +335,8 @@ function spawnTime(k: number, images: number) {
 /** Corner radius of the semicolon tile, relative to its shorter side. */
 const TILE_RADIUS = 29.7333 / 228.773
 
-export function layoutFrames(t: number, o: Orbit, stage: Stage) {
-  const full = BAR_HEIGHT[stage]
+export function layoutFrames(t: number, o: Orbit) {
+  const full = BAR_HEIGHT
   const barWidth = o.rowWidth / o.images
   const rowLeft = (W - o.rowWidth) / 2
   return Array.from({ length: o.images }, (_, k) => {
@@ -506,8 +497,8 @@ const speedOf = (at: (t: number) => Point, t: number): Point => {
 }
 
 /** Where a hand holds frame k. */
-const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
-  const { rect } = layoutFrames(t, o, stage)[k]
+const gripOn = (k: number, o: Orbit) => (t: number): Point => {
+  const { rect } = layoutFrames(t, o)[k]
   return { x: rect.x + rect.w * 0.6, y: rect.y + rect.h * 0.6 }
 }
 
@@ -515,9 +506,9 @@ const gripOn = (k: number, o: Orbit, stage: Stage) => (t: number): Point => {
  * The customer's hand when it throws the large frame over the tldraw logo. It leaves to the right and stays away:
  * the images go into the row by themselves. Returns null when it has nothing to throw yet.
  */
-export function throwingHandAt(t: number, o: Orbit, stage: Stage): ReturnType<typeof cursorAt> | null {
+export function throwingHandAt(t: number, o: Orbit): ReturnType<typeof cursorAt> | null {
   if (t < T.handGrab) return null
-  const grip = gripOn(HAND, o, stage)
+  const grip = gripOn(HAND, o)
   if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
   const since = t - T.throwCover
   const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: W + 200, y: 700 }, STILL, T.cursorsOut, since)

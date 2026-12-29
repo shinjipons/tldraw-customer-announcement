@@ -15,17 +15,16 @@ export function Root() {
       fps={60}
       durationInFrames={DURATION * FPS}
       defaultProps={{
-        customer: 'walter-p-moore' as const,
-        customerName: 'Steve Ruiz',
-        secondCustomerName: 'Andreas Aslaksen',
+        customerLogo: 'walter-p-moore' as const,
+        username1: 'Steve Ruiz',
+        username2: 'Andreas Aslaksen',
         welcomeText: 'welcomes',
         buildLogo: false,
-        stage: 'customer' as const,
         imageCount: 4,
         imageRounding: 0.45,
         posesPerSecond: 60,
         flipRate: 0,
-        orbit: {
+        ellipseProperties: {
           centerX: 0.5,
           centerY: 0.5,
           radiusX: 0.405,
@@ -33,6 +32,7 @@ export function Root() {
           rotation: -8,
           degreesPerSecond: 150,
           depth: 1,
+          ellipseHandles: false,
         },
         ink: {
           minWidth: 9,
@@ -44,11 +44,7 @@ export function Root() {
             y2: 0.8,
           },
         },
-        motionBlur: {
-          enabled: false,
-          samples: 24,
-        },
-        boxes: {
+        logoFlip: {
           cameraDistance: 20000,
         },
         grid: {
@@ -66,9 +62,12 @@ export function Root() {
           margins: false,
           crops: false,
           ring: false,
-          ellipseHandles: true,
         },
         showFrameCursors: true,
+        motionBlur: {
+          enabled: false,
+          samples: 24,
+        },
       }}
     />
   )

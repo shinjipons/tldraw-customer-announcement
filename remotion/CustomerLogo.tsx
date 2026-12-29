@@ -1,7 +1,6 @@
 import { Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import type { Logo } from './customers'
-import { H, W, logoAlone, type Stage } from './layout'
-import { Lockup } from './Lockup'
+import { H, W, logoAlone } from './layout'
 
 /**
  * What the images turn into. It grows until Finale takes over at its full size.
@@ -10,7 +9,7 @@ import { Lockup } from './Lockup'
  * Keep the scale at 1 or below while the images turn, or its edges will be cut off.
  * Each turning image draws its own copy, so only one of them is `listed` in the timeline.
  */
-export function CustomerLogo({ logo, stage, listed = true }: { logo: Logo; stage: Stage; listed?: boolean }) {
+export function CustomerLogo({ logo, listed = true }: { logo: Logo; listed?: boolean }) {
   const frame = useCurrentFrame()
   const { x, y, w, h } = logoAlone(logo)
   return (
@@ -33,11 +32,7 @@ export function CustomerLogo({ logo, stage, listed = true }: { logo: Logo; stage
         }),
       }}
     >
-      {stage === 'lockup' ? (
-        <Lockup logo={logo} />
-      ) : (
-        <Img src={staticFile(logo.src)} style={{ position: 'absolute', left: x, top: y, width: w, height: h }} />
-      )}
+      <Img src={staticFile(logo.src)} style={{ position: 'absolute', left: x, top: y, width: w, height: h }} />
     </Interactive.Div>
   )
 }

@@ -10,7 +10,6 @@ export interface GuideSettings {
   margins: boolean
   crops: boolean
   ring: boolean
-  ellipseHandles: boolean
 }
 
 const PINK = '#ff2d87'
@@ -19,42 +18,48 @@ const VIOLET = '#8b5cf6'
 const ORANGE = '#ff7556'
 
 /** Lines to compose the shot with. They only ever show in the Studio preview, never in a render, whatever the settings. */
-export function Guides({ settings, orbit, onDrag, onDrop }: {
+export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
   settings: GuideSettings
+  /** Handles to drag the ellipse with. They show with or without the lines. */
+  ellipseHandles: boolean
   orbit: Orbit
   onDrag: (values: Partial<EllipseValues>) => void
   onDrop: (values: Partial<EllipseValues>) => void
 }) {
   const t = useCurrentFrame() / useVideoConfig().fps
   const { isStudio, isRendering } = getRemotionEnvironment()
-  if (!isStudio || isRendering || !settings.enabled) return null
+  if (!isStudio || isRendering || (!settings.enabled && !ellipseHandles)) return null
 
   return (
     <AbsoluteFill style={{ zIndex: 2000, pointerEvents: 'none' }}>
       <svg width={W} height={H} fill="none" strokeWidth={2} style={{ position: 'absolute' }}>
-        {settings.thirds && (
-          <path d={`M${W / 3} 0V${H}M${(2 * W) / 3} 0V${H}M0 ${H / 3}H${W}M0 ${(2 * H) / 3}H${W}`} stroke={BLUE} opacity={0.5} />
+        {settings.enabled && (
+          <>
+            {settings.thirds && (
+              <path d={`M${W / 3} 0V${H}M${(2 * W) / 3} 0V${H}M0 ${H / 3}H${W}M0 ${(2 * H) / 3}H${W}`} stroke={BLUE} opacity={0.5} />
+            )}
+            {/* The usual broadcast margins: keep movement within 5% of the edges, and text within 10%. */}
+            {settings.margins && (
+              <g stroke={BLUE}>
+                <Frame w={W * 0.9} h={H * 0.9} label="Action safe" color={BLUE} />
+                <Frame w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed />
+              </g>
+            )}
+            {settings.crops && (
+              <g stroke={VIOLET}>
+                <Frame w={(H * 4) / 3} h={H} label="4:3" color={VIOLET} dashed />
+                <Frame w={H} h={H} label="1:1" color={VIOLET} dashed />
+              </g>
+            )}
+            {settings.ring && (
+              <g stroke={ORANGE} strokeWidth={3}>
+                <polygon points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')} strokeDasharray="14 12" />
+              </g>
+            )}
+            {settings.centre && <path d={`M${W / 2} 0V${H}M0 ${H / 2}H${W}`} stroke={PINK} />}
+          </>
         )}
-        {/* The usual broadcast margins: keep movement within 5% of the edges, and text within 10%. */}
-        {settings.margins && (
-          <g stroke={BLUE}>
-            <Frame w={W * 0.9} h={H * 0.9} label="Action safe" color={BLUE} />
-            <Frame w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed />
-          </g>
-        )}
-        {settings.crops && (
-          <g stroke={VIOLET}>
-            <Frame w={(H * 4) / 3} h={H} label="4:3" color={VIOLET} dashed />
-            <Frame w={H} h={H} label="1:1" color={VIOLET} dashed />
-          </g>
-        )}
-        {settings.ring && (
-          <g stroke={ORANGE} strokeWidth={3}>
-            <polygon points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')} strokeDasharray="14 12" />
-          </g>
-        )}
-        {settings.centre && <path d={`M${W / 2} 0V${H}M0 ${H / 2}H${W}`} stroke={PINK} />}
-        {settings.ellipseHandles && <EllipseHandles orbit={orbit} onDrag={onDrag} onDrop={onDrop} />}
+        {ellipseHandles && <EllipseHandles orbit={orbit} onDrag={onDrag} onDrop={onDrop} />}
       </svg>
     </AbsoluteFill>
   )

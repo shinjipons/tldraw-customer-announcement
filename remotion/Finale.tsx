@@ -1,6 +1,6 @@
 import { Easing, Img, staticFile } from 'remotion'
 import type { Logo } from './customers'
-import { CROSS, H, LOCKUP, TLDRAW, W, logoAlone, logoInLockup, mix, ramp, sideBySide, type Rect, type Stage } from './layout'
+import { CROSS, H, TLDRAW, W, logoAlone, mix, ramp, sideBySide, type Rect } from './layout'
 import { LETTERS, SEMICOLON, TILE } from './logoPaths'
 import { T } from './timeline'
 
@@ -19,11 +19,8 @@ const mixRect = (a: Rect, b: Rect, p: number): Rect => ({ x: mix(a.x, b.x, p), y
  * tldraw appears on the other side, sliding left into place. After a moment side by side, everything folds back into the semicolon
  * tile in the centre, exactly where Opening starts, so the clip loops. With `buildLogo` off, Opening starts with the
  * whole logo, so tldraw keeps its letters and moves to the centre as it is.
- *
- * With the stacked lockup, both logos and the cross are already there and only move into one row.
  */
-export function Finale({ t, logo, stage, buildLogo }: { t: number; logo: Logo; stage: Stage; buildLogo: boolean }) {
-  const stacked = stage === 'lockup'
+export function Finale({ t, logo, buildLogo }: { t: number; logo: Logo; buildLogo: boolean }) {
   const end = sideBySide(logo)
   const aside = ramp(t, T.lockupStart, T.lockupStart + T.lockupLength, smooth)
   const leave = ramp(t, T.foldStart + T.foldDelay, T.foldStart + T.foldLength, smooth)
@@ -31,25 +28,19 @@ export function Finale({ t, logo, stage, buildLogo }: { t: number; logo: Logo; s
   const zoom = 1 + 0.025 * (ramp(t, T.lockupStart, T.foldStart, (n) => n) - leave)
   const zoomed = (r: Rect): Rect => ({ x: W / 2 + (r.x - W / 2) * zoom, y: H / 2 + (r.y - H / 2) * zoom, w: r.w * zoom, h: r.h * zoom })
 
-  const customer = zoomed(mixRect(stacked ? logoInLockup(logo) : logoAlone(logo), end.customer, aside))
+  const customer = zoomed(mixRect(logoAlone(logo), end.customer, aside))
 
-  const start = LOCKUP.cross
-  const crossX = W / 2
-  const crossY = stacked ? mix(start.y + start.h / 2, H / 2, aside) : H / 2
   const shrink = ramp(t, T.foldStart + 0.14, T.foldStart + 0.3, Easing.in(Easing.cubic))
-  // The stacked cross is larger and thinner, so it changes size on the way.
-  const crossLength = stacked ? mix(start.w * Math.SQRT2, CROSS.length, aside) : CROSS.length
-  const crossStroke = stacked ? mix(3, CROSS.stroke, aside) : CROSS.stroke
-  const crossSize = (stacked ? 1 : ramp(t, T.plusStart, T.plusStart + 0.16, Easing.out(Easing.back(1.6)))) * (1 - shrink)
-  const crossTurn = (stacked ? 45 : 45 * ramp(t, T.crossTurn, T.crossTurn + T.crossTurnLength, Easing.inOut(Easing.quad))) + 90 * shrink
+  const crossSize = ramp(t, T.plusStart, T.plusStart + 0.16, Easing.out(Easing.back(1.6))) * (1 - shrink)
+  const crossTurn = 45 * ramp(t, T.crossTurn, T.crossTurn + T.crossTurnLength, Easing.inOut(Easing.quad)) + 90 * shrink
 
   // The reverse of how tldraw appears: it speeds up instead of slowing down, and disappears without fading.
   const customerGone = t >= T.customerOut + T.customerOutLength
   const customerShift = -SLIDE * ramp(t, T.customerOut, T.customerOut + T.customerOutLength, Easing.in(Easing.cubic))
 
   // From the lockup to the centre of the shot, where only its tile is left, or the whole logo.
-  const slide = stacked ? 1 : ramp(t, T.tldrawOut, T.tldrawOut + T.tldrawLength, Easing.out(Easing.cubic))
-  const inRow = zoomed(mixRect(stacked ? LOCKUP.tldraw : end.tldraw, end.tldraw, aside))
+  const slide = ramp(t, T.tldrawOut, T.tldrawOut + T.tldrawLength, Easing.out(Easing.cubic))
+  const inRow = zoomed(end.tldraw)
   const alone = buildLogo ? { ...TLDRAW, x: W / 2 - (FILE.tileX * TLDRAW.w) / FILE.w } : TLDRAW
   const tldraw = mixRect(inRow, alone, leave)
   const tldrawShift = (1 - slide) * SLIDE
@@ -65,7 +56,7 @@ export function Finale({ t, logo, stage, buildLogo }: { t: number; logo: Logo; s
           />
         </div>
       )}
-      {(stacked || t >= T.tldrawOut) && (
+      {t >= T.tldrawOut && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
           <defs>
             <clipPath id="above-baseline">
@@ -89,10 +80,10 @@ export function Finale({ t, logo, stage, buildLogo }: { t: number; logo: Logo; s
       {crossSize > 0 && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
           <path
-            d={`M${-crossLength / 2} 0H${crossLength / 2}M0 ${-crossLength / 2}V${crossLength / 2}`}
-            transform={`translate(${crossX} ${crossY}) rotate(${crossTurn}) scale(${crossSize})`}
+            d={`M${-CROSS.length / 2} 0H${CROSS.length / 2}M0 ${-CROSS.length / 2}V${CROSS.length / 2}`}
+            transform={`translate(${W / 2} ${H / 2}) rotate(${crossTurn}) scale(${crossSize})`}
             stroke="#000"
-            strokeWidth={crossStroke}
+            strokeWidth={CROSS.stroke}
           />
         </svg>
       )}

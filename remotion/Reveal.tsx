@@ -17,17 +17,15 @@ import { T } from './timeline'
 
 export const revealSchema = z.object({
   /** Whose logo and images to show. Customers are set up in customers.ts. */
-  customer: z.enum(CUSTOMER_IDS),
-  /** The customer's name, on their cursor and in the message. Leave it empty to use the customer's own name. */
-  customerName: z.string(),
-  /** The name on the second customer cursor, the purple one. Leave it empty to use the company's name. */
-  secondCustomerName: z.string(),
-  /** The message inside the large frame. {customer} becomes the customer's name. Leave it empty for no message. */
+  customerLogo: z.enum(CUSTOMER_IDS),
+  /** The name on the green cursor, and in the message. Leave it empty to use the company's name. */
+  username1: z.string(),
+  /** The name on the purple cursor. Leave it empty to use the company's name. */
+  username2: z.string(),
+  /** The message inside the large frame. {customer} becomes username1. Leave it empty for no message. */
   welcomeText: z.string(),
   /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
   buildLogo: z.boolean(),
-  /** What the bars reveal. */
-  stage: z.enum(['customer', 'lockup']),
   /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
   imageCount: z.number().min(DRAWN).max(10).step(1),
   /** Corner rounding of the images while they circle: 0 keeps them square, and 1 matches the semicolon tile. They are always square in the row. */
@@ -36,7 +34,8 @@ export const revealSchema = z.object({
   posesPerSecond: z.number().min(6).max(60).step(1),
   /** Images each frame flips through per second. 0 keeps one image in each frame. 3, 4 and 6 divide evenly into 12 poses per second. */
   flipRate: z.number().min(0).max(12).step(1),
-  orbit: z.object({
+  /** The ellipse that the images travel along. */
+  ellipseProperties: z.object({
     centerX: z.number().min(0).max(1).step(0.005),
     centerY: z.number().min(0).max(1).step(0.005),
     radiusX: z.number().min(0.1).max(0.6).step(0.005),
@@ -46,6 +45,8 @@ export const revealSchema = z.object({
     degreesPerSecond: z.number().min(60).max(300).step(5),
     /** 0 keeps the ring flat; 1 gives it full perspective. */
     depth: z.number().min(0).max(1).step(0.05),
+    /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, and are never part of a render. */
+    ellipseHandles: z.boolean(),
   }),
   /** The drawn ellipse. */
   ink: z.object({
@@ -61,15 +62,9 @@ export const revealSchema = z.object({
       y2: z.number().min(0).max(1).step(0.05),
     }),
   }),
-  /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
-  motionBlur: z.object({
-    enabled: z.boolean(),
-    /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
-    samples: z.number().min(2).max(64).step(1),
-  }),
-  /** The images turning as 3D boxes to show the logos. */
-  boxes: z.object({
-    /** Pixels from the camera to the boxes. Near 1500 the perspective is strong, and from 10000 up it looks almost orthographic. */
+  /** The images in the row flip over like 3D boxes to reveal the customer logo. */
+  logoFlip: z.object({
+    /** Pixels from the camera to the images. Near 1500 the perspective is strong, and from 10000 up it looks almost orthographic. */
     cameraDistance: z.number().min(1000).max(20000).step(500),
   }),
   /** The dotted grid of the tldraw canvas, behind everything. */
@@ -97,11 +92,15 @@ export const revealSchema = z.object({
     crops: z.boolean(),
     /** The path of the images. */
     ring: z.boolean(),
-    /** Handles on the preview to drag the ellipse with: its centre, width, height, speed and depth. Letting go saves to `orbit`. */
-    ellipseHandles: z.boolean(),
   }),
   /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
   showFrameCursors: z.boolean(),
+  /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
+  motionBlur: z.object({
+    enabled: z.boolean(),
+    /** Moments blended into each pose. More is smoother and slower; too few shows separate copies. */
+    samples: z.number().min(2).max(64).step(1),
+  }),
 })
 
 /** Length of the motion blur, as a share of the movement from one pose to the next. The same as a 90° shutter on a film camera. */
@@ -114,21 +113,21 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 type RevealProps = z.infer<typeof revealSchema>
-type SceneProps = Omit<RevealProps, 'orbit' | 'imageCount' | 'customer'> & { orbit: Orbit; customer: Customer }
+type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
 export function Reveal(saved: RevealProps) {
-  const { imageCount, customer: customerId, ...settings } = saved
-  const customer: Customer = CUSTOMERS[customerId]
+  const { imageCount, customerLogo, ellipseProperties, ...settings } = saved
+  const customer: Customer = CUSTOMERS[customerLogo]
   const ellipse = useEllipseEditor('Reveal', saved)
   // Studio lets people type any number, so keep it whole and in range.
   const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
   const props: SceneProps = {
     ...settings,
     customer,
-    customerName: settings.customerName || customer.name,
-    secondCustomerName: settings.secondCustomerName || customer.name,
-    orbit: { ...settings.orbit, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo) },
+    username1: settings.username1 || customer.name,
+    username2: settings.username2 || customer.name,
+    orbit: { ...ellipseProperties, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo) },
   }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -152,6 +151,7 @@ export function Reveal(saved: RevealProps) {
         <Cursors {...props} />
         <Guides
           settings={props.guides}
+          ellipseHandles={ellipseProperties.ellipseHandles}
           orbit={props.orbit}
           onDrag={ellipse.drag}
           onDrop={ellipse.drop}
@@ -161,7 +161,7 @@ export function Reveal(saved: RevealProps) {
   )
 }
 
-function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRounding, flipRate, orbit, ink, boxes, grid, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, flipRate, orbit, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -170,7 +170,7 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
 
   const showCustomer = t >= TURNED && t < T.lockupStart
   const turning = t >= T.turnStart && t < TURNED
-  const frames = layoutFrames(t, orbit, stage)
+  const frames = layoutFrames(t, orbit)
   const pictures = pictureCount(customer.images)
   // Spreads the frames over all the pictures, so no two frames show the same one at the same time.
   const apart = Math.max(1, Math.floor(pictures / orbit.images))
@@ -190,15 +190,15 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
       {grid.enabled && <Grid zoom={grid.zoom} />}
       <InkPath t={poseTime} orbit={orbit} ink={ink} />
       <Opening buildLogo={buildLogo} />
-      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} stage={stage} buildLogo={buildLogo} />}
-      {showCustomer && <CustomerLogo logo={customer.logo} stage={stage} />}
+      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} />}
+      {showCustomer && <CustomerLogo logo={customer.logo} />}
 
       {turning && (
         <LogoBoxes
-          cameraDistance={boxes.cameraDistance}
+          cameraDistance={logoFlip.cameraDistance}
           boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame) }))}
           logos={[
-            (box: number) => <CustomerLogo logo={customer.logo} stage={stage} listed={box === 0} />,
+            (box: number) => <CustomerLogo logo={customer.logo} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
               {grid.enabled && <Grid zoom={grid.zoom} />}
@@ -223,7 +223,7 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
             )}
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff', borderRadius }}>
               {filled && pictureIn(frame)}
-              {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', customerName)} t={t} amount={cover} scale={rect.w / COVER.w} />}
+              {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', username1)} t={t} amount={cover} scale={rect.w / COVER.w} />}
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && (
@@ -237,13 +237,13 @@ function Scene({ customer, customerName, welcomeText, buildLogo, stage, imageRou
 }
 
 /** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
-function Cursors({ customerName, secondCustomerName, stage, orbit, hands, showFrameCursors }: SceneProps) {
+function Cursors({ username1, username2, orbit, hands, showFrameCursors }: SceneProps) {
   const { fps } = useVideoConfig()
   const t = useCurrentFrame() / fps + 0.0005
   const cursors = [
     { name: 'tldraw', color: BLUE },
-    { name: customerName, color: '#1b6b47' },
-    { name: secondCustomerName, color: '#9747ff' },
+    { name: username1, color: '#1b6b47' },
+    { name: username2, color: '#9747ff' },
   ]
 
   return (
@@ -251,7 +251,7 @@ function Cursors({ customerName, secondCustomerName, stage, orbit, hands, showFr
       {cursors.map((c, i) => {
         if (!showFrameCursors && i !== 0 && i !== HAND) return null
         const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)
-        const thrower = hands.throwImages && i === HAND ? throwingHandAt(t, orbit, stage) : null
+        const thrower = hands.throwImages && i === HAND ? throwingHandAt(t, orbit) : null
         const p = thrower ?? (i === HAND ? handAt(t, orbit, showFrameCursors) : own)
         const shadow = p.tool === 'hand' && hands.shadow > 0 ? `drop-shadow(0 12px 9px rgba(0, 0, 0, ${hands.shadow}))` : undefined
         return (
