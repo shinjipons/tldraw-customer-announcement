@@ -70,6 +70,8 @@ export const T = {
   /** With turnTogether on, they all start here instead, just after the last image has landed. */
   turnTogetherStart: 4.42,
   turnLength: 0.56,
+  /** The ripple in the grid starts this long before the whole customer logo has been revealed. */
+  rippleLead: 0.3,
 
   /** The customer logo slides aside to make a row with tldraw. */
   lockupStart: 5.8,

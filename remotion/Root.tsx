@@ -17,6 +17,7 @@ export function Root() {
       defaultProps={{
         showFrameCursors: true,
         turnTogether: true,
+        gridRipple: true,
         showInkAndPen: false,
         buildLogo: false,
         customerLogo: 'walter-p-moore' as const,

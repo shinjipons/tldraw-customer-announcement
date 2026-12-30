@@ -40,6 +40,8 @@ export const revealSchema = z.object({
   showFrameCursors: z.boolean(),
   /** The images in the row all flip to the customer logo at once, just after the last one lands. Off, they flip one after another, from left to right. */
   turnTogether: z.boolean(),
+  /** A soft ripple runs through the dots of the grid as the customer logo is revealed, splitting their colours. Only shows when the grid is on. */
+  gridRipple: z.boolean(),
   /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
   showInkAndPen: z.boolean(),
   /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
@@ -227,7 +229,7 @@ export function Reveal(saved: RevealProps) {
   )
 }
 
-function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, gridRipple, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -235,6 +237,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
   const poseTime = pose / fps + 0.0005
 
   const turn = turnTimes(orbit)
+  const ripple = gridRipple ? t - (turn.done - T.rippleLead) : undefined
   const showCustomer = t >= turn.done && t < T.lockupStart
   const turning = t >= turn.start && t < turn.done
   const frames = layoutFrames(t, orbit)
@@ -258,7 +261,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
     >
-      {grid.enabled && <Grid zoom={grid.zoom} />}
+      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
       {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
       <Opening buildLogo={buildLogo} />
       {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} />}
@@ -272,7 +275,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
             (box: number) => <CustomerLogo logo={customer.logo} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-              {grid.enabled && <Grid zoom={grid.zoom} />}
+              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
               {logo(box)}
             </AbsoluteFill>
           ))}
