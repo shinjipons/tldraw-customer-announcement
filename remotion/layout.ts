@@ -490,7 +490,9 @@ function outsideOf(k: number, t: number, o: Orbit) {
   const angle = ((place(k, t, o) + travelled(t, o) - o.rotation) * Math.PI) / 180
   const { w, h } = o.shot
   // Far enough for the name next to the cursor to be out of sight too, however narrow the shot is.
-  return { x: w * o.centerX + (w / 2 + 480) * Math.cos(angle), y: h * (o.centerY - 0.85 * Math.sin(angle)) }
+  // Further still when the ellipse is not in the middle.
+  const reach = { x: w / 2 + 480 + w * Math.abs(o.centerX - 0.5), y: h * (0.85 + Math.abs(o.centerY - 0.5)) }
+  return { x: w * o.centerX + reach.x * Math.cos(angle), y: h * o.centerY - reach.y * Math.sin(angle) }
 }
 
 /** The hand holds its frame while the ring gets up to speed, then lets go and leaves as a pointer. */

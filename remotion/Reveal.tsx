@@ -15,6 +15,7 @@ import { InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
 import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
+import type { EllipseValues } from './EllipseHandles'
 import { Finale } from './Finale'
 import { Grid } from './Grid'
 import { Guides } from './Guides'
@@ -81,7 +82,7 @@ export const revealSchema = z.object({
     speedWhileDrawn: z.number().min(0).max(100).step(5),
     /** 0 keeps the ring flat; 1 gives it full perspective. */
     depth: z.number().min(0).max(1).step(0.05),
-    /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, in 16:9, and are never part of a render. */
+    /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio and in the app, and are never part of a render. */
     ellipseHandles: z.boolean(),
   }),
   /** The look of the drawn ellipse. */
@@ -153,7 +154,7 @@ type RevealProps = z.infer<typeof revealSchema>
 type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo' | 'turnTogether' | 'shape'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal({ uploaded, preview, ...saved }: RevealProps & { uploaded?: Customer; preview?: boolean }) {
+export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps & { uploaded?: Customer; preview?: boolean; onEllipse?: (values: Partial<EllipseValues>) => void }) {
   const { shape, imageCount, customerLogo, ellipseProperties, turnTogether, ...settings } = saved
   const shot = SHOTS[shape]
   // The app passes the files that someone uploaded. Studio picks one of the customers in customers.ts.
@@ -192,10 +193,11 @@ export function Reveal({ uploaded, preview, ...saved }: RevealProps & { uploaded
         <Cursors {...props} />
         <Guides
           settings={props.guides}
-          ellipseHandles={ellipseProperties.ellipseHandles && shape === '16:9'}
+          ellipseHandles={ellipseProperties.ellipseHandles}
           orbit={props.orbit}
-          onDrag={ellipse.drag}
-          onDrop={ellipse.drop}
+          // The app keeps the ellipse itself, so that all its previews follow.
+          onDrag={onEllipse ?? ellipse.drag}
+          onDrop={onEllipse ?? ellipse.drop}
         />
       </Freeze>
     </AbsoluteFill>

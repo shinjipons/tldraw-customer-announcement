@@ -5,6 +5,7 @@ import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
 import { exportClip } from '../lib/exportClip'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { LOGO_SIZE, missing, useStore } from '../lib/store'
+import { ask } from './Ask'
 import { Check, IconButton, Section, Select, Slider, TextField } from './ui'
 
 export function OptionsPanel() {
@@ -12,7 +13,10 @@ export function OptionsPanel() {
     <aside aria-label="Options" className="flex min-h-0 flex-col border-l border-neutral-200 bg-white">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-200 pr-2 pl-4">
         <h1 className="font-medium">Options</h1>
-        <IconButton icon={RotateCcw} label="Reset all options" onClick={() => confirm('Reset every option of this announcement? The customer, logo and photos stay.') && useStore.getState().resetOptions()} />
+        <IconButton icon={RotateCcw} label="Reset all options" onClick={async () => {
+          const sure = await ask({ title: 'Reset all options?', text: 'Every option of this project goes back to how it started. The customer, logo and photos stay. This cannot be undone.', action: 'Reset options', danger: true })
+          if (sure) useStore.getState().resetOptions()
+        }} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto"><Fields /></div>
       <Export />
@@ -22,6 +26,7 @@ export function OptionsPanel() {
 
 function Fields() {
   const clip = useStore((s) => s.clip)
+  const handles = useStore((s) => s.handles)
   const { edit, setOptions } = useStore.getState()
   const o = clip.options
   const { ellipseProperties: ellipse, ink } = o
@@ -33,15 +38,15 @@ function Fields() {
     <Slider label={label} value={ellipse[key]} min={min} max={max} step={step} unit={unit} onChange={(value) => setOptions({ ellipseProperties: { [key]: value } })} />
   )
   const guide = (key: 'centre' | 'thirds' | 'margins' | 'ring', label: string) => (
-    <Check label={label} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
+    <Check label={label} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
   )
   return (
     <>
       <Section title="Customer" open>
-        <TextField label="Customer name" value={clip.name} onChange={(name) => edit({ name })} />
+        <TextField label="Customer name" value={clip.customer} onChange={(customer) => edit({ customer })} />
         <TextField label="Message on the large photo" value={o.welcomeText} placeholder="No message" onChange={(welcomeText) => setOptions({ welcomeText })} />
-        <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.name} onChange={(username1) => setOptions({ username1 })} />
-        <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.name} onChange={(username2) => setOptions({ username2 })} />
+        <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.customer} onChange={(username1) => setOptions({ username1 })} />
+        <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.customer} onChange={(username2) => setOptions({ username2 })} />
         <Slider label="Logo size" value={clip.logoSize * 100} min={LOGO_SIZE.min * 100} max={LOGO_SIZE.max * 100} step={LOGO_SIZE.step * 100} unit="%" onChange={(size) => edit({ logoSize: size / 100 })} />
       </Section>
       <Section title="Animation" open>
@@ -52,9 +57,9 @@ function Fields() {
         {check('buildLogo', 'Build the tldraw logo')}
         <Check label="Dotted grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
         <Check label="Hand throws the photo" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
-        <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
       </Section>
-      <Section title="Ellipse">
+      <Section title="Ellipse" toggle={{ label: 'Show handles on the canvas', checked: handles, onChange: (on) => useStore.setState({ handles: on }) }}>
+        <p className="text-neutral-500">Drag the orange handles on any canvas, or use these.</p>
         {ring('radiusX', 'Width', 0.1, 0.6, 0.005)}
         {ring('radiusY', 'Height', 0.1, 0.6, 0.005)}
         {ring('centerX', 'Centre, across', 0, 1, 0.005)}
@@ -76,18 +81,17 @@ function Fields() {
         <Select label="Marker" value={o.markerFilter} options={[{ value: 'off', label: 'Unfiltered' }, { value: '7 kHz', label: 'Bright' }, { value: '4 kHz', label: 'Soft' }, { value: '2.5 kHz', label: 'Muffled' }]} onChange={(markerFilter) => setOptions({ markerFilter })} />
         <Select label="Photos landing" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
       </Section>
-      <Section title="Guides">
-        <Check label="Show guides" hint="Only on this canvas, never in the export." checked={o.guides.enabled} onChange={(enabled) => setOptions({ guides: { enabled } })} />
-        {o.guides.enabled && (
-          <div className="flex flex-col gap-3 pl-6">
-            {guide('centre', 'Centre')}
-            {guide('thirds', 'Thirds')}
-            {guide('margins', 'Margins')}
-            {guide('ring', 'Path of the photos')}
-          </div>
-        )}
+      <Section title="Guides" toggle={{ label: 'Show guides', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
+        {guide('centre', 'Centre')}
+        {guide('thirds', 'Thirds')}
+        {guide('margins', 'Margins')}
+        {guide('ring', 'Path of the photos')}
+        <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
       <Section title="AI agent"><Agent /></Section>
+      <Section title="Danger zone" danger open>
+        <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
+      </Section>
     </>
   )
 }
@@ -107,11 +111,15 @@ function Agent() {
   )
 }
 
-const EXPORTS: { shape: Shape; use: string }[] = [
-  { shape: '16:9', use: 'YouTube, X, LinkedIn' },
-  { shape: '1:1', use: 'Instagram and LinkedIn feed' },
-  { shape: '9:16', use: 'Reels, TikTok, Shorts, Stories' },
-  { shape: '4:3', use: 'Slides, web pages' },
+/** The sizes of the original prototype. */
+const EXPORTS: { id: string; shape: Shape; width: number; height: number; use: string }[] = [
+  { id: '16x9', shape: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
+  { id: '16x9-small', shape: '16:9', width: 1280, height: 720, use: 'Smaller file for sharing' },
+  { id: '1.91x1', shape: '1.91:1', width: 1200, height: 628, use: 'LinkedIn, Facebook links' },
+  { id: '4x3', shape: '4:3', width: 1440, height: 1080, use: 'Slides, web pages' },
+  { id: '1x1', shape: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X' },
+  { id: '4x5', shape: '4:5', width: 1080, height: 1350, use: 'Instagram, LinkedIn feed' },
+  { id: '9x16', shape: '9:16', width: 1080, height: 1920, use: 'Reels, TikTok, Shorts' },
 ]
 
 function save(blob: Blob, name: string) {
@@ -123,9 +131,9 @@ function save(blob: Blob, name: string) {
 const fileName = (name: string) => name.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-') || 'announcement'
 
 function Export() {
-  const [shapes, setShapes] = useState<Shape[]>(['16:9', '1:1', '9:16'])
+  const [chosen, setChosen] = useState(['16x9', '1x1', '9x16'])
   const [sound, setSound] = useState(true)
-  const [busy, setBusy] = useState<{ shape: Shape; progress: number } | null>(null)
+  const [busy, setBusy] = useState<{ name: string; progress: number } | null>(null)
   const stop = useRef<AbortController>(null)
   const problem = useStore((s) => missing(s.clip))
   const supported = 'VideoEncoder' in window
@@ -135,11 +143,12 @@ function Export() {
     useStore.setState({ playing: false, error: null })
     const { signal } = (stop.current = new AbortController())
     try {
-      for (const { shape } of EXPORTS.filter((item) => shapes.includes(item.shape))) {
-        setBusy({ shape, progress: 0 })
+      for (const { id, shape, width, height } of EXPORTS.filter((item) => chosen.includes(item.id))) {
+        const name = `${shape}, ${width} × ${height}`
+        setBusy({ name, progress: 0 })
         const settings = { ...DEFAULTS, ...clip.options, shape }
-        const blob = await exportClip({ settings, customer: { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, sound, signal, onProgress: (progress) => setBusy({ shape, progress }) })
-        save(blob, `tldraw-${fileName(clip.name)}-${shape.replace(':', 'x')}.mp4`)
+        const blob = await exportClip({ settings, customer: { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, scale: width / SHOTS[shape].w, sound, signal, onProgress: (progress) => setBusy({ name, progress }) })
+        save(blob, `tldraw-${fileName(clip.customer || clip.name)}-${id}.mp4`)
       }
     } catch (error) {
       if (!signal.aborted) useStore.setState({ error: `The export stopped. ${error instanceof Error ? error.message : error}` })
@@ -150,28 +159,26 @@ function Export() {
 
   return (
     <section aria-label="Export" className="shrink-0 border-t border-neutral-200 p-4">
-      <fieldset disabled={!!busy} className="mb-3 flex flex-col gap-1">
+      <fieldset disabled={!!busy} className="mb-3 flex min-w-0 flex-col">
         <legend className="mb-2 font-medium">Export</legend>
-        {EXPORTS.map(({ shape, use }) => {
-          const { w, h } = SHOTS[shape]
-          const on = shapes.includes(shape)
+        {EXPORTS.map(({ id, shape, width, height, use }) => {
+          const on = chosen.includes(id)
+          const long = Math.max(width, height)
           return (
-            <label key={shape} className="-mx-2 flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-neutral-50">
-              <input type="checkbox" checked={on} onChange={() => setShapes(on ? shapes.filter((other) => other !== shape) : [...shapes, shape])} />
-              <span aria-hidden className="grid size-6 shrink-0 place-items-center"><span className="rounded-[2px] border-[1.5px] border-neutral-500" style={{ width: (w / Math.max(w, h)) * 22, height: (h / Math.max(w, h)) * 22 }} /></span>
-              <span className="min-w-0 flex-1">
-                <span className="flex justify-between"><span className="font-medium">{shape}</span><span className="text-xs text-neutral-400 tabular-nums">{w} × {h}</span></span>
-                <span className="block text-xs text-neutral-500">{use}</span>
-              </span>
+            <label key={id} title={`${width} × ${height}`} className="-mx-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-neutral-50">
+              <input type="checkbox" checked={on} onChange={() => setChosen(on ? chosen.filter((other) => other !== id) : [...chosen, id])} />
+              <span aria-hidden className="grid size-5 shrink-0 place-items-center"><span className="rounded-[2px] border-[1.5px] border-neutral-500" style={{ width: (width / long) * 18, height: (height / long) * 18 }} /></span>
+              <span className="w-10 font-medium tabular-nums">{shape}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">{use}</span>
             </label>
           )
         })}
-        <div className="mt-1 border-t border-neutral-100 pt-2"><Check label="Include sound" checked={sound} onChange={setSound} /></div>
+        <div className="mt-1 border-t border-neutral-100 pt-2"><Check label="Keep audio" checked={sound} onChange={setSound} /></div>
       </fieldset>
       {busy ? (
         <div role="status">
           <div className="mb-2 flex justify-between">
-            <span>Exporting {busy.shape}</span>
+            <span>Exporting {busy.name}</span>
             <span className="tabular-nums">{Math.round(busy.progress * 100)}%</span>
           </div>
           <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-neutral-200"><div className="h-full bg-neutral-900" style={{ width: `${busy.progress * 100}%` }} /></div>
@@ -179,8 +186,8 @@ function Export() {
         </div>
       ) : (
         <>
-          <button type="button" disabled={!!problem || !shapes.length || !supported} onClick={() => void run()} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-neutral-900 font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-200 disabled:text-neutral-500">
-            <Download size={16} /> {shapes.length > 1 ? `Export ${shapes.length} videos` : 'Export video'}
+          <button type="button" disabled={!!problem || !chosen.length || !supported} onClick={() => void run()} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-neutral-900 font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-200 disabled:text-neutral-500">
+            <Download size={16} /> {chosen.length > 1 ? `Export ${chosen.length} videos` : 'Export video'}
           </button>
           {(problem || !supported) && <p className="mt-2 text-xs text-neutral-600">{supported ? problem : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.'}</p>}
         </>

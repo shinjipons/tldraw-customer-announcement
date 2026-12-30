@@ -3,29 +3,20 @@ import { CUSTOMERS, type Logo } from '../../remotion/customers'
 import { prepareLogo, preparePhoto, type LogoNote } from './customer'
 import type { StoredFile } from './db'
 
-export type FolderId = 'photos' | 'logos' | 'walter-p-moore' | 'sample-logos' | 'sounds'
+/** The folder of the example project. It comes with the app. */
+export const EXAMPLE = 'walter-p-moore'
 
 export interface Asset {
   id: string
   kind: 'photo' | 'logo' | 'sound'
-  folder: FolderId
+  folder: string
   name: string
   url: string
   /** Uploaded here, so it can be deleted. */
   uploaded: boolean
+  /** Only for long recordings: the seconds that the clip uses. See trimBefore in Reveal.tsx. */
+  part?: [number, number]
 }
-
-export const FOLDERS: { group: string; folders: { id: FolderId; label: string }[] }[] = [
-  { group: 'Uploads', folders: [{ id: 'photos', label: 'Photos' }, { id: 'logos', label: 'Logos' }] },
-  {
-    group: 'Samples',
-    folders: [
-      { id: 'walter-p-moore', label: 'Walter P Moore' },
-      { id: 'sample-logos', label: 'Customer logos' },
-      { id: 'sounds', label: 'Sounds' },
-    ],
-  },
-]
 
 const titled = (path: string) => {
   const words = path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, '').replaceAll('-', ' ')
@@ -35,19 +26,20 @@ const titled = (path: string) => {
 const logoFiles = import.meta.glob<string>('../../sample-logos/*.{svg,png}', { query: '?url', import: 'default', eager: true })
 const walter = CUSTOMERS['walter-p-moore']
 const SOUNDS = ['pad-lightwaves.mp3', 'pad-glass.mp3', 'marker-strokes.mp3', 'stack-dial-1.wav', 'stack-key-1.wav', 'click.wav']
+const PARTS: Record<string, Asset['part']> = { 'pad-lightwaves.mp3': [44, 52], 'pad-glass.mp3': [0.7, 2.4] }
 
 /** The files that come with the app. */
 export const sampleAssets = (): Asset[] => [
-  { id: 'walter-p-moore/logo', kind: 'logo', folder: 'walter-p-moore', name: 'Logo', url: staticFile(walter.logo.src), uploaded: false },
-  ...walter.images.map((path): Asset => ({ id: `walter-p-moore/${titled(path)}`, kind: 'photo', folder: 'walter-p-moore', name: titled(path), url: staticFile(path), uploaded: false })),
+  { id: 'walter-p-moore/logo', kind: 'logo', folder: EXAMPLE, name: 'Logo', url: staticFile(walter.logo.src), uploaded: false },
+  ...walter.images.map((path): Asset => ({ id: `walter-p-moore/${titled(path)}`, kind: 'photo', folder: EXAMPLE, name: titled(path), url: staticFile(path), uploaded: false })),
   ...Object.entries(logoFiles).map(([path, url]): Asset => ({ id: `sample-logos/${titled(path)}`, kind: 'logo', folder: 'sample-logos', name: titled(path), url, uploaded: false })),
-  ...SOUNDS.map((file): Asset => ({ id: `sounds/${titled(file)}`, kind: 'sound', folder: 'sounds', name: titled(file), url: staticFile(`sounds/${file}`), uploaded: false })),
+  ...SOUNDS.map((file): Asset => ({ id: `sounds/${titled(file)}`, kind: 'sound', folder: 'sounds', name: titled(file), url: staticFile(`sounds/${file}`), uploaded: false, part: PARTS[file] })),
 ]
 
-export const uploadedAsset = ({ id, kind, name, blob }: StoredFile): Asset => ({
+export const uploadedAsset = ({ id, folder, kind, name, blob }: StoredFile): Asset => ({
   id,
   kind,
-  folder: kind === 'photo' ? 'photos' : 'logos',
+  folder,
   name,
   url: URL.createObjectURL(blob),
   uploaded: true,
@@ -71,7 +63,7 @@ function once<T>(cache: Map<string, Promise<T>>, id: string, make: () => Promise
   return made
 }
 
-const fileOf = async ({ url, name }: Asset) => {
+export const fileOf = async ({ url, name }: Asset) => {
   const response = await fetch(url)
   if (!response.ok) throw new Error(`${name} could not be loaded.`)
   return response.blob()

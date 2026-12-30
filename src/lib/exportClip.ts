@@ -13,9 +13,9 @@ export const FRAMES = DURATION * FPS
 /** Remotion counts exports: it sends the app's address, and nothing from the clip, to remotion.pro. Offline, that is skipped. */
 const LICENCE = { licenseKey: import.meta.env.VITE_REMOTION_LICENSE_KEY || null, isProduction: import.meta.env.PROD }
 
-export type ClipSettings = Omit<ComponentProps<typeof Reveal>, 'uploaded' | 'preview'>
+export type ClipSettings = Omit<ComponentProps<typeof Reveal>, 'uploaded' | 'preview' | 'onEllipse'>
 
-/** The clip for an uploaded customer, in the shape that Remotion's exporter needs. The guides are only for the preview. */
+/** The clip for an uploaded customer, in the shape that Remotion's exporter needs. The guides and handles are only for the preview. */
 const clip = (settings: ClipSettings, customer: Customer) => ({
   id: 'Reveal',
   component: Reveal as unknown as ComponentType<Record<string, unknown>>,
@@ -23,13 +23,15 @@ const clip = (settings: ClipSettings, customer: Customer) => ({
   height: SHOTS[settings.shape].h,
   fps: FPS,
   durationInFrames: FRAMES,
-  defaultProps: { ...settings, guides: { ...settings.guides, enabled: false }, uploaded: customer } as Record<string, unknown>,
+  defaultProps: { ...settings, guides: { ...settings.guides, enabled: false }, ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: false }, uploaded: customer } as Record<string, unknown>,
 })
 
 /** Makes the MP4 inside the browser. Refuses customers with too few photos. Needs WebCodecs, so a recent Chrome, Edge or Safari. */
-export async function exportClip({ settings, customer, sound = true, onProgress, signal }: {
+export async function exportClip({ settings, customer, scale = 1, sound = true, onProgress, signal }: {
   settings: ClipSettings
   customer: Customer
+  /** Size of the video, compared with SHOTS. */
+  scale?: number
   sound?: boolean
   /** From 0 to 1. */
   onProgress?: (progress: number) => void
@@ -46,6 +48,7 @@ export async function exportClip({ settings, customer, sound = true, onProgress,
       container: 'mp4',
       videoCodec: 'h264',
       videoBitrate: 'very-high',
+      scale,
       signal: signal ?? null,
       onProgress: ({ progress }) => onProgress?.(progress),
       muted: !sound,

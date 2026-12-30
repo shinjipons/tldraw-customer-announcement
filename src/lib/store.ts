@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Customer } from '../../remotion/customers'
 import type { Shape } from '../../remotion/shots'
-import { forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset, type FolderId } from './assets'
+import { EXAMPLE, fileOf, forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset } from './assets'
 import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer'
 import * as db from './db'
 import { FRAMES } from './exportClip'
@@ -9,6 +9,16 @@ import { isSvg } from './logo'
 import { changeOptions, DEFAULT_OPTIONS, restoreOptions, type Changes, type Options } from './options'
 
 export type Clip = Omit<db.Clip, 'options'> & { options: Options }
+
+/** The customer of the sample folder. */
+const EXAMPLE_NAME = 'Walter P Moore'
+
+/** Projects from before they had folders get one. The one for the sample customer keeps the sample folder, because no two projects share one. */
+function withFolders(clips: Clip[]) {
+  const example = clips.find((clip) => clip.folder === EXAMPLE) ?? clips.find((clip) => !clip.folder && (clip.logo === 'walter-p-moore/logo' || clip.name === EXAMPLE_NAME))
+  return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
+}
+
 export const LOGO_SIZE = { min: 0.6, max: 1.1, step: 0.05 }
 
 /** Stands in until there is a logo. */
@@ -25,9 +35,9 @@ interface State {
   clips: Clip[]
   clip: Clip
   assets: Asset[]
-  folder: FolderId
-  /** The photo place that the next picked photo goes to. */
-  slot: number
+  folder: string
+  /** The photo place that is waiting for another photo to swap with. */
+  swapping: number | null
   /** What the clip shows, once its files are ready. */
   customer: Customer
   notes: LogoNote[]
@@ -38,28 +48,36 @@ interface State {
   muted: boolean
   /** Shows one shape on its own. */
   solo: Shape | null
+  /** Shows the handles to drag the ellipse with. */
+  handles: boolean
 
   load: () => Promise<void>
-  edit: (changes: Partial<Pick<Clip, 'name' | 'logo' | 'logoSize' | 'photos'>>) => Promise<void>
+  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'photos'>>) => Promise<void>
   setOptions: (changes: Changes) => void
   resetOptions: () => void
   addFiles: (files: File[], kind?: 'photo' | 'logo') => Promise<Asset[]>
   deleteAsset: (asset: Asset) => Promise<void>
   usePhoto: (id: string, slot?: number) => void
+  /** Moves a photo to another place, and the ones in between shift along. */
+  movePhoto: (from: number, to: number) => void
   clearPhoto: (slot: number) => void
-  newClip: () => void
-  duplicateClip: () => void
+  /** A new project, named after the customer, with a folder of its own. */
+  newClip: (customer: string) => void
+  duplicateClip: () => Promise<void>
   openClip: (id: string) => void
   deleteClip: () => Promise<void>
 }
 
 const emptyPhotos = () => Array<string | null>(MIN_PHOTOS).fill(null)
-const blankClip = (): Clip => ({ id: crypto.randomUUID(), name: 'New customer', logo: null, logoSize: 1, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() })
+const blankClip = (customer: string): Clip => {
+  const id = crypto.randomUUID()
+  return { id, name: customer, customer, folder: id, logo: null, logoSize: 1, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() }
+}
 
 /** Shows what a finished announcement looks like the first time someone opens the app. */
 const exampleClip = (assets: Asset[]): Clip => {
-  const photos = assets.filter((asset) => asset.folder === 'walter-p-moore' && asset.kind === 'photo')
-  return { ...blankClip(), name: 'Walter P Moore', logo: 'walter-p-moore/logo', photos: [0, 3, 6, 9].map((i) => photos[i].id) }
+  const photos = assets.filter((asset) => asset.folder === EXAMPLE && asset.kind === 'photo')
+  return { ...blankClip(EXAMPLE_NAME), folder: EXAMPLE, logo: 'walter-p-moore/logo', photos: [0, 3, 6, 9].map((i) => photos[i].id) }
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -72,7 +90,7 @@ export const useStore = create<State>()((set, get) => {
     void db.saveClip(clip).catch((error) => set({ error: `This change could not be saved. ${message(error)}` }))
   }
   const open = (clip: Clip) => {
-    set({ clip, slot: Math.max(0, clip.photos.indexOf(null)) })
+    set({ clip, folder: clip.folder, swapping: null })
     void showFiles()
   }
   const add = (clip: Clip) => {
@@ -97,20 +115,32 @@ export const useStore = create<State>()((set, get) => {
         })),
       ])
       if (turn !== latest) return
-      set({ customer: { name: clip.name, logo: ready ? ready.logo : NO_LOGO, images }, notes: ready ? ready.notes : [] })
+      set({ customer: { name: get().clip.customer, logo: ready ? ready.logo : NO_LOGO, images }, notes: ready ? ready.notes : [] })
     } catch (error) {
       if (turn === latest) set({ error: message(error) })
     }
+  }
+
+  /** Deletes files, and empties their places in every project. */
+  const dropAssets = async (assets: Asset[]) => {
+    const gone = new Set(assets.map((asset) => asset.id))
+    const has = (id: string | null) => id !== null && gone.has(id)
+    const uses = (clip: Clip) => has(clip.logo) || clip.photos.some(has)
+    const without = (clip: Clip): Clip => (uses(clip) ? { ...clip, logo: has(clip.logo) ? null : clip.logo, photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
+    for (const { id } of assets) await db.removeFile(id)
+    for (const clip of get().clips.filter(uses)) await db.saveClip(without(clip))
+    set({ assets: get().assets.filter((asset) => !gone.has(asset.id)), clips: get().clips.map(without), clip: without(get().clip) })
+    assets.forEach(forget)
   }
 
   return {
     ready: false,
     error: null,
     clips: [],
-    clip: blankClip(),
+    clip: blankClip(''),
     assets: [],
-    folder: 'walter-p-moore',
-    slot: 0,
+    folder: EXAMPLE,
+    swapping: null,
     customer: { name: '', logo: NO_LOGO, images: ['', '', '', ''] },
     notes: [],
     frame: 0,
@@ -118,6 +148,7 @@ export const useStore = create<State>()((set, get) => {
     loop: true,
     muted: false,
     solo: null,
+    handles: true,
 
     load: async () => {
       if (get().ready) return
@@ -126,8 +157,10 @@ export const useStore = create<State>()((set, get) => {
         const [clips, files] = await Promise.all([db.allClips(), db.allFiles()])
         // React runs this twice while developing.
         if (get().ready) return
-        assets.push(...files.map(uploadedAsset))
-        set({ assets, clips: clips.map((clip) => ({ ...clip, options: restoreOptions(clip.options) })), ready: true })
+        const owned = withFolders(clips.map((clip) => ({ ...clip, options: restoreOptions(clip.options) })))
+        const folderOf = (file: db.StoredFile) => file.folder ?? (owned.find((clip) => clip.logo === file.id || clip.photos.includes(file.id)) ?? owned[0])?.folder ?? EXAMPLE
+        assets.push(...files.map((file) => uploadedAsset({ ...file, folder: folderOf(file) })))
+        set({ assets, clips: owned, ready: true })
       } catch (error) {
         if (get().ready) return
         set({ assets, ready: true, error: `Your saved work could not be opened, so changes may be lost. ${message(error)}` })
@@ -140,13 +173,14 @@ export const useStore = create<State>()((set, get) => {
     edit: async (changes) => {
       change(changes)
       // The cursors carry it when they have no name of their own.
-      if (changes.name !== undefined) set({ customer: { ...get().customer, name: changes.name } })
+      if (changes.customer !== undefined) set({ customer: { ...get().customer, name: changes.customer } })
       if ('logo' in changes || 'photos' in changes) await showFiles()
     },
     setOptions: (changes) => change({ options: changeOptions(get().clip.options, changes) }),
     resetOptions: () => change({ options: DEFAULT_OPTIONS, logoSize: 1 }),
 
     addFiles: async (files, kind) => {
+      const { folder } = get().clip
       const added: Asset[] = []
       const problems: string[] = []
       for (const file of files) {
@@ -155,11 +189,11 @@ export const useStore = create<State>()((set, get) => {
           if (isLogo && !/\.(svg|png)$/i.test(file.name)) throw new Error(`${file.name} is not a logo file. Use SVG, or PNG if there is no SVG.`)
           // Opens the file once before keeping it, so a broken one is never saved.
           await (isLogo ? prepareLogo(file) : preparePhoto(file))
-          const stored: db.StoredFile = { id: crypto.randomUUID(), kind: isLogo ? 'logo' : 'photo', name: file.name.replace(/\.\w+$/, ''), blob: file, addedAt: Date.now() }
+          const stored: db.StoredFile = { id: crypto.randomUUID(), folder, kind: isLogo ? 'logo' : 'photo', name: file.name.replace(/\.\w+$/, ''), blob: file, addedAt: Date.now() }
           await db.saveFile(stored)
           const asset = uploadedAsset(stored)
           added.push(asset)
-          set({ assets: [...get().assets, asset], folder: asset.folder })
+          set({ assets: [...get().assets, asset], folder })
         } catch (error) {
           const text = message(error)
           problems.push(text.includes(file.name) ? text : `${file.name}: ${text}`)
@@ -170,32 +204,52 @@ export const useStore = create<State>()((set, get) => {
     },
 
     deleteAsset: async (asset) => {
-      await db.removeFile(asset.id)
-      const without = (clip: Clip): Clip => ({ ...clip, logo: clip.logo === asset.id ? null : clip.logo, photos: clip.photos.map((id) => (id === asset.id ? null : id)) })
-      const uses = (clip: Clip) => clip.logo === asset.id || clip.photos.includes(asset.id)
-      for (const clip of get().clips.filter(uses)) await db.saveClip(without(clip))
-      set({ assets: get().assets.filter(({ id }) => id !== asset.id), clips: get().clips.map(without), clip: without(get().clip) })
+      await dropAssets([asset])
       await showFiles()
-      forget(asset)
     },
 
-    usePhoto: (id, slot = get().slot) => {
+    usePhoto: (id, slot) => {
       const photos = [...get().clip.photos]
+      const empty = photos.indexOf(null)
+      const to = slot ?? get().swapping ?? (empty >= 0 ? empty : null)
+      if (to === null) return set({ error: 'All four places are taken. Point at a photo at the bottom, and use its swap button to replace it.' })
       // A photo that is already in the clip swaps places, so none shows twice.
       const before = photos.indexOf(id)
-      if (before >= 0) photos[before] = photos[slot]
-      photos[slot] = id
-      const empty = photos.indexOf(null)
+      if (before >= 0) photos[before] = photos[to]
+      photos[to] = id
+      set({ swapping: null })
       void get().edit({ photos })
-      set({ slot: empty >= 0 ? empty : (slot + 1) % photos.length })
+    },
+    movePhoto: (from, to) => {
+      const photos = [...get().clip.photos]
+      photos.splice(to, 0, ...photos.splice(from, 1))
+      set({ swapping: null })
+      void get().edit({ photos })
     },
     clearPhoto: (slot) => {
+      set({ swapping: null })
       void get().edit({ photos: get().clip.photos.map((id, i) => (i === slot ? null : id)) })
-      set({ slot })
     },
 
-    newClip: () => add(blankClip()),
-    duplicateClip: () => add({ ...get().clip, id: crypto.randomUUID(), name: `${get().clip.name} copy`, updatedAt: Date.now() }),
+    newClip: (customer) => add(blankClip(customer)),
+    duplicateClip: async () => {
+      const { clip, assets } = get()
+      const id = crypto.randomUUID()
+      const copies = new Map<string, string>()
+      try {
+        // Each project owns its folder, so the copy gets copies of the files too.
+        for (const asset of assets.filter((other) => other.folder === clip.folder && other.kind !== 'sound')) {
+          const stored: db.StoredFile = { id: crypto.randomUUID(), folder: id, kind: asset.kind as 'photo' | 'logo', name: asset.name, blob: await fileOf(asset), addedAt: Date.now() + copies.size }
+          await db.saveFile(stored)
+          copies.set(asset.id, stored.id)
+          set({ assets: [...get().assets, uploadedAsset(stored)] })
+        }
+      } catch (error) {
+        return set({ error: `The project could not be duplicated. ${message(error)}` })
+      }
+      const copyOf = (file: string | null) => (file ? copies.get(file) ?? file : null)
+      add({ ...clip, id, folder: id, name: `${clip.name} copy`, logo: copyOf(clip.logo), photos: clip.photos.map(copyOf), updatedAt: Date.now() })
+    },
     openClip: (id) => {
       const clip = get().clips.find((other) => other.id === id)
       if (clip) open(clip)
@@ -203,10 +257,13 @@ export const useStore = create<State>()((set, get) => {
     deleteClip: async () => {
       const { id } = get().clip
       await db.removeClip(id)
+      const { folder } = get().clip
       const clips = get().clips.filter((clip) => clip.id !== id)
       set({ clips })
-      if (clips.length) open(clips[0])
-      else add(blankClip())
+      await dropAssets(get().assets.filter((asset) => asset.uploaded && asset.folder === folder))
+      const [next] = get().clips
+      if (next) open(next)
+      else add(exampleClip(get().assets))
     },
   }
 })
@@ -219,3 +276,15 @@ export function missing({ logo, photos }: Clip): string | null {
 }
 
 export const clampFrame = (frame: number) => Math.min(FRAMES - 1, Math.max(0, Math.round(frame)))
+
+/** The folders of the left panel: one for each project, and the samples. */
+export function foldersOf(clips: Clip[]) {
+  const projects = clips.map(({ folder, name, customer }) => ({ id: folder, name, customer }))
+  const isTwice = (customer: string) => projects.filter((other) => other.customer === customer).length > 1
+  return [
+    ...projects.map(({ id, name, customer }) => ({ id, label: (isTwice(customer) ? name : customer) || name || 'Untitled' })),
+    ...(projects.some(({ id }) => id === EXAMPLE) ? [] : [{ id: EXAMPLE, label: EXAMPLE_NAME }]),
+    { id: 'sample-logos', label: 'Customer logos' },
+    { id: 'sounds', label: 'Sounds' },
+  ]
+}

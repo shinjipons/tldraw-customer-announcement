@@ -20,6 +20,7 @@ const requests = {
   set_photos: z.object({ photos: z.array(id.nullable()).length(4) }),
   set_logo: z.object({ logo: id }),
   update_clip: z.object({
+    projectName: z.string().min(1).max(80).optional(),
     customerName: z.string().max(80).optional(),
     logoSize: z.number().min(LOGO_SIZE.min).max(LOGO_SIZE.max).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
@@ -29,8 +30,8 @@ const requests = {
 
 const describe = () => {
   const { clip, notes } = useStore.getState()
-  const { name, logo, logoSize, photos, options } = clip
-  return { customerName: name, logo, logoNotes: notes, logoSize, photos, options, readyToExport: missing(clip) ?? true }
+  const { name, customer, folder, logo, logoSize, photos, options } = clip
+  return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, photos, options, readyToExport: missing(clip) ?? true }
 }
 
 function assetOf(assetId: string, kind: 'photo' | 'logo') {
@@ -62,11 +63,12 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     await useStore.getState().edit({ logo })
     return describe()
   },
-  update_clip: ({ customerName, logoSize, options }) => {
+  update_clip: ({ projectName, customerName, logoSize, options }) => {
     const { edit, setOptions } = useStore.getState()
     // First, because it is the only part that can still be refused.
     if (options) setOptions(options as Changes)
-    if (customerName !== undefined) void edit({ name: customerName })
+    if (projectName !== undefined) void edit({ name: projectName })
+    if (customerName !== undefined) void edit({ customer: customerName })
     if (logoSize !== undefined) void edit({ logoSize })
     return describe()
   },

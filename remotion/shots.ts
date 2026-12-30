@@ -38,7 +38,7 @@ export interface Shot extends Size {
   }
 }
 
-export const SHAPES = ['16:9', '4:3', '1:1', '9:16'] as const
+export const SHAPES = ['16:9', '1.91:1', '4:3', '1:1', '4:5', '9:16'] as const
 export type Shape = (typeof SHAPES)[number]
 
 export const SHOTS: Record<Shape, Shot> = {
@@ -55,6 +55,21 @@ export const SHOTS: Record<Shape, Shot> = {
     dropAhead: 140,
     landsLater: [0, 0, 0, 0],
     lockup: { stacked: false, tldraw: 560, customer: { w: 620, h: 165 }, gap: 78, cross: 62 },
+  },
+  // Exported at 1200 x 628. Arranged in the same height as the others, so that all the sizes compare.
+  '1.91:1': {
+    w: 2064,
+    h: 1080,
+    tldraw: 1,
+    ring: { x: 0.96, y: 1 },
+    images: 1,
+    cover: { w: 1300, h: 736 },
+    drift: 145,
+    customer: { w: 1240, h: 380 },
+    rowHeight: 460,
+    dropAhead: 140,
+    landsLater: [0, 0, 0, 0],
+    lockup: { stacked: false, tldraw: 580, customer: { w: 640, h: 170 }, gap: 80, cross: 64 },
   },
   '4:3': {
     w: 1440,
@@ -83,6 +98,20 @@ export const SHOTS: Record<Shape, Shot> = {
     dropAhead: 55,
     landsLater: [7, 6, 4, 1],
     lockup: { stacked: true, tldraw: 600, customer: { w: 700, h: 200 }, gap: 84, cross: 66 },
+  },
+  '4:5': {
+    w: 1080,
+    h: 1350,
+    tldraw: 0.88,
+    ring: { x: 0.92, y: 1.2 },
+    images: 0.88,
+    cover: { w: 860, h: 960 },
+    drift: 95,
+    customer: { w: 760, h: 400 },
+    rowHeight: 600,
+    dropAhead: 45,
+    landsLater: [8, 7, 5, 0],
+    lockup: { stacked: true, tldraw: 630, customer: { w: 740, h: 215 }, gap: 92, cross: 70 },
   },
   '9:16': {
     w: 1080,

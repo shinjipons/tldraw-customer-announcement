@@ -18,12 +18,20 @@ export function IconButton({ icon: Icon, label, pressed, className = '', ...prop
   )
 }
 
-export function Section({ title, open = false, children }: { title: string; open?: boolean; children: ReactNode }) {
+export function Section({ title, open = false, danger = false, toggle, children }: {
+  title: string
+  open?: boolean
+  danger?: boolean
+  /** A checkbox on the right of the title, which works without opening the section. */
+  toggle?: { label: string; checked: boolean; onChange: (checked: boolean) => void }
+  children: ReactNode
+}) {
   return (
     <details open={open} className="group border-b border-neutral-200">
-      <summary className="flex h-10 list-none items-center gap-1.5 px-4 font-medium select-none hover:bg-neutral-50">
+      <summary className="flex h-10 list-none items-center gap-1.5 px-4 font-medium hover:bg-neutral-50">
         <ChevronRight size={14} className="text-neutral-400 transition-transform group-open:rotate-90" />
-        {title}
+        <span className={danger ? 'text-red-700' : ''}>{title}</span>
+        {toggle && <input type="checkbox" className="ml-auto" aria-label={toggle.label} title={toggle.label} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} />}
       </summary>
       <div className="flex flex-col gap-3 px-4 pt-1 pb-4">{children}</div>
     </details>
@@ -39,10 +47,10 @@ export function TextField({ label, value, placeholder, onChange }: { label: stri
   )
 }
 
-export function Check({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function Check({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+    <label className={`flex items-start gap-2 ${disabled ? 'opacity-50' : 'cursor-pointer'}`}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span>
         {label}
         {hint && <span className="block text-xs text-neutral-500">{hint}</span>}

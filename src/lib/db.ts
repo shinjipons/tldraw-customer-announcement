@@ -2,8 +2,12 @@ import { openDB, type DBSchema } from 'idb'
 
 export interface Clip {
   id: string
-  /** The customer's name, which also names the exported files. */
+  /** Only for the list of projects. */
   name: string
+  /** Names the project's folder, its exported files, and cursors without a name of their own. */
+  customer: string
+  /** Where its uploads go. */
+  folder: string
   logo: string | null
   /** 1 fills the space that a logo gets. */
   logoSize: number
@@ -15,6 +19,7 @@ export interface Clip {
 
 export interface StoredFile {
   id: string
+  folder: string
   kind: 'photo' | 'logo'
   name: string
   blob: Blob

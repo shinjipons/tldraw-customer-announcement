@@ -68,19 +68,19 @@ const text = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value,
 const server = new McpServer({ name: 'customer-announcements', version: '1.0.0' })
 
 server.registerTool('get_clip', {
-  description: 'The announcement that is open in the app: customer name, logo, four photos, all options, and a JSON schema with the allowed values of every option. Call this first.',
+  description: 'The project that is open in the app: its name and folder, customer name, logo, four photos, all options, and a JSON schema with the allowed values of every option. Call this first.',
   inputSchema: {},
   annotations: { readOnlyHint: true },
 }, async () => text(await ask('get_clip')))
 
 server.registerTool('list_assets', {
   description: 'Photos and logos that can be used, with their ids.',
-  inputSchema: { folder: z.enum(['photos', 'logos', 'walter-p-moore', 'sample-logos']).optional().describe('Uploads are in photos and logos. The others are samples.') },
+  inputSchema: { folder: z.string().optional().describe('Every project has its own folder: see folder in get_clip. walter-p-moore and sample-logos hold samples.') },
   annotations: { readOnlyHint: true },
 }, async (input) => text(await ask('list_assets', input)))
 
 server.registerTool('add_files', {
-  description: 'Adds photos (JPG, PNG or WebP) or logos (SVG) from this computer to the app, and returns their ids. This does not put them in the clip: use set_photos or set_logo for that.',
+  description: 'Adds photos (JPG, PNG or WebP) or logos (SVG) from this computer to the folder of the open project, and returns their ids. This does not put them in the clip: use set_photos or set_logo for that.',
   inputSchema: { paths: z.array(z.string()).min(1).max(12).describe('Absolute paths') },
 }, async ({ paths }) => {
   const files = await Promise.all(paths.map(async (path) => {
@@ -108,9 +108,10 @@ server.registerTool('set_logo', {
 }, async (input) => text(await ask('set_logo', input)))
 
 server.registerTool('update_clip', {
-  description: 'Changes the customer name, the logo size, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipseProperties": {"rotation": 5}}.',
+  description: 'Changes the project name, the customer name, the logo size, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipseProperties": {"rotation": 5}}.',
   inputSchema: {
-    customerName: z.string().max(80).optional(),
+    projectName: z.string().min(1).max(80).optional().describe('Only for the list of projects'),
+    customerName: z.string().max(80).optional().describe('Names the folder, the exported files, and cursors without a name of their own'),
     logoSize: z.number().min(0.6).max(1.1).optional().describe('1 fills the space that a logo gets'),
     options: z.record(z.string(), z.unknown()).optional(),
   },
@@ -118,7 +119,7 @@ server.registerTool('update_clip', {
 
 server.registerTool('preview', {
   description: 'A picture of the clip at one moment. Useful moments: 1.9 the photos appear, 3 the large photo with the message, 4.5 the row of photos, 5.6 the customer logo, 7 both logos.',
-  inputSchema: { seconds: z.number().min(0).max(8), shape: z.enum(['16:9', '4:3', '1:1', '9:16']).optional() },
+  inputSchema: { seconds: z.number().min(0).max(8), shape: z.enum(['16:9', '1.91:1', '4:3', '1:1', '4:5', '9:16']).optional() },
   annotations: { readOnlyHint: true },
 }, async (input) => ({ content: [{ type: 'image', data: (await ask('preview', input)).png, mimeType: 'image/png' }] }))
 

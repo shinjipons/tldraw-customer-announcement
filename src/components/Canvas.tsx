@@ -2,18 +2,16 @@ import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
 import { Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
-import { SHOTS, type Shape } from '../../remotion/shots'
+import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
 import { FPS, FRAMES } from '../lib/exportClip'
-import { DEFAULTS } from '../lib/options'
+import { DEFAULTS, type Options } from '../lib/options'
 import { clampFrame, useStore } from '../lib/store'
 import { IconButton } from './ui'
 
-const SHOWN: { shape: Shape; label: string }[] = [
-  { shape: '16:9', label: 'Landscape' },
-  { shape: '1:1', label: 'Square' },
-  { shape: '9:16', label: 'Mobile' },
-]
+const LABELS: Record<Shape, string> = { '16:9': 'Landscape', '1.91:1': 'Link post', '4:3': 'Classic', '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Mobile' }
+/** Shown side by side. The others can be shown one at a time. */
+const TOGETHER: Shape[] = ['16:9', '1:1', '9:16']
 const GAP = 24
 const PADDING = 32
 /** Height of the line with the name of a shape, and the space below it. */
@@ -29,16 +27,23 @@ export function Canvas() {
     return () => observer.disconnect()
   }, [])
 
-  const shown = SHOWN.filter(({ shape }) => !solo || shape === solo)
+  const shown = solo ? [solo] : TOGETHER
   // One scale for all of them, so they compare as they do in real life.
-  const width = shown.reduce((sum, { shape }) => sum + SHOTS[shape].w, 0)
-  const height = Math.max(...shown.map(({ shape }) => SHOTS[shape].h))
+  const width = shown.reduce((sum, shape) => sum + SHOTS[shape].w, 0)
+  const height = Math.max(...shown.map((shape) => SHOTS[shape].h))
   const scale = Math.max(0, Math.min((size.w - 2 * PADDING - GAP * (shown.length - 1)) / width, (size.h - 2 * PADDING - LABEL) / height))
 
   return (
     <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
+      <div role="group" aria-label="Shapes to show" className="mx-auto mt-4 flex gap-0.5 rounded-lg bg-neutral-200 p-0.5">
+        {[null, ...SHAPES].map((shape) => (
+          <button key={shape} type="button" title={shape ? `Show only ${shape}, ${LABELS[shape].toLowerCase()}` : 'Show 16:9, 1:1 and 9:16'} aria-pressed={solo === shape} onClick={() => useStore.setState({ solo: shape })} className="h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-white aria-pressed:text-neutral-900 aria-pressed:shadow-xs">
+            {shape ?? 'All'}
+          </button>
+        ))}
+      </div>
       <div ref={area} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden" style={{ gap: GAP }}>
-        {scale > 0 && shown.map(({ shape, label }) => <Preview key={shape} shape={shape} label={label} scale={scale} />)}
+        {scale > 0 && shown.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
       </div>
       <Transport />
     </main>
@@ -52,6 +57,8 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   const logoSize = useStore((s) => s.clip.logoSize)
   const customer = useStore((s) => s.customer)
   const solo = useStore((s) => s.solo === shape)
+  // Only on a still picture, so they never cover the clip while it plays.
+  const handles = useStore((s) => s.handles && !s.playing)
   const props = useMemo(
     () => ({
       ...DEFAULTS,
@@ -59,10 +66,12 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
       // Far too slow to play. It is only in the export.
       motionBlur: { ...options.motionBlur, enabled: false },
       shape,
+      ellipseProperties: { ...options.ellipseProperties, ellipseHandles: handles },
       preview: true,
+      onEllipse: (ellipseProperties: Partial<Options['ellipseProperties']>) => useStore.getState().setOptions({ ellipseProperties }),
       uploaded: { ...customer, logo: { ...customer.logo, size: logoSize } },
     }),
-    [options, logoSize, customer, shape],
+    [options, logoSize, customer, shape, handles],
   )
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>
@@ -120,13 +129,16 @@ function Transport() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return
-      const { frame: now, playing: on } = useStore.getState()
+      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || document.querySelector('dialog[open]')) return
+      const { frame: now, playing: on, muted: mutedNow, loop: loopNow } = useStore.getState()
+      const key = event.repeat ? '' : event.key.toLowerCase()
       // The arrows keep moving a slider that has the focus.
       const slider = event.target instanceof HTMLInputElement && event.target.type === 'range'
       const onControl = event.target instanceof HTMLElement && event.target.closest('button, summary, input')
       if (event.key === ' ' && !onControl) useStore.setState({ playing: !on })
-      else if (event.key === 'Home' && !slider) useStore.setState({ frame: 0 })
+      else if (key === 'a' || (event.key === 'Home' && !slider)) useStore.setState({ frame: 0 })
+      else if (key === 'm') useStore.setState({ muted: !mutedNow })
+      else if (key === 'l') useStore.setState({ loop: !loopNow })
       else if (event.key === 'ArrowLeft' && !slider) useStore.setState({ playing: false, frame: clampFrame(now - 1) })
       else if (event.key === 'ArrowRight' && !slider) useStore.setState({ playing: false, frame: clampFrame(now + 1) })
       else return
@@ -142,10 +154,10 @@ function Transport() {
         <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
       </div>
       <div className="flex items-center gap-1">
-        <IconButton icon={SkipBack} label="Jump to the first frame" onClick={() => useStore.setState({ frame: 0 })} />
-        <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Play'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
-        <IconButton icon={Repeat} label="Loop" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
-        <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on' : 'Mute'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
+        <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
+        <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
+        <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
+        <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
         <span className="ml-auto text-neutral-500 tabular-nums">
           <span className="text-neutral-900">{(frame / FPS).toFixed(2)}</span> / {DURATION.toFixed(2)} s
         </span>

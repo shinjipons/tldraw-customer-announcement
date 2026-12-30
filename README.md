@@ -25,11 +25,19 @@ npm run dev
 
 Open the address it prints. Changes to the code show up straight away.
 
-- **Assets, on the left.** Folders with uploads and samples. Upload an SVG logo and four photos, or drop them on the panel. Click a photo to use it, or drag it onto one of the four places at the bottom. The second photo is the large one with the message.
-- **Canvas, in the middle.** The clip in 16:9, 1:1 and 9:16, side by side at the same scale. Drag the red playhead to scrub. Space plays and pauses, the arrow keys move one frame, and Home jumps to the first frame.
-- **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the ellipse. Choose the shapes and press Export for the MP4s.
+- **Assets, on the left.** Every project is named after its customer and has a folder of its own, next to the samples. Upload an SVG logo and at least four photos to it, or drop them on the panel. Click a photo to use it, or drag it onto one of the four places at the bottom. Drag those to reorder them, or point at one to swap or remove it. The second photo is the large one with the message.
+- **Canvas, in the middle.** The clip in 16:9, 1:1 and 9:16, side by side at the same scale, or any one shape at a time. Drag the orange handles to change the ellipse in all of them, and the red playhead to scrub.
+- **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the ellipse. Choose the sizes and press Export for the MP4s.
 
-Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between announcements.
+| Key | What it does |
+| --- | --- |
+| Space | Play or pause |
+| A or Home | Jump to the first frame |
+| Left and right arrow | Move one frame |
+| M | Sound on or off |
+| L | Loop on or off |
+
+Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between projects.
 
 Exporting needs a recent Chrome, Edge or Safari. Motion blur is off by default, because it makes exporting many times slower.
 
@@ -53,7 +61,7 @@ A hosted app may only connect if you allow its address. Set `ANNOUNCEMENTS_ORIGI
 
 ## The clip
 
-The clip is made with [Remotion](https://remotion.dev) and lives in `remotion/`. `npm run studio` opens it in Remotion Studio, where the timing and keyframes can be edited. The settings that Studio saves are where every new announcement starts.
+The clip is made with [Remotion](https://remotion.dev) and lives in `remotion/`. `npm run studio` opens it in Remotion Studio, where the timing and keyframes can be edited. The settings that Studio saves are where every new project starts.
 
 - `shots.ts` holds the layout of every shape, `timeline.ts` the timing, and `customers.ts` the sample customers.
 - `public/` holds the photos and sounds. See the CREDITS files there for licences.
