@@ -1,4 +1,4 @@
-import { Bot, Download, RotateCcw } from 'lucide-react'
+import { Bot, Download, ListRestart, Redo2, Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { SHOTS, type Shape } from '../../remotion/shots'
 import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
@@ -14,14 +14,30 @@ export function OptionsPanel() {
     <aside aria-label="Options" className="flex min-h-0 flex-col border-l border-neutral-200 bg-white">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-neutral-200 pr-2 pl-4">
         <h1 className="font-medium">Options</h1>
-        <IconButton icon={RotateCcw} label="Reset all options" onClick={async () => {
-          const sure = await ask({ title: 'Reset all options?', text: 'Every option of this project goes back to how it started. The customer, logo and photos stay. This cannot be undone.', action: 'Reset options', danger: true })
-          if (sure) useStore.getState().resetOptions()
-        }} />
+        <div className="flex">
+          <UndoRedo />
+          <IconButton icon={ListRestart} label="Reset all options" onClick={async () => {
+            const sure = await ask({ title: 'Reset all options?', text: 'Every option of this project goes back to how it started. The customer, logo and photos stay.', action: 'Reset options', danger: true })
+            if (sure) useStore.getState().resetOptions()
+          }} />
+        </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto"><Fields /></div>
       <Export />
     </aside>
+  )
+}
+
+const KEY = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
+
+function UndoRedo() {
+  const history = useStore((s) => s.history[s.clip.id])
+  const { undo, redo } = useStore.getState()
+  return (
+    <>
+      <IconButton icon={Undo2} label={`Undo (${KEY}Z)`} disabled={!history?.past.length} onClick={undo} />
+      <IconButton icon={Redo2} label={`Redo (${KEY}Shift+Z)`} disabled={!history?.future.length} onClick={redo} />
+    </>
   )
 }
 

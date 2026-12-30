@@ -3,7 +3,8 @@ import { create } from 'zustand'
 import { SHAPES, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
 import { FPS, stillOf } from './exportClip'
-import { optionsSchema, settingsFor, type Changes } from './options'
+import { endStep } from './history'
+import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
 import { clampFrame, LOGO_SIZE, missing, useStore } from './store'
 
 /** The MCP server in mcp/server.mjs listens here, on this computer only. */
@@ -64,12 +65,14 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     return describe()
   },
   update_clip: ({ projectName, customerName, logoSize, options }) => {
-    const { edit, setOptions } = useStore.getState()
-    // First, because it is the only part that can still be refused.
-    if (options) setOptions(options as Changes)
-    if (projectName !== undefined) void edit({ name: projectName })
-    if (customerName !== undefined) void edit({ customer: customerName })
-    if (logoSize !== undefined) void edit({ logoSize })
+    const { clip, edit } = useStore.getState()
+    // All at once, so it is one step to undo.
+    void edit({
+      ...(options && { options: changeOptions(clip.options, options as Changes) }),
+      ...(projectName !== undefined && { name: projectName }),
+      ...(customerName !== undefined && { customer: customerName }),
+      ...(logoSize !== undefined && { logoSize }),
+    })
     return describe()
   },
   preview: async ({ seconds, shape }) => {
@@ -94,6 +97,7 @@ async function answer(message: string): Promise<string> {
     const key = method as keyof typeof requests
     const input = requests[key].safeParse(params ?? {})
     if (!input.success) throw new Error(z.prettifyError(input.error))
+    endStep()
     return JSON.stringify({ id: number, result: await (actions[key] as (input: unknown) => unknown)(input.data) })
   } catch (error) {
     return JSON.stringify({ id: number, error: error instanceof Error ? error.message : String(error) })

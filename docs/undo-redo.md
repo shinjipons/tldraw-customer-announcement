@@ -1,6 +1,8 @@
 # Undo and redo: how much work is it?
 
-Investigated on 30 December 2026, by reading the code at `bde25d1`. Nothing has been built yet.
+Investigated on 30 December 2026, by reading the code at `bde25d1`.
+
+> **Update, 30 December 2026:** part 1 is built, in `src/lib/history.ts` and `src/lib/store.ts`. Part 2, undoing deletions, is not. The rest of this page is the original investigation.
 
 ## Short answer
 

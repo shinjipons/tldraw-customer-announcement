@@ -105,6 +105,20 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select')
 
+/** Ctrl or Cmd with Z, Shift Z or Y. Says whether it was one of those. */
+function undoWith(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return false
+  const key = event.key.toLowerCase()
+  if (key !== 'z' && key !== 'y') return false
+  // Text fields have the browser's own undo.
+  const inText = typing(event.target) && !(event.target instanceof HTMLSelectElement)
+  if (inText || document.querySelector('dialog[open]')) return true
+  event.preventDefault()
+  if (key === 'y' || event.shiftKey) useStore.getState().redo()
+  else useStore.getState().undo()
+  return true
+}
+
 function Transport() {
   const player = useRef<PlayerRef>(null)
   const { playing, loop, muted, frame } = useStore()
@@ -146,6 +160,7 @@ function Transport() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (undoWith(event)) return
       if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || document.querySelector('dialog[open]')) return
       const { frame: now, playing: on, muted: mutedNow, loop: loopNow } = useStore.getState()
       const key = event.repeat ? '' : event.key.toLowerCase()

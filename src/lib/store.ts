@@ -6,6 +6,7 @@ import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer
 import * as db from './db'
 import { isMain, type MainShape } from './ellipse'
 import { FRAMES } from './exportClip'
+import { endStep, NO_HISTORY, record, rewrite, stepOf, type History, type Step } from './history'
 import { isSvg } from './logo'
 import { changeOptions, DEFAULT_OPTIONS, restoreOptions, type Changes, type Options } from './options'
 
@@ -35,6 +36,8 @@ interface State {
   error: string | null
   clips: Clip[]
   clip: Clip
+  /** For each project, by id. It lasts until the page is closed. */
+  history: Record<string, History>
   assets: Asset[]
   folder: string
   /** The photo place that is waiting for another photo to swap with. */
@@ -55,7 +58,9 @@ interface State {
   ellipseShape: MainShape
 
   load: () => Promise<void>
-  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'photos'>>) => Promise<void>
+  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'photos' | 'options'>>) => Promise<void>
+  undo: () => void
+  redo: () => void
   setOptions: (changes: Changes) => void
   resetOptions: () => void
   addFiles: (files: File[], kind?: 'photo' | 'logo') => Promise<Asset[]>
@@ -86,11 +91,26 @@ const exampleClip = (assets: Asset[]): Clip => {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const useStore = create<State>()((set, get) => {
-  /** Changes the open clip, and saves it. */
-  const change = (changes: Partial<Clip>) => {
+  /** Shows a version of the open clip, and saves it. */
+  const put = (changes: Partial<Clip>) => {
     const clip = { ...get().clip, ...changes, updatedAt: Date.now() }
     set({ clip, clips: get().clips.map((other) => (other.id === clip.id ? clip : other)) })
     void db.saveClip(clip).catch((error) => set({ error: `This change could not be saved. ${message(error)}` }))
+  }
+  /** An edit, which can be undone. */
+  const change = (changes: Partial<Step>) => {
+    const { clip, history } = get()
+    const next = record(history[clip.id] ?? NO_HISTORY, clip.id, stepOf(clip), stepOf({ ...clip, ...changes }))
+    set({ history: { ...history, [clip.id]: next } })
+    put(changes)
+  }
+  const goTo = (step: Step | undefined, next: (now: Step, history: History) => History) => {
+    if (!step) return
+    const { clip, history } = get()
+    endStep()
+    set({ swapping: null, customer: { ...get().customer, name: step.customer }, history: { ...history, [clip.id]: next(stepOf(clip), history[clip.id]) } })
+    put(step)
+    if (step.logo !== clip.logo || step.photos !== clip.photos) void showFiles()
   }
   const open = (clip: Clip) => {
     set({ clip, folder: clip.folder, swapping: null })
@@ -128,11 +148,14 @@ export const useStore = create<State>()((set, get) => {
   const dropAssets = async (assets: Asset[]) => {
     const gone = new Set(assets.map((asset) => asset.id))
     const has = (id: string | null) => id !== null && gone.has(id)
-    const uses = (clip: Clip) => has(clip.logo) || clip.photos.some(has)
-    const without = (clip: Clip): Clip => (uses(clip) ? { ...clip, logo: has(clip.logo) ? null : clip.logo, photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
+    const uses = (clip: Step) => has(clip.logo) || clip.photos.some(has)
+    const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, logo: has(clip.logo) ? null : clip.logo, photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
     for (const { id } of assets) await db.removeFile(id)
     for (const clip of get().clips.filter(uses)) await db.saveClip(without(clip))
-    set({ assets: get().assets.filter((asset) => !gone.has(asset.id)), clips: get().clips.map(without), clip: without(get().clip) })
+    // Undo must not bring back a file that is gone.
+    const history = Object.fromEntries(get().clips.flatMap((clip) => (get().history[clip.id] ? [[clip.id, rewrite(get().history[clip.id], stepOf(clip), without)]] : [])))
+    endStep()
+    set({ history, assets: get().assets.filter((asset) => !gone.has(asset.id)), clips: get().clips.map(without), clip: without(get().clip) })
     assets.forEach(forget)
   }
 
@@ -141,6 +164,7 @@ export const useStore = create<State>()((set, get) => {
     error: null,
     clips: [],
     clip: blankClip(''),
+    history: {},
     assets: [],
     folder: EXAMPLE,
     swapping: null,
@@ -180,6 +204,8 @@ export const useStore = create<State>()((set, get) => {
       if (changes.customer !== undefined) set({ customer: { ...get().customer, name: changes.customer } })
       if ('logo' in changes || 'photos' in changes) await showFiles()
     },
+    undo: () => goTo(get().history[get().clip.id]?.past.at(-1), (now, { past, future }) => ({ past: past.slice(0, -1), future: [now, ...future] })),
+    redo: () => goTo(get().history[get().clip.id]?.future[0], (now, { past, future }) => ({ past: [...past, now], future: future.slice(1) })),
     setOptions: (changes) => change({ options: changeOptions(get().clip.options, changes) }),
     resetOptions: () => change({ options: DEFAULT_OPTIONS, logoSize: 1 }),
 

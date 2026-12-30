@@ -32,6 +32,8 @@ Open the address it prints. Changes to the code show up straight away.
 | Key | What it does |
 | --- | --- |
 | Space | Play or pause |
+| Ctrl+Z | Undo the last edit of the open project. Deletions cannot be undone. |
+| Ctrl+Shift+Z or Ctrl+Y | Redo |
 | A or Home | Jump to the first frame |
 | Left and right arrow | Move one frame |
 | M | Sound on or off |
