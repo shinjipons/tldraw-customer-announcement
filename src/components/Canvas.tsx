@@ -10,8 +10,8 @@ import { clampFrame, useStore } from '../lib/store'
 import { IconButton } from './ui'
 
 const LABELS: Record<Shape, string> = { '16:9': 'Landscape', '1.91:1': 'Link post', '4:3': 'Classic', '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Mobile' }
-/** Shown side by side. The others can be shown one at a time. */
-const TOGETHER: Shape[] = ['16:9', '1:1', '9:16']
+/** Shown together, row by row. The others can be shown one at a time. */
+const TOGETHER: Shape[][] = [['16:9'], ['1:1', '9:16']]
 const GAP = 24
 const PADDING = 32
 /** Height of the line with the name of a shape, and the space below it. */
@@ -27,11 +27,11 @@ export function Canvas() {
     return () => observer.disconnect()
   }, [])
 
-  const shown = solo ? [solo] : TOGETHER
+  const rows = solo ? [[solo]] : TOGETHER
   // One scale for all of them, so they compare as they do in real life.
-  const width = shown.reduce((sum, shape) => sum + SHOTS[shape].w, 0)
-  const height = Math.max(...shown.map((shape) => SHOTS[shape].h))
-  const scale = Math.max(0, Math.min((size.w - 2 * PADDING - GAP * (shown.length - 1)) / width, (size.h - 2 * PADDING - LABEL) / height))
+  const wide = rows.map((row) => (size.w - 2 * PADDING - GAP * (row.length - 1)) / row.reduce((sum, shape) => sum + SHOTS[shape].w, 0))
+  const height = rows.reduce((sum, row) => sum + Math.max(...row.map((shape) => SHOTS[shape].h)), 0)
+  const scale = Math.max(0, Math.min(...wide, (size.h - 2 * PADDING - LABEL * rows.length - GAP * (rows.length - 1)) / height))
 
   return (
     <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
@@ -42,8 +42,12 @@ export function Canvas() {
           </button>
         ))}
       </div>
-      <div ref={area} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden" style={{ gap: GAP }}>
-        {scale > 0 && shown.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
+      <div ref={area} className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden" style={{ gap: GAP }}>
+        {scale > 0 && rows.map((row) => (
+          <div key={row[0]} className="flex items-start" style={{ gap: GAP }}>
+            {row.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
+          </div>
+        ))}
       </div>
       <Transport />
     </main>

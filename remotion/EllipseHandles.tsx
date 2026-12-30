@@ -74,7 +74,9 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
   const onTrack = (depth: number) => rotate({ x: track.x, y: track.y + long * (0.5 - depth) }, track, orbit.rotation)
   // Above the ellipse, or inside it when there is no room above.
   const top = { x: centre.x, y: centre.y - half.y }
-  const stem = turn({ x: top.x, y: top.y + (top.y > 100 * size ? -65 : 65) * size })
+  // Small previews make do with less room, because inside a flat ellipse it would cover the handle in the centre.
+  const room = size > 1 ? Math.min(65 * size, top.y - 18 * size) : 65
+  const stem = turn({ x: top.x, y: top.y + (top.y > 100 * size || (size > 1 && room > 35 * size) ? -room : 65 * size) })
   const inner: Orbit = { ...orbit, radiusX: orbit.radiusX * 0.82, radiusY: orbit.radiusY * 0.82 }
   const arc = Array.from({ length: 41 }, (_, i) => onRing((orbit.degreesPerSecond * SPEED_SECONDS * i) / 40, t, inner))
 

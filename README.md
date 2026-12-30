@@ -26,7 +26,7 @@ npm run dev
 Open the address it prints. Changes to the code show up straight away.
 
 - **Assets, on the left.** Every project is named after its customer and has a folder of its own, next to the samples. Upload an SVG logo and at least four photos to it, or drop them on the panel. Click a photo to use it, or drag it onto one of the four places at the bottom. Drag those to reorder them, or point at one to swap or remove it. The second photo is the large one with the message.
-- **Canvas, in the middle.** The clip in 16:9, 1:1 and 9:16, side by side at the same scale, or any one shape at a time. Drag the orange handles to change the ellipse in all of them, and the red playhead to scrub.
+- **Canvas, in the middle.** The clip in 16:9, with 1:1 and 9:16 below it at the same scale, or any one shape at a time. Drag the orange handles to change the ellipse in all of them, and the red playhead to scrub.
 - **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the ellipse. Choose the sizes and press Export for the MP4s.
 
 | Key | What it does |
