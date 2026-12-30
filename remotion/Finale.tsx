@@ -24,11 +24,9 @@ export function Finale({ t, logo, buildLogo }: { t: number; logo: Logo; buildLog
   const end = sideBySide(logo)
   const aside = ramp(t, T.lockupStart, T.lockupStart + T.lockupLength, smooth)
   const leave = ramp(t, T.foldStart + T.foldDelay, T.foldStart + T.foldLength, smooth)
-  // Grows very slightly while the logos are side by side, so the clip never stands still.
-  const zoom = 1 + 0.025 * (ramp(t, T.lockupStart, T.foldStart, (n) => n) - leave)
-  const zoomed = (r: Rect): Rect => ({ x: W / 2 + (r.x - W / 2) * zoom, y: H / 2 + (r.y - H / 2) * zoom, w: r.w * zoom, h: r.h * zoom })
 
-  const customer = zoomed(mixRect(logoAlone(logo), end.customer, aside))
+  const start = logoAlone(logo)
+  const customer = mixRect(start, end.customer, aside)
 
   const shrink = ramp(t, T.foldStart + 0.14, T.foldStart + 0.3, Easing.in(Easing.cubic))
   const crossSize = ramp(t, T.plusStart, T.plusStart + 0.16, Easing.out(Easing.back(1.6))) * (1 - shrink)
@@ -40,9 +38,8 @@ export function Finale({ t, logo, buildLogo }: { t: number; logo: Logo; buildLog
 
   // From the lockup to the centre of the shot, where only its tile is left, or the whole logo.
   const slide = ramp(t, T.tldrawOut, T.tldrawOut + T.tldrawLength, Easing.out(Easing.cubic))
-  const inRow = zoomed(end.tldraw)
   const alone = buildLogo ? { ...TLDRAW, x: W / 2 - (FILE.tileX * TLDRAW.w) / FILE.w } : TLDRAW
-  const tldraw = mixRect(inRow, alone, leave)
+  const tldraw = mixRect(end.tldraw, alone, leave)
   const tldrawShift = (1 - slide) * SLIDE
 
   return (
@@ -52,7 +49,12 @@ export function Finale({ t, logo, buildLogo }: { t: number; logo: Logo; buildLog
         <div style={{ position: 'absolute', inset: 0, mixBlendMode: 'multiply' }}>
           <Img
             src={staticFile(logo.src)}
-            style={{ position: 'absolute', left: customer.x + customerShift, top: customer.y, width: customer.w, height: customer.h }}
+            style={{
+              position: 'absolute', left: start.x, top: start.y, width: start.w, height: start.h,
+              // Moved and resized with a transform: the browser rounds left, top, width and height to whole pixels, which makes a slow move jitter.
+              transformOrigin: '0 0',
+              transform: `translate(${customer.x + customerShift - start.x}px, ${customer.y - start.y}px) scale(${customer.w / start.w})`,
+            }}
           />
         </div>
       )}
