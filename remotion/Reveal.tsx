@@ -24,6 +24,14 @@ import { Welcome } from './Welcome'
 import { useEllipseEditor } from './useEllipseEditor'
 import { T } from './timeline'
 
+/** The same recording through each filter, all cut at the same points. */
+const MARKER_SOUNDS = {
+  off: 'sounds/marker-strokes.mp3',
+  '7 kHz': 'sounds/marker-strokes-7khz.mp3',
+  '4 kHz': 'sounds/marker-strokes-4khz.mp3',
+  '2.5 kHz': 'sounds/marker-strokes-2.5khz.mp3',
+}
+
 export const revealSchema = z.object({
   /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
   showFrameCursors: z.boolean(),
@@ -110,6 +118,8 @@ export const revealSchema = z.object({
     /** The path of the images. */
     ring: z.boolean(),
   }),
+  /** Low-pass filter on the three marker strokes: the lower the number, the less hiss. */
+  markerFilter: z.enum(['off', '7 kHz', '4 kHz', '2.5 kHz']),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
@@ -166,11 +176,27 @@ export function Reveal(saved: RevealProps) {
         })}
       />
       {/* One marker stroke as each of the three frames is drawn, all cut from the same recording. The starts match drawStarts in timeline.ts. */}
-      <Audio name="Marker 1" src={staticFile('sounds/marker-strokes.mp3')} from={59} trimBefore={82} durationInFrames={22} volume={0.4} />
-      <Audio name="Marker 2" src={staticFile('sounds/marker-strokes.mp3')} from={80} trimBefore={114} durationInFrames={19} volume={0.4} />
-      <Audio name="Marker 3" src={staticFile('sounds/marker-strokes.mp3')} from={97} trimBefore={247} durationInFrames={15} volume={0.4} />
-      {/* One slide of paper while the images stack into the row: heard from the first landing, on frame 235, to the last, on 259. */}
-      <Audio name="Paper slide" src={staticFile('sounds/paper-slide.wav')} from={229} durationInFrames={36} volume={0.4} />
+      <Audio name="Marker 1" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={59} trimBefore={82} durationInFrames={22} volume={0.4} />
+      <Audio name="Marker 2" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={80} trimBefore={114} durationInFrames={19} volume={0.4} />
+      <Audio name="Marker 3" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={97} trimBefore={247} durationInFrames={15} volume={0.4} />
+      {/* A second, slightly brighter layer over the pad: it swells and fades under the large welcomes image. */}
+      <Audio
+        name="Bright pad"
+        src={staticFile('sounds/pad-glass.mp3')}
+        from={131}
+        trimBefore={42}
+        durationInFrames={104}
+        volume={interpolate(frame, [131, 173, 189, 235], [0, 0.2, 0.15, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp'
+        })}
+      />
+      {/* A Game Boy-style blip as each of the four boxes snaps into place with its part of the customer logo, climbing in pitch, and a soft click as tldraw appears beside it. */}
+      <Audio name="Logo blip 1" src={staticFile('sounds/logo-blip-1.wav')} from={277} durationInFrames={10} volume={0.12} />
+      <Audio name="Logo blip 2" src={staticFile('sounds/logo-blip-2.wav')} from={285} durationInFrames={10} volume={0.12} />
+      <Audio name="Logo blip 3" src={staticFile('sounds/logo-blip-3.wav')} from={292} durationInFrames={10} volume={0.12} />
+      <Audio name="Logo blip 4" src={staticFile('sounds/logo-blip-4.wav')} from={299} durationInFrames={10} volume={0.12} />
+      <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} durationInFrames={5} volume={0.32} />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
       {Array.from({ length: count }, (_, i) => (
         <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>

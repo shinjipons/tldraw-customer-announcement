@@ -67,6 +67,7 @@ export function Root() {
           crops: false,
           ring: false,
         },
+        markerFilter: '4 kHz' as const,
         motionBlur: {
           enabled: false,
           samples: 24,
