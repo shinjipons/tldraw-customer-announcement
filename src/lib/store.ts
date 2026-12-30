@@ -52,6 +52,8 @@ interface State {
   muted: boolean
   /** Shows one shape on its own. */
   solo: Shape | null
+  /** Shows the canvas as large as fits, or one shape at the size of its video. */
+  zoom: 'fit' | 'full'
   /** Shows the handles to drag the ellipse with. */
   handles: boolean
   /** The shape whose ellipse the sliders change. */
@@ -175,6 +177,7 @@ export const useStore = create<State>()((set, get) => {
     loop: true,
     muted: false,
     solo: null,
+    zoom: 'fit',
     handles: true,
     ellipseShape: '16:9',
 
@@ -299,7 +302,7 @@ export const useStore = create<State>()((set, get) => {
 })
 
 /** Shows one shape, or all the main ones, and lets the sliders follow. */
-export const show = (solo: Shape | null) => useStore.setState(solo && isMain(solo) ? { solo, ellipseShape: solo } : { solo })
+export const show = (solo: Shape | null) => useStore.setState({ solo, ...(solo ? isMain(solo) && { ellipseShape: solo } : { zoom: 'fit' }) })
 
 /** What is still missing before the clip can be exported. */
 export function missing({ logo, photos }: Clip): string | null {

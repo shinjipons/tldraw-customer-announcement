@@ -1,6 +1,6 @@
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
 import { Blend, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
@@ -8,7 +8,7 @@ import { FPS, FRAMES } from '../lib/exportClip'
 import { blendText, isMain, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Options } from '../lib/options'
 import { clampFrame, show, useStore } from '../lib/store'
-import { IconButton, Segments } from './ui'
+import { IconButton, INPUT, Segments } from './ui'
 
 const LABELS: Record<Shape, string> = { '16:9': 'Landscape', '1.91:1': 'Link post', '4:3': 'Classic', '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Mobile' }
 /** Shown together, row by row. The others can be shown one at a time. */
@@ -18,11 +18,14 @@ const GAP = 24
 const PADDING = 32
 /** Height of the line with the name of a shape, and the space below it. */
 const LABEL = 32
+/** The scale at which a shape is as large as its video. Only 1.91:1 is exported at another size than it is arranged in. */
+const fullScale = (shape: Shape) => (shape === '1.91:1' ? 1200 / SHOTS[shape].w : 1)
 
 export function Canvas() {
   const area = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const solo = useStore((s) => s.solo)
+  const full = useStore((s) => s.zoom === 'full' && s.solo !== null)
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
     observer.observe(area.current!)
@@ -33,7 +36,14 @@ export function Canvas() {
   // One scale for all of them, so they compare as they do in real life.
   const wide = rows.map((row) => (size.w - 2 * PADDING - GAP * (row.length - 1)) / row.reduce((sum, shape) => sum + SHOTS[shape].w, 0))
   const height = rows.reduce((sum, row) => sum + Math.max(...row.map((shape) => SHOTS[shape].h)), 0)
-  const scale = Math.max(0, Math.min(...wide, (size.h - 2 * PADDING - LABEL * rows.length - GAP * (rows.length - 1)) / height))
+  const fit = Math.max(0, Math.min(...wide, (size.h - 2 * PADDING - LABEL * rows.length - GAP * (rows.length - 1)) / height))
+  const scale = full && solo ? fullScale(solo) : fit
+
+  // Starts in the middle when it is larger than the space for it.
+  useLayoutEffect(() => {
+    const { current } = area
+    if (full) current?.scrollTo((current.scrollWidth - current.clientWidth) / 2, (current.scrollHeight - current.clientHeight) / 2)
+  }, [full, solo])
 
   return (
     <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
@@ -47,14 +57,17 @@ export function Canvas() {
         <span title="These shapes have no ellipse of their own. They blend the ones of 16:9, 1:1 and 9:16." className="flex items-center gap-1.5 text-neutral-500"><Blend size={14} /> Blended</span>
         <Segments label="Blended shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />
       </div>
-      <div ref={area} className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden" style={{ gap: GAP }}>
-        {scale > 0 && rows.map((row) => (
-          <div key={row[0]} className="flex items-start" style={{ gap: GAP }}>
-            {row.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
-          </div>
-        ))}
+      <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto' : 'overflow-hidden'}`}>
+        {/* Automatic margins centre it, and unlike centring they keep every edge within reach when it scrolls. */}
+        <div className="m-auto flex flex-col items-center" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
+          {fit > 0 && rows.map((row) => (
+            <div key={row[0]} className="flex items-start" style={{ gap: GAP }}>
+              {row.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
+            </div>
+          ))}
+        </div>
       </div>
-      <Transport />
+      <Transport fit={fit / (solo ? fullScale(solo) : 1)} />
     </main>
   )
 }
@@ -119,7 +132,29 @@ function undoWith(event: KeyboardEvent) {
   return true
 }
 
-function Transport() {
+/** Fits the canvas in the window, or shows one shape at the size of its video. */
+function Zoom({ fit }: { fit: number }) {
+  const solo = useStore((s) => s.solo)
+  const zoom = useStore((s) => s.zoom)
+  return (
+    <select
+      aria-label="Zoom"
+      title="Zoom"
+      className={`${INPUT} w-auto! justify-self-start tabular-nums`}
+      value={zoom}
+      onChange={(event) => {
+        useStore.setState({ zoom: event.target.value as typeof zoom })
+        // So that the keys for playing work again.
+        event.target.blur()
+      }}
+    >
+      <option value="fit">Fit ({Math.round(fit * 100)}%)</option>
+      {solo && <option value="full">100%</option>}
+    </select>
+  )
+}
+
+function Transport({ fit }: { fit: number }) {
   const player = useRef<PlayerRef>(null)
   const { playing, loop, muted, frame } = useStore()
   const { markerFilter, stackClicks } = useStore((s) => s.clip.options)
@@ -186,7 +221,8 @@ function Transport() {
         <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-        <div className="col-start-2 flex items-center gap-1">
+        <Zoom fit={fit} />
+        <div className="flex items-center gap-1">
           <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
           <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
           <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
