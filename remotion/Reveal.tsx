@@ -9,7 +9,7 @@ import {
   useVideoConfig,
 } from 'remotion'
 import { z } from 'zod'
-import { COVER, DRAWN, HAND, TURNED, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, type Orbit, type Rect } from './layout'
+import { COVER, DRAWN, HAND, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, turnTimes, type Orbit, type Rect } from './layout'
 import { InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
@@ -32,9 +32,14 @@ const MARKER_SOUNDS = {
   '2.5 kHz': 'sounds/marker-strokes-2.5khz.mp3',
 }
 
+/** Four clicks each, one per image: sounds/stack-dial-1.wav to stack-dial-4.wav, and so on. */
+const STACK_CLICKS = { 'vault dial': 'dial', 'soft keys': 'key' }
+
 export const revealSchema = z.object({
   /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
   showFrameCursors: z.boolean(),
+  /** The images in the row all flip to the customer logo at once, just after the last one lands. Off, they flip one after another, from left to right. */
+  turnTogether: z.boolean(),
   /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
   showInkAndPen: z.boolean(),
   /** Whose logo and images to show. Customers are set up in customers.ts. */
@@ -120,6 +125,8 @@ export const revealSchema = z.object({
   }),
   /** Low-pass filter on the three marker strokes: the lower the number, the less hiss. */
   markerFilter: z.enum(['off', '7 kHz', '4 kHz', '2.5 kHz']),
+  /** The sound of the images landing in the row. */
+  stackClicks: z.enum(['vault dial', 'soft keys']),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
@@ -138,11 +145,11 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 type RevealProps = z.infer<typeof revealSchema>
-type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo'> & { orbit: Orbit; customer: Customer }
+type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo' | 'turnTogether'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
 export function Reveal(saved: RevealProps) {
-  const { imageCount, customerLogo, ellipseProperties, ...settings } = saved
+  const { imageCount, customerLogo, ellipseProperties, turnTogether, ...settings } = saved
   const customer: Customer = CUSTOMERS[customerLogo]
   const ellipse = useEllipseEditor('Reveal', saved)
   // Studio lets people type any number, so keep it whole and in range.
@@ -152,7 +159,7 @@ export function Reveal(saved: RevealProps) {
     customer,
     username1: settings.username1 || customer.name,
     username2: settings.username2 || customer.name,
-    orbit: { ...ellipseProperties, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo) },
+    orbit: { ...ellipseProperties, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo), turnTogether },
   }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -170,7 +177,7 @@ export function Reveal(saved: RevealProps) {
         src={staticFile('sounds/pad-lightwaves.mp3')}
         trimBefore={2640}
         durationInFrames={480}
-        volume={interpolate(frame, [23, 130, 367, 446], [0, 0.5, 0.5, 0], {
+        volume={interpolate(frame, [23, 130, 300, 407], [0, 0.5, 0.5, 0], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp'
         })}
@@ -191,11 +198,12 @@ export function Reveal(saved: RevealProps) {
           extrapolateRight: 'clamp'
         })}
       />
-      {/* A Game Boy-style blip as each of the four boxes snaps into place with its part of the customer logo, climbing in pitch, and a soft click as tldraw appears beside it. */}
-      <Audio name="Logo blip 1" src={staticFile('sounds/logo-blip-1.wav')} from={277} durationInFrames={10} volume={0.12} />
-      <Audio name="Logo blip 2" src={staticFile('sounds/logo-blip-2.wav')} from={285} durationInFrames={10} volume={0.12} />
-      <Audio name="Logo blip 3" src={staticFile('sounds/logo-blip-3.wav')} from={292} durationInFrames={10} volume={0.12} />
-      <Audio name="Logo blip 4" src={staticFile('sounds/logo-blip-4.wav')} from={299} durationInFrames={10} volume={0.12} />
+      {/* A muffled click as each of the four images lands in the row, the last one the heaviest. */}
+      <Audio name="Stack click 1" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-1.wav`)} from={235} durationInFrames={6} volume={0.25} />
+      <Audio name="Stack click 2" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-2.wav`)} from={245} durationInFrames={6} volume={0.25} />
+      <Audio name="Stack click 3" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-3.wav`)} from={252} durationInFrames={6} volume={0.25} />
+      <Audio name="Stack click 4" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-4.wav`)} from={259} durationInFrames={6} volume={0.25} />
+      {/* A soft click as tldraw appears beside the customer logo. */}
       <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} durationInFrames={5} volume={0.32} />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
       {Array.from({ length: count }, (_, i) => (
@@ -226,8 +234,9 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
   // Not blurred: pictures only change between poses, so two never blend, and the ink ends exactly at the sharp pen.
   const poseTime = pose / fps + 0.0005
 
-  const showCustomer = t >= TURNED && t < T.lockupStart
-  const turning = t >= T.turnStart && t < TURNED
+  const turn = turnTimes(orbit)
+  const showCustomer = t >= turn.done && t < T.lockupStart
+  const turning = t >= turn.start && t < turn.done
   const frames = layoutFrames(t, orbit)
   const blur = blurBehindLargeImage * Math.max(...frames.map((frame) => frame.cover))
   const pictures = pictureCount(customer.images)
@@ -273,8 +282,8 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {/* Just below the large image, which is at 300, and above all the others. */}
       {blur > 0 && <AbsoluteFill style={{ zIndex: 299, backdropFilter: `blur(${blur}px)` }} />}
 
-      {/* The first boxes already turn while the last images are still on their way. */}
-      {t < TURNED && frames.filter((frame) => t < T.turnStart || !frame.landed).map((frame) => {
+      {/* One after another, the first boxes already turn while the last images are still on their way. */}
+      {t < turn.done && frames.filter((frame) => t < turn.start || !frame.landed).map((frame) => {
         const { k, rect, z, radius, cover } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null

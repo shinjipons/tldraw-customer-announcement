@@ -25,6 +25,8 @@ export interface Orbit {
   images: number
   /** Width of the row the images stack into, in pixels. */
   rowWidth: number
+  /** The boxes in the row all turn at once, instead of one after another. */
+  turnTogether: boolean
 }
 
 export const W = 1920
@@ -301,18 +303,23 @@ function hop(k: number, bar: Rect, t: number, o: Orbit, { leaves, lands, curve, 
   return { rect: { x: at.x - w / 2, y: at.y - h / 2, w, h }, picture: { w: from.w * grown, h: from.h * grown } }
 }
 
-/** The boxes turn one after another, and always take the same time in total. */
-const staggerOf = (slot: number, o: Orbit) => (T.turnSpread * slot) / (o.images - 1)
+/** When the first box starts to turn, how much later the last one starts, and when the whole customer logo has been revealed. */
+export function turnTimes({ turnTogether }: Orbit) {
+  const start = turnTogether ? T.turnTogetherStart : T.turnStart
+  const spread = turnTogether ? 0 : T.turnSpread
+  return { start, spread, done: start + spread + T.turnLength }
+}
 
-const turnsAt = (slot: number, o: Orbit) => T.turnStart + staggerOf(slot, o)
+/** One after another, the boxes always take the same time in total, however many there are. */
+function turnsAt(slot: number, o: Orbit) {
+  const { start, spread } = turnTimes(o)
+  return start + (spread * slot) / (o.images - 1)
+}
 
 const quarter = (t: number, from: number) => ramp(t, from, from + T.turnLength, Easing.bezier(0.6, 0, 0.25, 1))
 
 /** Quarter turns made by the box in this slot: 0 shows its image, and 1 the customer logo. */
 const turnOf = (slot: number, t: number, o: Orbit) => quarter(t, turnsAt(slot, o))
-
-/** When the whole customer logo has been revealed. */
-export const TURNED = T.turnStart + T.turnSpread + T.turnLength
 
 /** The pen goes a little past where it started, as a hand-drawn loop does. */
 const OVERLAP = 13

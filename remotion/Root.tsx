@@ -16,6 +16,7 @@ export function Root() {
       durationInFrames={DURATION * FPS}
       defaultProps={{
         showFrameCursors: true,
+        turnTogether: true,
         showInkAndPen: false,
         customerLogo: 'walter-p-moore' as const,
         username1: 'Steve Ruiz',
@@ -68,6 +69,7 @@ export function Root() {
           ring: false,
         },
         markerFilter: '4 kHz' as const,
+        stackClicks: 'vault dial' as const,
         motionBlur: {
           enabled: false,
           samples: 24,

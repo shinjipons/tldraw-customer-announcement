@@ -67,6 +67,8 @@ export const T = {
   turnStart: 4.23,
   /** From the first box starting to turn to the last one starting. */
   turnSpread: 0.36,
+  /** With turnTogether on, they all start here instead, just after the last image has landed. */
+  turnTogetherStart: 4.42,
   turnLength: 0.56,
 
   /** The customer logo slides aside to make a row with tldraw. */
