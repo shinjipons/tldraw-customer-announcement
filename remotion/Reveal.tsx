@@ -42,6 +42,8 @@ export const revealSchema = z.object({
   turnTogether: z.boolean(),
   /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
   showInkAndPen: z.boolean(),
+  /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
+  buildLogo: z.boolean(),
   /** Whose logo and images to show. Customers are set up in customers.ts. */
   customerLogo: z.enum(CUSTOMER_IDS),
   /** The name on the green cursor, and in the message. Leave it empty to use the company's name. */
@@ -50,8 +52,6 @@ export const revealSchema = z.object({
   username2: z.string(),
   /** The message inside the large frame. {customer} becomes username1. Leave it empty for no message. */
   welcomeText: z.string(),
-  /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
-  buildLogo: z.boolean(),
   /** Images that circle tldraw, then stack up and turn to reveal the customer logo. The three that open the clip are always there. */
   imageCount: z.number().min(DRAWN).max(10).step(1),
   /** Corner rounding of the images while they circle: 0 keeps them square, and 1 matches the semicolon tile. They are always square in the row. */
