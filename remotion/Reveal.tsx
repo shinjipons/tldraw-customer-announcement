@@ -1,7 +1,10 @@
+import { Audio } from '@remotion/media'
 import {
   AbsoluteFill,
   Freeze,
   Sequence,
+  interpolate,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
@@ -149,6 +152,17 @@ export function Reveal(saved: RevealProps) {
   return (
     <AbsoluteFill style={{ backgroundColor: '#fff' }}>
       <PreloadImages images={customer.images} />
+      {/* Fades in and out, so the clip loops through silence. trimBefore picks which part of the recording plays. */}
+      <Audio
+        name="Pad"
+        src={staticFile('sounds/pad-lightwaves.mp3')}
+        trimBefore={2640}
+        durationInFrames={480}
+        volume={interpolate(frame, [0, 102, 394, 479], [0, 0.5, 0.5, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp'
+        })}
+      />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
       {Array.from({ length: count }, (_, i) => (
         <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
