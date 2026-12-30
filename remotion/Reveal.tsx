@@ -165,6 +165,12 @@ export function Reveal(saved: RevealProps) {
           extrapolateRight: 'clamp'
         })}
       />
+      {/* One marker stroke as each of the three frames is drawn, all cut from the same recording. The starts match drawStarts in timeline.ts. */}
+      <Audio name="Marker 1" src={staticFile('sounds/marker-strokes.mp3')} from={59} trimBefore={82} durationInFrames={22} volume={0.4} />
+      <Audio name="Marker 2" src={staticFile('sounds/marker-strokes.mp3')} from={80} trimBefore={114} durationInFrames={19} volume={0.4} />
+      <Audio name="Marker 3" src={staticFile('sounds/marker-strokes.mp3')} from={97} trimBefore={247} durationInFrames={15} volume={0.4} />
+      {/* One slide of paper while the images stack into the row: heard from the first landing, on frame 235, to the last, on 259. */}
+      <Audio name="Paper slide" src={staticFile('sounds/paper-slide.wav')} from={229} durationInFrames={36} volume={0.4} />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
       {Array.from({ length: count }, (_, i) => (
         <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
