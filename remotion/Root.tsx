@@ -36,6 +36,7 @@ export function Root() {
           depth: 1,
           ellipseHandles: false,
         },
+        showInkAndPen: false,
         ink: {
           minWidth: 9,
           maxWidth: 40,

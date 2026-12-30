@@ -61,7 +61,9 @@ export const revealSchema = z.object({
     /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, and are never part of a render. */
     ellipseHandles: z.boolean(),
   }),
-  /** The drawn ellipse. */
+  /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
+  showInkAndPen: z.boolean(),
+  /** The look of the drawn ellipse. */
   ink: z.object({
     /** Line width in pixels at the top of the ring. */
     minWidth: z.number().min(1).max(40).step(0.5),
@@ -106,7 +108,7 @@ export const revealSchema = z.object({
     /** The path of the images. */
     ring: z.boolean(),
   }),
-  /** Shows the multiplayer cursors that draw the image frames. The pen and the hand always show. */
+  /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
   showFrameCursors: z.boolean(),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
@@ -158,7 +160,7 @@ export function Reveal(saved: RevealProps) {
         src={staticFile('sounds/pad-lightwaves.mp3')}
         trimBefore={2640}
         durationInFrames={480}
-        volume={interpolate(frame, [0, 102, 394, 479], [0, 0.5, 0.5, 0], {
+        volume={interpolate(frame, [23, 130, 367, 446], [0, 0.5, 0.5, 0], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp'
         })}
@@ -185,7 +187,7 @@ export function Reveal(saved: RevealProps) {
   )
 }
 
-function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
@@ -216,7 +218,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
     >
       {grid.enabled && <Grid zoom={grid.zoom} />}
-      <InkPath t={poseTime} orbit={orbit} ink={ink} />
+      {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
       <Opening buildLogo={buildLogo} />
       {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} />}
       {showCustomer && <CustomerLogo logo={customer.logo} />}
@@ -271,7 +273,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
 }
 
 /** The pen, the hand and the multiplayer cursors, above everything else and never blurred. */
-function Cursors({ username1, username2, orbit, hands, showFrameCursors }: SceneProps) {
+function Cursors({ username1, username2, orbit, hands, showInkAndPen, showFrameCursors }: SceneProps) {
   const { fps } = useVideoConfig()
   const t = useCurrentFrame() / fps + 0.0005
   const cursors = [
@@ -287,6 +289,7 @@ function Cursors({ username1, username2, orbit, hands, showFrameCursors }: Scene
         const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)
         const thrower = hands.throwImages && i === HAND ? throwingHandAt(t, orbit) : null
         const p = thrower ?? (i === HAND ? handAt(t, orbit, showFrameCursors) : own)
+        if (p.tool === 'pen' && !showInkAndPen) return null
         const shadow = p.tool === 'hand' && hands.shadow > 0 ? `drop-shadow(0 12px 9px rgba(0, 0, 0, ${hands.shadow}))` : undefined
         return (
           <div key={i} style={{ position: 'absolute', left: p.x, top: p.y, zIndex: 1000 }}>
