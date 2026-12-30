@@ -3,7 +3,7 @@ import { getRemotionEnvironment, useCurrentFrame, useCurrentScale, useVideoConfi
 import { onRing, ringStrength, rotate, type Orbit } from './layout'
 
 /** The settings of the ellipse that can be dragged. */
-export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'degreesPerSecond' | 'depth'>
+export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'depth'>
 
 /** The same limits as the schema in Reveal.tsx: lowest, highest and step. */
 const LIMITS: Record<keyof EllipseValues, [number, number, number]> = {
@@ -12,7 +12,6 @@ const LIMITS: Record<keyof EllipseValues, [number, number, number]> = {
   radiusX: [0.1, 0.6, 0.005],
   radiusY: [0.1, 0.6, 0.005],
   rotation: [-45, 45, 1],
-  degreesPerSecond: [60, 300, 5],
   depth: [0, 1, 0.05],
 }
 
@@ -37,8 +36,6 @@ interface Handle {
 
 const COLOR = '#ff7556'
 const TRACK = 220
-/** The speed handle sits as far along the ring as an image travels in this many seconds. */
-const SPEED_SECONDS = 0.5
 
 /**
  * Handles for the ellipse, drawn over the preview. `onDrag` gets the new values while a handle moves,
@@ -77,8 +74,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
   // Small previews make do with less room, because inside a flat ellipse it would cover the handle in the centre.
   const room = size > 1 ? Math.min(65 * size, top.y - 18 * size) : 65
   const stem = turn({ x: top.x, y: top.y + (top.y > 100 * size || (size > 1 && room > 35 * size) ? -room : 65 * size) })
-  const inner: Orbit = { ...orbit, radiusX: orbit.radiusX * 0.82, radiusY: orbit.radiusY * 0.82 }
-  const arc = Array.from({ length: 41 }, (_, i) => onRing((orbit.degreesPerSecond * SPEED_SECONDS * i) / 40, t, inner))
 
   const square = <rect x={-10} y={-10} width={20} height={20} fill="#fff" />
   const round = <circle r={11} fill="#fff" />
@@ -118,21 +113,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
           <path d="M6 -4A7 7 0 1 0 7 2M7 -9V-3H1" strokeWidth={2.5} />
         </>
       ),
-    },
-    {
-      name: 'speed',
-      at: arc[40],
-      cursor: 'grab',
-      valuesAt: (p) => {
-        // Reads the angle off the ring itself, because perspective spreads its degrees unevenly.
-        const away = (degrees: number) => {
-          const q = onRing(degrees, t, inner)
-          return Math.hypot(q.x - p.x, q.y - p.y)
-        }
-        const nearest = Array.from({ length: 121 }, (_, i) => 30 + i).reduce((best, degrees) => (away(degrees) < away(best) ? degrees : best), 30)
-        return { degreesPerSecond: nearest / SPEED_SECONDS }
-      },
-      shape: round,
     },
     {
       name: 'depth',
@@ -237,7 +217,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
       {cursor && <style>{`* { cursor: ${cursor} !important; }`}</style>}
       <polygon points={Array.from({ length: 120 }, (_, i) => onRing(i * 3, t, orbit)).map((p) => `${p.x},${p.y}`).join(' ')} />
       <rect x={centre.x - half.x} y={centre.y - half.y} width={half.x * 2} height={half.y * 2} transform={`rotate(${orbit.rotation} ${centre.x} ${centre.y})`} strokeWidth={1.5 * size} strokeDasharray={`${6 * size} ${6 * size}`} />
-      <path d={`M${arc.map((p) => `${p.x} ${p.y}`).join('L')}`} strokeWidth={6 * size} opacity={0.55} />
       <path d={`M${turn(top).x} ${turn(top).y}L${stem.x} ${stem.y}`} strokeWidth={1.5 * size} />
       <path d={`M${onTrack(0).x} ${onTrack(0).y}L${onTrack(1).x} ${onTrack(1).y}`} strokeWidth={6 * size} opacity={0.55} strokeLinecap="round" />
 
@@ -250,7 +229,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
       ))}
 
       <g fill={COLOR} stroke="#fff" strokeWidth={6 * size} paintOrder="stroke" fontSize={24 * size} fontWeight={600} textAnchor="middle" style={{ pointerEvents: 'none' }}>
-        {labelled('speed') && <text x={arc[40].x} y={arc[40].y + 46 * size}>{orbit.degreesPerSecond}°/s</text>}
         {labelled('depth') && <text x={onTrack(0).x} y={onTrack(0).y + 42 * size}>depth {orbit.depth}</text>}
         {active === 'centre' && <text x={centre.x} y={centre.y + 52 * size}>{orbit.centerX}, {orbit.centerY}</text>}
         {active && /width|height|corner/.test(active) && (

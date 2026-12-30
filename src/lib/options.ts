@@ -40,7 +40,7 @@ export const DEFAULT_OPTIONS: Options = optionsSchema.parse({ ...DEFAULTS, ellip
 
 /** What the clip needs to know to draw one shape. */
 export function settingsFor({ ellipses, ...options }: Options, shape: Shape): ClipSettings {
-  return { ...DEFAULTS, ...options, shape, ellipseProperties: { ...ellipseFor(ellipses, shape), ellipseHandles: false } }
+  return { ...DEFAULTS, ...options, shape, ellipseProperties: { ...DEFAULTS.ellipseProperties, ...ellipseFor(ellipses, shape), ellipseHandles: false } }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -71,9 +71,10 @@ export function restoreOptions(saved: unknown): Options {
   if (!isObject(saved)) return DEFAULT_OPTIONS
   // There used to be one ellipse for all shapes.
   const { ellipseProperties, ...rest } = saved
-  if (isObject(ellipseProperties) && !rest.ellipses) {
-    const { ellipseHandles: _, ...ellipse } = ellipseProperties
-    rest.ellipses = sameFor(ellipse)
+  if (isObject(ellipseProperties) && !rest.ellipses) rest.ellipses = sameFor(ellipseProperties)
+  // Ellipses used to have more settings, such as a speed.
+  if (isObject(rest.ellipses)) {
+    rest.ellipses = Object.fromEntries(Object.entries(rest.ellipses).map(([shape, ellipse]) => [shape, isObject(ellipse) ? Object.fromEntries(Object.entries(ellipse).filter(([key]) => Object.hasOwn(ellipseSchema.shape, key))) : ellipse]))
   }
   let options = DEFAULT_OPTIONS
   for (const [key, value] of Object.entries(rest)) {

@@ -85,7 +85,6 @@ function Fields() {
         {ring('centerX', 'Centre, across', 0, 1, 0.005)}
         {ring('centerY', 'Centre, down', 0, 1, 0.005)}
         {ring('rotation', 'Rotation', -45, 45, 1, '°')}
-        {ring('degreesPerSecond', 'Speed', 60, 300, 5, '°/s')}
         {ring('speedWhileDrawn', 'Speed while drawn', 0, 100, 5, '°/s')}
         {ring('depth', 'Perspective', 0, 1, 0.05)}
         <button type="button" onClick={() => setOptions({ ellipses: Object.fromEntries(MAIN_SHAPES.map((shape) => [shape, ellipse])) })} className="h-8 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Copy {ellipseShape} to the other two</button>
