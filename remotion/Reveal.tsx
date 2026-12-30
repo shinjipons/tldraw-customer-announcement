@@ -17,7 +17,7 @@ import { CUSTOMERS, CUSTOMER_IDS, type Customer } from './customers'
 import { Finale } from './Finale'
 import { Grid } from './Grid'
 import { Guides } from './Guides'
-import { LogoBoxes } from './LogoBoxes'
+import { LogoBoxes, OVERLAP } from './LogoBoxes'
 import { Opening } from './Opening'
 import { ToolIcon } from './ToolIcon'
 import { Welcome } from './Welcome'
@@ -202,11 +202,14 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
   const imageOf = (k: number) => (k * apart + Math.floor(poseTime * flipRate + k / orbit.images)) % pictures
 
   /** The image stands on the bottom edge of its frame, so a frame that changes height covers or uncovers its top. */
-  const pictureIn = ({ k, rect, picture }: (typeof frames)[number]) => (
-    <div style={{ position: 'absolute', left: (rect.w - picture.w) / 2, bottom: 0, width: picture.w, height: picture.h }}>
+  const pictureIn = ({ k, rect, picture }: (typeof frames)[number], shift = 0) => (
+    <div key={shift} style={{ position: 'absolute', left: (rect.w - picture.w) / 2 + shift, bottom: 0, width: picture.w, height: picture.h }}>
       <CustomerImage images={customer.images} index={imageOf(k)} />
     </div>
   )
+
+  /** Whether the next image in the row lies right against this one, and on top of it. */
+  const hasNeighbour = ({ rect, landed }: (typeof frames)[number]) => landed && frames.some((other) => Math.abs(other.rect.x - rect.x - rect.w) < 1)
 
   return (
     <AbsoluteFill
@@ -221,7 +224,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {turning && (
         <LogoBoxes
           cameraDistance={logoFlip.cameraDistance}
-          boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame) }))}
+          boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame), edges: [pictureIn(frame, -OVERLAP), pictureIn(frame, OVERLAP)] }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} listed={box === 0} />,
           ].map((logo) => (box: number) => (
@@ -243,13 +246,16 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
         if (progress <= 0 || rect.h < 1) return null
         const filled = progress === 1 && t >= T.fillStart + k * T.fillStagger
         const borderRadius = radius * imageRounding
-        const size = { ...rect, w: rect.w * progress, h: rect.h * progress }
+        const overlap = hasNeighbour(frame) ? OVERLAP : 0
+        const size = { ...rect, w: rect.w * progress + overlap, h: rect.h * progress }
         return (
           <div key={k} style={{ ...box(size), zIndex: Math.round(z * 10) }}>
             {!filled && progress === 1 && (
               <div style={{ position: 'absolute', top: -28, left: 0, fontSize: 19, color: INK }}>Frame</div>
             )}
             <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#fff', borderRadius }}>
+              {/* A second copy, moved to the right, fills the overlap. Widening the picture itself would zoom it. */}
+              {filled && overlap > 0 && pictureIn(frame, overlap)}
               {filled && pictureIn(frame)}
               {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', username1)} t={t} amount={cover} scale={rect.w / COVER.w} />}
             </div>

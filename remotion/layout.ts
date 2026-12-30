@@ -113,8 +113,11 @@ const EXIT = 48
 /** How far before its bar, in pixels, a frame leaves the ellipse to drop in. */
 const DROP_AHEAD = 140
 
+/** Left edge of a place in the row, which is also the right edge of the one before. Whole pixels, so nothing shows through between neighbours. */
+const barLeft = (slot: number, o: Orbit) => Math.round((W - o.rowWidth) / 2 + (slot * o.rowWidth) / o.images)
+
 /** Centre of a bar in the row. */
-const barCentre = (slot: number, o: Orbit) => (W - o.rowWidth) / 2 + ((slot + 0.5) * o.rowWidth) / o.images
+const barCentre = (slot: number, o: Orbit) => (barLeft(slot, o) + barLeft(slot + 1, o)) / 2
 
 /** Degrees the ring turns, from the moment it speeds up, until the frame for this slot is just short of its bar. */
 function runUp(slot: number, o: Orbit) {
@@ -355,8 +358,6 @@ const TILE_RADIUS = 29.7333 / 228.773
 
 export function layoutFrames(t: number, o: Orbit) {
   const full = BAR_HEIGHT
-  const barWidth = o.rowWidth / o.images
-  const rowLeft = (W - o.rowWidth) / 2
   return Array.from({ length: o.images }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
@@ -388,9 +389,8 @@ export function layoutFrames(t: number, o: Orbit) {
     }
 
     if (t > reshapes) {
-      // Whole pixels, so nothing shows through between neighbours.
-      const left = Math.round(rowLeft + slot * barWidth)
-      const bar = { x: left, y: (H - full) / 2, w: Math.round(rowLeft + (slot + 1) * barWidth) - left, h: full }
+      const left = barLeft(slot, o)
+      const bar = { x: left, y: (H - full) / 2, w: barLeft(slot + 1, o) - left, h: full }
       ;({ rect, picture } = hop(k, bar, t, o, drop))
       turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.

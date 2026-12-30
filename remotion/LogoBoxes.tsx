@@ -8,7 +8,12 @@ export interface Box {
   /** Quarter turns: 0 shows the image, and each turn after that the next logo. */
   turn: number
   image: ReactNode
+  /** The image again, moved a little to each side. Lies just behind the front, so no white shows between two images. */
+  edges: ReactNode
 }
+
+/** How far an image in the row reaches under its neighbours, in pixels. Without it, Studio's scaled preview shows white lines between them. */
+export const OVERLAP = 2
 
 /** Same white as the background. No face gets darker or brighter as it turns. */
 const SIDE = '#fff'
@@ -25,7 +30,7 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
     // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly.
     <AbsoluteFill style={{ perspective: cameraDistance, zIndex: 25 }}>
       <AbsoluteFill style={{ transformStyle: 'preserve-3d' }}>
-        {boxes.map(({ k, rect, turn, image }, i) => {
+        {boxes.map(({ k, rect, turn, image, edges }, i) => {
           const depth = rect.h / 2
           const face = { ...fill, overflow: 'hidden', backfaceVisibility: 'hidden' } as const
           const side = { ...face, right: undefined, width: rect.h, background: SIDE }
@@ -42,6 +47,11 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
                 transform: `translateZ(${-depth}px) rotateX(${-90 * turn}deg)`,
               }}
             >
+              {turn < 1 && (
+                <div style={{ ...face, left: -OVERLAP, right: -OVERLAP, transform: `translateZ(${depth - 1}px)` }}>
+                  <div style={{ ...fill, left: OVERLAP, right: OVERLAP }}>{edges}</div>
+                </div>
+              )}
               {[
                 image,
                 ...logos.map((logo) => (
