@@ -1,4 +1,4 @@
-import type { Customer, Logo } from '../../remotion/customers'
+import type { Logo } from '../../remotion/customers'
 import { contrastRatio, saturation, type RGB } from './color'
 import { isSvg, loadImage, makeCanvas, normalizeSvg } from './logo'
 
@@ -7,8 +7,6 @@ const MAX_PHOTO = 1600
 /** Longest side of a logo that is not an SVG. */
 const MAX_LOGO = 2048
 const WHITE: RGB = [255, 255, 255]
-
-export const PHOTO_TYPES = 'image/jpeg,image/png,image/webp'
 
 /** The row that turns into the customer logo has four photos, and with fewer the same one would show twice. */
 export const MIN_PHOTOS = 4
@@ -22,35 +20,8 @@ export type LogoNote =
   /** It comes on a solid box in a colour, which stays visible. */
   | 'coloured-box'
 
-export interface PreparedCustomer {
-  customer: Customer
-  notes: LogoNote[]
-  /** Frees the uploaded files. Call it once the clip no longer shows them. */
-  dispose: () => void
-}
-
-/** Turns uploaded files into a customer that the clip can show. Until there are photos, the preview shows stand-ins. */
-export async function prepareCustomer({ name, logo, photos }: { name: string; logo: Blob; photos: Blob[] }): Promise<PreparedCustomer> {
-  const urls: string[] = []
-  const keep = (blob: Blob) => {
-    const url = URL.createObjectURL(blob)
-    urls.push(url)
-    return url
-  }
-  const dispose = () => urls.splice(0).forEach((url) => URL.revokeObjectURL(url))
-  try {
-    const prepared = await prepareClipLogo(logo, keep)
-    const images: string[] = []
-    // One at a time: decoding many large photos at once can use up the memory.
-    for (const photo of photos) images.push(keep(await preparePhoto(photo)))
-    return { customer: { name, logo: prepared.logo, images }, notes: prepared.notes, dispose }
-  } catch (error) {
-    dispose()
-    throw error
-  }
-}
-
-async function prepareClipLogo(file: Blob, keep: (blob: Blob) => string): Promise<{ logo: Logo; notes: LogoNote[] }> {
+/** Measures an uploaded logo, so the clip can show it. */
+export async function prepareLogo(file: Blob): Promise<{ logo: Logo; notes: LogoNote[] }> {
   const vector = await isSvg(file)
   const source = vector ? await normalizeSvg(file) : file
   const image = await loadImage(source)
@@ -62,7 +33,7 @@ async function prepareClipLogo(file: Blob, keep: (blob: Blob) => string): Promis
 
   const { art, notes, inBlack } = measure(context.getImageData(0, 0, canvas.width, canvas.height))
   // An SVG stays an SVG, so it is sharp at every size. As a data address, the browser export also recognises it as one.
-  const src = vector ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await source.text())}` : keep(await toBlob(canvas, 'image/png'))
+  const src = vector ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(await source.text())}` : URL.createObjectURL(await toBlob(canvas, 'image/png'))
   return { logo: { src, w: canvas.width, h: canvas.height, art, inBlack }, notes }
 }
 
@@ -108,7 +79,7 @@ function measure({ data, width, height }: ImageData): { art: Logo['art']; notes:
 }
 
 /** Shrinks a photo to the size that the clip needs, and turns it upright if the camera was held sideways. */
-async function preparePhoto(file: Blob): Promise<Blob> {
+export async function preparePhoto(file: Blob): Promise<Blob> {
   const name = file instanceof File ? file.name : 'This photo'
   const image = await loadImage(file).catch(() => {
     throw new Error(`${name} could not be opened. Use a JPG, PNG or WebP photo.`)

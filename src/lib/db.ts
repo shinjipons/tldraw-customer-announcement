@@ -1,94 +1,41 @@
 import { openDB, type DBSchema } from 'idb'
-import { DEFAULT_SETTINGS, type ProjectRecord, type Settings } from './types'
 
-interface Schema extends DBSchema {
-  projects: { key: string; value: ProjectRecord }
-  logos: { key: string; value: Blob }
+export interface Clip {
+  id: string
+  /** The customer's name, which also names the exported files. */
+  name: string
+  logo: string | null
+  /** 1 fills the space that a logo gets. */
+  logoSize: number
+  /** Asset ids, one for each place in the row. */
+  photos: (string | null)[]
+  options: unknown
+  updatedAt: number
 }
 
-const dbPromise = openDB<Schema>('logo-loops', 1, {
-  upgrade(db) {
-    db.createObjectStore('projects', { keyPath: 'id' })
-    db.createObjectStore('logos')
+export interface StoredFile {
+  id: string
+  kind: 'photo' | 'logo'
+  name: string
+  blob: Blob
+  addedAt: number
+}
+
+interface Schema extends DBSchema {
+  clips: { key: string; value: Clip }
+  files: { key: string; value: StoredFile }
+}
+
+const db = openDB<Schema>('customer-announcements', 1, {
+  upgrade(database) {
+    database.createObjectStore('clips', { keyPath: 'id' })
+    database.createObjectStore('files', { keyPath: 'id' })
   },
 })
 
-export async function listProjects(): Promise<ProjectRecord[]> {
-  const db = await dbPromise
-  const all = await db.getAll('projects')
-  return all.sort((a, b) => b.updatedAt - a.updatedAt)
-}
-
-export async function getProject(id: string): Promise<ProjectRecord | undefined> {
-  const db = await dbPromise
-  const p = await db.get('projects', id)
-  if (!p) return undefined
-  // Fill in any settings added after this project was created.
-  return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } }
-}
-
-export async function createProject(name: string): Promise<ProjectRecord> {
-  const now = Date.now()
-  const project: ProjectRecord = {
-    id: crypto.randomUUID(),
-    name: name.trim() || 'Untitled',
-    createdAt: now,
-    updatedAt: now,
-    settings: { ...DEFAULT_SETTINGS },
-    logoName: null,
-    thumbnail: null,
-  }
-  const db = await dbPromise
-  await db.put('projects', project)
-  return project
-}
-
-export async function updateProject(
-  id: string,
-  patch: Partial<Omit<ProjectRecord, 'id' | 'settings'>> & { settings?: Settings },
-): Promise<void> {
-  const db = await dbPromise
-  const tx = db.transaction('projects', 'readwrite')
-  const existing = await tx.store.get(id)
-  if (!existing) return
-  await tx.store.put({ ...existing, ...patch, updatedAt: Date.now() })
-  await tx.done
-}
-
-export async function deleteProject(id: string): Promise<void> {
-  const db = await dbPromise
-  const tx = db.transaction(['projects', 'logos'], 'readwrite')
-  await tx.objectStore('projects').delete(id)
-  await tx.objectStore('logos').delete(id)
-  await tx.done
-}
-
-export async function duplicateProject(id: string): Promise<ProjectRecord | undefined> {
-  const db = await dbPromise
-  const source = await db.get('projects', id)
-  if (!source) return undefined
-  const logo = await db.get('logos', id)
-  const now = Date.now()
-  const copy: ProjectRecord = {
-    ...source,
-    id: crypto.randomUUID(),
-    name: `${source.name} copy`,
-    createdAt: now,
-    updatedAt: now,
-  }
-  const tx = db.transaction(['projects', 'logos'], 'readwrite')
-  await tx.objectStore('projects').put(copy)
-  if (logo) await tx.objectStore('logos').put(logo, copy.id)
-  await tx.done
-  return copy
-}
-
-export async function getLogo(id: string): Promise<Blob | undefined> {
-  const db = await dbPromise
-  return db.get('logos', id)
-}
-
-export async function putLogo(id: string, blob: Blob): Promise<void> {
-  const db = await dbPromise
-  await db.put('logos', blob, id)
-}
+export const allClips = async () => (await (await db).getAll('clips')).sort((a, b) => b.updatedAt - a.updatedAt)
+export const saveClip = async (clip: Clip) => void (await (await db).put('clips', clip))
+export const removeClip = async (id: string) => (await db).delete('clips', id)
+export const allFiles = async () => (await (await db).getAll('files')).sort((a, b) => a.addedAt - b.addedAt)
+export const saveFile = async (file: StoredFile) => void (await (await db).put('files', file))
+export const removeFile = async (id: string) => (await db).delete('files', id)

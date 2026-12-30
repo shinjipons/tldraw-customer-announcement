@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+/**
+ * Lets an AI agent edit the announcement that is open in the app, over the Model Context Protocol.
+ * The agent starts this program. The app connects to it once "Let an AI agent edit" is on.
+ *
+ * ANNOUNCEMENTS_ORIGIN: address of a hosted app that may connect, such as https://example.vercel.app.
+ * Apps on this computer can always connect.
+ */
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { readFile, stat } from 'node:fs/promises'
+import { basename, extname } from 'node:path'
+import { WebSocketServer } from 'ws'
+import { z } from 'zod'
+
+const PORT = 4177
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' }
+const MAX_FILE = 25 * 1024 * 1024
+const hosted = (process.env.ANNOUNCEMENTS_ORIGIN ?? '').split(',').map((origin) => origin.trim().replace(/\/$/, '')).filter(Boolean)
+
+/** Browsers always send the true address of the page, so other websites cannot pose as the app. */
+const allowed = (origin = '') => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || hosted.includes(origin)
+
+let app = null
+let problem = null
+let count = 0
+const waiting = new Map()
+
+function listen() {
+  problem = null
+  const server = new WebSocketServer({ host: '127.0.0.1', port: PORT, maxPayload: 100 * 1024 * 1024, verifyClient: ({ origin }) => allowed(origin) })
+  server.on('error', (error) => {
+    problem = error.code === 'EADDRINUSE' ? `Port ${PORT} is taken, probably by another agent that is connected to the app. Close that one first.` : error.message
+    setTimeout(listen, 3000).unref()
+  })
+  server.on('connection', (socket) => {
+    // The tab that connected last is the one to edit.
+    app = socket
+    socket.on('message', (data) => {
+      const { id, result, error } = JSON.parse(String(data))
+      const request = waiting.get(id)
+      if (!request) return
+      waiting.delete(id)
+      clearTimeout(request.timer)
+      if (error) request.reject(new Error(error))
+      else request.resolve(result)
+    })
+    socket.on('close', () => {
+      if (app === socket) app = null
+    })
+  })
+}
+
+function ask(method, params = {}) {
+  return new Promise((resolve, reject) => {
+    if (!app) return reject(new Error(problem ?? 'The app is not connected. Ask the user to open it and turn on "Let an AI agent edit" under Options, AI agent.'))
+    const id = ++count
+    const timer = setTimeout(() => {
+      waiting.delete(id)
+      reject(new Error('The app did not answer in time. Its tab may be in the background.'))
+    }, 60_000)
+    waiting.set(id, { resolve, reject, timer })
+    app.send(JSON.stringify({ id, method, params }))
+  })
+}
+
+const text = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] })
+const server = new McpServer({ name: 'customer-announcements', version: '1.0.0' })
+
+server.registerTool('get_clip', {
+  description: 'The announcement that is open in the app: customer name, logo, four photos, all options, and a JSON schema with the allowed values of every option. Call this first.',
+  inputSchema: {},
+  annotations: { readOnlyHint: true },
+}, async () => text(await ask('get_clip')))
+
+server.registerTool('list_assets', {
+  description: 'Photos and logos that can be used, with their ids.',
+  inputSchema: { folder: z.enum(['photos', 'logos', 'walter-p-moore', 'sample-logos']).optional().describe('Uploads are in photos and logos. The others are samples.') },
+  annotations: { readOnlyHint: true },
+}, async (input) => text(await ask('list_assets', input)))
+
+server.registerTool('add_files', {
+  description: 'Adds photos (JPG, PNG or WebP) or logos (SVG) from this computer to the app, and returns their ids. This does not put them in the clip: use set_photos or set_logo for that.',
+  inputSchema: { paths: z.array(z.string()).min(1).max(12).describe('Absolute paths') },
+}, async ({ paths }) => {
+  const files = await Promise.all(paths.map(async (path) => {
+    const type = TYPES[extname(path).toLowerCase()]
+    if (!type) throw new Error(`${basename(path)} is not an SVG, PNG, JPG or WebP file.`)
+    if ((await stat(path)).size > MAX_FILE) throw new Error(`${basename(path)} is larger than 25 MB.`)
+    return { name: basename(path), type, data: (await readFile(path)).toString('base64') }
+  }))
+  return text(await ask('add_files', { files }))
+})
+
+server.registerTool('add_logo_svg', {
+  description: 'Adds a logo from SVG code to the app, and returns its id. Use set_logo to put it in the clip.',
+  inputSchema: { name: z.string().max(80), svg: z.string().max(2_000_000) },
+}, async ({ name, svg }) => text(await ask('add_files', { files: [{ name: `${name.replace(/[\\/]/g, '-')}.svg`, type: 'image/svg+xml', data: Buffer.from(svg).toString('base64') }] })))
+
+server.registerTool('set_photos', {
+  description: 'Chooses the four photos of the clip, by id. The second one grows to cover the canvas and holds the message. null leaves a place empty.',
+  inputSchema: { photos: z.array(z.string().nullable()).length(4) },
+}, async (input) => text(await ask('set_photos', input)))
+
+server.registerTool('set_logo', {
+  description: 'Chooses the customer logo of the clip, by id.',
+  inputSchema: { logo: z.string() },
+}, async (input) => text(await ask('set_logo', input)))
+
+server.registerTool('update_clip', {
+  description: 'Changes the customer name, the logo size, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipseProperties": {"rotation": 5}}.',
+  inputSchema: {
+    customerName: z.string().max(80).optional(),
+    logoSize: z.number().min(0.6).max(1.1).optional().describe('1 fills the space that a logo gets'),
+    options: z.record(z.string(), z.unknown()).optional(),
+  },
+}, async (input) => text(await ask('update_clip', input)))
+
+server.registerTool('preview', {
+  description: 'A picture of the clip at one moment. Useful moments: 1.9 the photos appear, 3 the large photo with the message, 4.5 the row of photos, 5.6 the customer logo, 7 both logos.',
+  inputSchema: { seconds: z.number().min(0).max(8), shape: z.enum(['16:9', '4:3', '1:1', '9:16']).optional() },
+  annotations: { readOnlyHint: true },
+}, async (input) => ({ content: [{ type: 'image', data: (await ask('preview', input)).png, mimeType: 'image/png' }] }))
+
+listen()
+await server.connect(new StdioServerTransport())
+// The agent has closed, so there is nothing left to do.
+process.stdin.on('close', () => process.exit(0))

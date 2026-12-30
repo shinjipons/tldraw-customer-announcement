@@ -1,0 +1,135 @@
+import { z } from 'zod'
+import { create } from 'zustand'
+import { SHAPES, type Shape } from '../../remotion/shots'
+import { DURATION } from '../../remotion/timeline'
+import { FPS, stillOf } from './exportClip'
+import { DEFAULTS, optionsSchema, type Changes } from './options'
+import { clampFrame, LOGO_SIZE, missing, useStore } from './store'
+
+/** The MCP server in mcp/server.mjs listens here, on this computer only. */
+const ADDRESS = 'ws://127.0.0.1:4177'
+const REMEMBER = 'agent-connected'
+
+export const useAgent = create<{ status: 'off' | 'waiting' | 'connected' }>()(() => ({ status: 'off' }))
+
+const id = z.string()
+const requests = {
+  get_clip: z.object({}),
+  list_assets: z.object({ folder: z.string().optional() }),
+  add_files: z.object({ files: z.array(z.object({ name: z.string(), type: z.string(), data: z.string() })).min(1).max(12) }),
+  set_photos: z.object({ photos: z.array(id.nullable()).length(4) }),
+  set_logo: z.object({ logo: id }),
+  update_clip: z.object({
+    customerName: z.string().max(80).optional(),
+    logoSize: z.number().min(LOGO_SIZE.min).max(LOGO_SIZE.max).optional(),
+    options: z.record(z.string(), z.unknown()).optional(),
+  }),
+  preview: z.object({ seconds: z.number().min(0).max(DURATION), shape: z.enum(SHAPES).default('16:9') }),
+}
+
+const describe = () => {
+  const { clip, notes } = useStore.getState()
+  const { name, logo, logoSize, photos, options } = clip
+  return { customerName: name, logo, logoNotes: notes, logoSize, photos, options, readyToExport: missing(clip) ?? true }
+}
+
+function assetOf(assetId: string, kind: 'photo' | 'logo') {
+  const asset = useStore.getState().assets.find((other) => other.id === assetId)
+  if (!asset) throw new Error(`There is no asset with the id "${assetId}". Use list_assets to see them.`)
+  if (asset.kind !== kind) throw new Error(`"${assetId}" is a ${asset.kind}, not a ${kind}.`)
+}
+
+/** Everything an agent can do. It can never delete or export anything. */
+const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests)[K]>) => unknown } = {
+  get_clip: () => ({ ...describe(), logoSizeRange: LOGO_SIZE, optionsSchema: z.toJSONSchema(optionsSchema) }),
+  list_assets: ({ folder }) =>
+    useStore.getState().assets.filter((asset) => asset.kind !== 'sound' && (!folder || asset.folder === folder)).map(({ id: assetId, kind, folder: place, name }) => ({ id: assetId, kind, folder: place, name })),
+  add_files: async ({ files }) => {
+    const blobs = files.map(({ name, type, data }) => new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type }))
+    useStore.setState({ error: null })
+    const added = await useStore.getState().addFiles(blobs)
+    return { added: added.map(({ id: assetId, kind, name }) => ({ id: assetId, kind, name })), problems: useStore.getState().error }
+  },
+  set_photos: async ({ photos }) => {
+    const used = photos.filter((photo) => photo !== null)
+    used.forEach((photo) => assetOf(photo, 'photo'))
+    if (new Set(used).size < used.length) throw new Error('Use four different photos.')
+    await useStore.getState().edit({ photos })
+    return describe()
+  },
+  set_logo: async ({ logo }) => {
+    assetOf(logo, 'logo')
+    await useStore.getState().edit({ logo })
+    return describe()
+  },
+  update_clip: ({ customerName, logoSize, options }) => {
+    const { edit, setOptions } = useStore.getState()
+    // First, because it is the only part that can still be refused.
+    if (options) setOptions(options as Changes)
+    if (customerName !== undefined) void edit({ name: customerName })
+    if (logoSize !== undefined) void edit({ logoSize })
+    return describe()
+  },
+  preview: async ({ seconds, shape }) => {
+    const { clip, customer } = useStore.getState()
+    const frame = clampFrame(seconds * FPS)
+    useStore.setState({ playing: false, frame })
+    const settings = { ...DEFAULTS, ...clip.options, shape: shape as Shape, motionBlur: { ...clip.options.motionBlur, enabled: false } }
+    const png = await stillOf(settings, { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, frame, 0.5)
+    const bytes = new Uint8Array(await png.arrayBuffer())
+    let text = ''
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
+    return { png: btoa(text) }
+  },
+}
+
+async function answer(message: string): Promise<string> {
+  let number: unknown = null
+  try {
+    const { id: asked, method, params } = JSON.parse(message)
+    number = asked
+    if (!Object.hasOwn(requests, method)) throw new Error(`Unknown request "${method}".`)
+    const key = method as keyof typeof requests
+    const input = requests[key].safeParse(params ?? {})
+    if (!input.success) throw new Error(z.prettifyError(input.error))
+    return JSON.stringify({ id: number, result: await (actions[key] as (input: unknown) => unknown)(input.data) })
+  } catch (error) {
+    return JSON.stringify({ id: number, error: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+let socket: WebSocket | null = null
+let retry: ReturnType<typeof setTimeout> | undefined
+
+function open() {
+  const current = new WebSocket(ADDRESS)
+  socket = current
+  current.onopen = () => useAgent.setState({ status: 'connected' })
+  current.onmessage = async ({ data }) => {
+    const reply = await answer(String(data))
+    if (current.readyState === WebSocket.OPEN) current.send(reply)
+  }
+  current.onclose = () => {
+    if (socket !== current) return
+    useAgent.setState({ status: 'waiting' })
+    retry = setTimeout(open, 3000)
+  }
+}
+
+export function connectAgent() {
+  if (socket) return
+  localStorage.setItem(REMEMBER, 'yes')
+  useAgent.setState({ status: 'waiting' })
+  open()
+}
+
+export function disconnectAgent() {
+  localStorage.removeItem(REMEMBER)
+  clearTimeout(retry)
+  const closing = socket
+  socket = null
+  closing?.close()
+  useAgent.setState({ status: 'off' })
+}
+
+if (localStorage.getItem(REMEMBER)) connectAgent()

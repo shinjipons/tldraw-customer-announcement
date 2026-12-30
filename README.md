@@ -16,18 +16,46 @@ Use my prototype as the starting point and deliver the finished prototype for re
 
 Good luck!
 
-## About the prototype
-
-You can start the app with:
+## The app
 
 ```sh
 npm install
 npm run dev
 ```
 
-- **Dashboard** (`/`): past videos with thumbnails; create, duplicate, delete.
-- **Editor** (`/p/:id`): upload a logo, tune motion / background / finish / caption, pick export sizes, export MP4s.
+Open the address it prints. Changes to the code show up straight away.
 
-Everything is stored locally in IndexedDB (`logo-loops` database). Export uses WebCodecs (H.264) + `mp4-muxer`, so it needs a recent Chrome, Edge or Safari.
+- **Assets, on the left.** Folders with uploads and samples. Upload an SVG logo and four photos, or drop them on the panel. Click a photo to use it, or drag it onto one of the four places at the bottom. The second photo is the large one with the message.
+- **Canvas, in the middle.** The clip in 16:9, 1:1 and 9:16, side by side at the same scale. Drag the red playhead to scrub. Space plays and pauses, the arrow keys move one frame, and Home jumps to the first frame.
+- **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the ellipse. Choose the shapes and press Export for the MP4s.
 
-Rendering lives in `src/lib/render.ts`. All sizes are relative to the frame's short side and every animation completes a whole number of cycles per loop, so each export is seamless and looks the same at every aspect ratio.
+Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between announcements.
+
+Exporting needs a recent Chrome, Edge or Safari. Motion blur is off by default, because it makes exporting many times slower.
+
+## Put it online
+
+`npm run build` makes a folder of plain files, `dist`. Any web host can serve it, also from a subfolder. There is no server and nothing to configure. On Vercel, import the repository and keep the settings that it suggests.
+
+After the first visit the app also works without internet, as long as it is served over HTTPS or from `localhost`.
+
+## Let an AI agent edit
+
+The app can be edited by Claude, or any other agent that supports the Model Context Protocol (MCP).
+
+1. Run `npm install` in this folder. Claude Code finds the connection by itself through [.mcp.json](.mcp.json). For other agents, add the command `node` with the full path to `mcp/server.mjs`.
+2. Open the app, and turn on **Let an AI agent edit** under Options, AI agent.
+3. Ask for a change, such as "Use the Replit logo, tilt the ellipse a little and show me the end of the clip."
+
+The agent can read the clip, add photos and logos from your computer, choose them, change the options, and look at frames. It cannot delete or export anything. The connection stays on your computer.
+
+A hosted app may only connect if you allow its address. Set `ANNOUNCEMENTS_ORIGIN` for the MCP server, for example to `https://your-app.vercel.app`. The browser may ask for permission to reach your computer. Safari does not allow this connection, so use Chrome or Edge.
+
+## The clip
+
+The clip is made with [Remotion](https://remotion.dev) and lives in `remotion/`. `npm run studio` opens it in Remotion Studio, where the timing and keyframes can be edited. The settings that Studio saves are where every new announcement starts.
+
+- `shots.ts` holds the layout of every shape, `timeline.ts` the timing, and `customers.ts` the sample customers.
+- `public/` holds the photos and sounds. See the CREDITS files there for licences.
+
+Remotion is free for individuals and companies of up to three people. Larger companies need [a licence](https://remotion.dev/license). Put its key in `VITE_REMOTION_LICENSE_KEY` when you build. Remotion counts exports: after each one, the browser sends the app's address to Remotion, but nothing from the clip. Without internet that is skipped.

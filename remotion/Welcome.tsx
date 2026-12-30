@@ -1,10 +1,7 @@
 import { Easing, Interactive } from 'remotion'
-import { loadFont } from '@remotion/google-fonts/Archivo'
+import { HEADLINE } from './fonts'
 import { ramp, type Size } from './layout'
 import { T } from './timeline'
-
-/** The headline typeface on tldraw.dev. */
-const { fontFamily } = loadFont('normal', { weights: ['600'], subsets: ['latin'] })
 
 /** Relative to the width of the large frame. */
 const PADDING = 0.065
@@ -44,7 +41,7 @@ export function Welcome({ text, t, amount, scale, cover }: { text: string; t: nu
           transform: `scale(${scale})`,
           transformOrigin: '0 0',
           whiteSpace: 'pre',
-          fontFamily,
+          fontFamily: HEADLINE,
           fontWeight: 600,
           fontSize: Math.min(cover.w * LARGEST, (cover.w - 2 * padding) / (longest * LETTER)),
           lineHeight: 1.05,

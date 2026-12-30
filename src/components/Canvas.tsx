@@ -1,0 +1,203 @@
+import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
+import { Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { Reveal, Sounds } from '../../remotion/Reveal'
+import { SHOTS, type Shape } from '../../remotion/shots'
+import { DURATION } from '../../remotion/timeline'
+import { FPS, FRAMES } from '../lib/exportClip'
+import { DEFAULTS } from '../lib/options'
+import { clampFrame, useStore } from '../lib/store'
+import { IconButton } from './ui'
+
+const SHOWN: { shape: Shape; label: string }[] = [
+  { shape: '16:9', label: 'Landscape' },
+  { shape: '1:1', label: 'Square' },
+  { shape: '9:16', label: 'Mobile' },
+]
+const GAP = 24
+const PADDING = 32
+/** Height of the line with the name of a shape, and the space below it. */
+const LABEL = 32
+
+export function Canvas() {
+  const area = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const solo = useStore((s) => s.solo)
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }))
+    observer.observe(area.current!)
+    return () => observer.disconnect()
+  }, [])
+
+  const shown = SHOWN.filter(({ shape }) => !solo || shape === solo)
+  // One scale for all of them, so they compare as they do in real life.
+  const width = shown.reduce((sum, { shape }) => sum + SHOTS[shape].w, 0)
+  const height = Math.max(...shown.map(({ shape }) => SHOTS[shape].h))
+  const scale = Math.max(0, Math.min((size.w - 2 * PADDING - GAP * (shown.length - 1)) / width, (size.h - 2 * PADDING - LABEL) / height))
+
+  return (
+    <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
+      <div ref={area} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden" style={{ gap: GAP }}>
+        {scale > 0 && shown.map(({ shape, label }) => <Preview key={shape} shape={shape} label={label} scale={scale} />)}
+      </div>
+      <Transport />
+    </main>
+  )
+}
+
+function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
+  const { w, h } = SHOTS[shape]
+  const frame = useStore((s) => s.frame)
+  const options = useStore((s) => s.clip.options)
+  const logoSize = useStore((s) => s.clip.logoSize)
+  const customer = useStore((s) => s.customer)
+  const solo = useStore((s) => s.solo === shape)
+  const props = useMemo(
+    () => ({
+      ...DEFAULTS,
+      ...options,
+      // Far too slow to play. It is only in the export.
+      motionBlur: { ...options.motionBlur, enabled: false },
+      shape,
+      preview: true,
+      uploaded: { ...customer, logo: { ...customer.logo, size: logoSize } },
+    }),
+    [options, logoSize, customer, shape],
+  )
+  return (
+    <figure className="shrink-0" style={{ width: w * scale }}>
+      <figcaption className="flex items-center justify-between text-neutral-500" style={{ height: LABEL }}>
+        <span className="truncate"><span className="font-medium text-neutral-800">{shape}</span> {label}</span>
+        <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 hover:bg-neutral-200" onClick={() => useStore.setState({ solo: solo ? null : shape })} />
+      </figcaption>
+      <div className="overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200" style={{ height: h * scale }}>
+        <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * scale, height: h * scale }} />
+      </div>
+    </figure>
+  )
+}
+
+const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select')
+
+function Transport() {
+  const player = useRef<PlayerRef>(null)
+  const { playing, loop, muted, frame } = useStore()
+  const { markerFilter, stackClicks } = useStore((s) => s.clip.options)
+  const shape = useStore((s) => s.solo ?? '16:9')
+  const sounds = useMemo(() => ({ markerFilter, stackClicks, shape }), [markerFilter, stackClicks, shape])
+
+  // An invisible player with only the sounds keeps the time for every preview.
+  useEffect(() => {
+    const current = player.current!
+    const onFrame = ({ detail }: { detail: { frame: number } }) => useStore.setState({ frame: detail.frame })
+    const onPlay = () => useStore.setState({ playing: true })
+    const onPause = () => useStore.setState({ playing: false })
+    current.addEventListener('frameupdate', onFrame)
+    current.addEventListener('play', onPlay)
+    current.addEventListener('pause', onPause)
+    current.addEventListener('ended', onPause)
+    // Other parts of the app move the playhead through the store.
+    const stop = useStore.subscribe((state, before) => {
+      if (state.frame !== before.frame && state.frame !== current.getCurrentFrame()) current.seekTo(state.frame)
+      if (state.playing !== before.playing && state.playing !== current.isPlaying()) {
+        if (state.playing) current.play()
+        else current.pause()
+      }
+    })
+    return () => {
+      stop()
+      current.removeEventListener('frameupdate', onFrame)
+      current.removeEventListener('play', onPlay)
+      current.removeEventListener('pause', onPause)
+      current.removeEventListener('ended', onPause)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (muted) player.current?.mute()
+    else player.current?.unmute()
+  }, [muted])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return
+      const { frame: now, playing: on } = useStore.getState()
+      // The arrows keep moving a slider that has the focus.
+      const slider = event.target instanceof HTMLInputElement && event.target.type === 'range'
+      const onControl = event.target instanceof HTMLElement && event.target.closest('button, summary, input')
+      if (event.key === ' ' && !onControl) useStore.setState({ playing: !on })
+      else if (event.key === 'Home' && !slider) useStore.setState({ frame: 0 })
+      else if (event.key === 'ArrowLeft' && !slider) useStore.setState({ playing: false, frame: clampFrame(now - 1) })
+      else if (event.key === 'ArrowRight' && !slider) useStore.setState({ playing: false, frame: clampFrame(now + 1) })
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <div className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl border border-neutral-200 bg-white px-4 pt-2 pb-3 shadow-sm">
+      <div aria-hidden className="pointer-events-none fixed size-px opacity-0">
+        <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
+      </div>
+      <div className="flex items-center gap-1">
+        <IconButton icon={SkipBack} label="Jump to the first frame" onClick={() => useStore.setState({ frame: 0 })} />
+        <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause' : 'Play'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
+        <IconButton icon={Repeat} label="Loop" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
+        <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on' : 'Mute'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
+        <span className="ml-auto text-neutral-500 tabular-nums">
+          <span className="text-neutral-900">{(frame / FPS).toFixed(2)}</span> / {DURATION.toFixed(2)} s
+        </span>
+      </div>
+      <Timeline frame={frame} />
+    </div>
+  )
+}
+
+function Timeline({ frame }: { frame: number }) {
+  const track = useRef<HTMLDivElement>(null)
+  const wasPlaying = useRef(false)
+  const scrub = (event: PointerEvent) => {
+    const { left, width } = track.current!.getBoundingClientRect()
+    useStore.setState({ frame: clampFrame(((event.clientX - left) / width) * FRAMES) })
+  }
+  const release = () => {
+    if (wasPlaying.current) useStore.setState({ playing: true })
+    wasPlaying.current = false
+  }
+  return (
+    <div
+      ref={track}
+      role="slider"
+      tabIndex={0}
+      aria-label="Playhead"
+      aria-valuemin={0}
+      aria-valuemax={DURATION}
+      aria-valuenow={Number((frame / FPS).toFixed(2))}
+      aria-valuetext={`${(frame / FPS).toFixed(2)} seconds`}
+      className="relative mt-2 h-10 cursor-ew-resize touch-none select-none"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        wasPlaying.current = useStore.getState().playing
+        useStore.setState({ playing: false })
+        scrub(event)
+      }}
+      onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && scrub(event)}
+      onPointerUp={release}
+      onPointerCancel={release}
+    >
+      <div className="absolute inset-x-0 bottom-0 h-5 rounded bg-neutral-100" />
+      {Array.from({ length: DURATION * 4 + 1 }, (_, i) => (
+        <div key={i} className="absolute bottom-0" style={{ left: `${(i / (DURATION * 4)) * 100}%` }}>
+          <div className={`w-px ${i % 4 === 0 ? 'h-5 bg-neutral-400' : 'h-2 bg-neutral-300'}`} />
+          {i % 4 === 0 && <span className={`absolute bottom-5.5 text-[11px] leading-4 text-neutral-500 ${i === 0 ? 'left-0' : i === DURATION * 4 ? 'right-0' : '-translate-x-1/2'}`}>{i / 4}s</span>}
+        </div>
+      ))}
+      <div className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-red-500" style={{ left: `${(frame / FRAMES) * 100}%` }}>
+        <div className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-red-500" />
+      </div>
+    </div>
+  )
+}

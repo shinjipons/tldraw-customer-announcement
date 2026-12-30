@@ -18,7 +18,7 @@ const BLUE = '#0a84ff'
 const VIOLET = '#8b5cf6'
 const ORANGE = '#ff7556'
 
-/** Lines to compose the shot with. They only ever show in the Studio preview, never in a render, whatever the settings. */
+/** Lines to compose the shot with. They only ever show in the preview, in Studio or in the app, and never in a render, whatever the settings. */
 export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
   settings: GuideSettings
   /** Handles to drag the ellipse with. They show with or without the lines. */
@@ -30,8 +30,8 @@ export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
   const t = useCurrentFrame() / useVideoConfig().fps
   const { shot } = orbit
   const { w: W, h: H } = shot
-  const { isStudio, isRendering } = getRemotionEnvironment()
-  if (!isStudio || isRendering || (!settings.enabled && !ellipseHandles)) return null
+  const { isStudio, isPlayer, isRendering } = getRemotionEnvironment()
+  if ((!isStudio && !isPlayer) || isRendering || (!settings.enabled && !ellipseHandles)) return null
 
   return (
     <AbsoluteFill style={{ zIndex: 2000, pointerEvents: 'none' }}>

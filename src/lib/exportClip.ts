@@ -1,37 +1,43 @@
-import { renderMediaOnWeb } from '@remotion/web-renderer'
+import { renderMediaOnWeb, renderStillOnWeb } from '@remotion/web-renderer'
 import type { ComponentProps, ComponentType } from 'react'
 import type { Customer } from '../../remotion/customers'
 import { Reveal } from '../../remotion/Reveal'
 import { SHOTS } from '../../remotion/shots'
+import { fontsReady } from '../../remotion/fonts'
 import { DURATION } from '../../remotion/timeline'
 import { MIN_PHOTOS } from './customer'
 
-const FPS = 60
+export const FPS = 60
+export const FRAMES = DURATION * FPS
 
-export type ClipSettings = Omit<ComponentProps<typeof Reveal>, 'uploaded'>
+/** Remotion counts exports: it sends the app's address, and nothing from the clip, to remotion.pro. Offline, that is skipped. */
+const LICENCE = { licenseKey: import.meta.env.VITE_REMOTION_LICENSE_KEY || null, isProduction: import.meta.env.PROD }
 
-/** The clip for an uploaded customer, in the shape that Remotion's player and exporter need. */
-export const clip = (settings: ClipSettings, customer: Customer) => ({
+export type ClipSettings = Omit<ComponentProps<typeof Reveal>, 'uploaded' | 'preview'>
+
+/** The clip for an uploaded customer, in the shape that Remotion's exporter needs. The guides are only for the preview. */
+const clip = (settings: ClipSettings, customer: Customer) => ({
   id: 'Reveal',
   component: Reveal as unknown as ComponentType<Record<string, unknown>>,
   width: SHOTS[settings.shape].w,
   height: SHOTS[settings.shape].h,
   fps: FPS,
-  durationInFrames: DURATION * FPS,
-  defaultProps: { ...settings, uploaded: customer } as Record<string, unknown>,
+  durationInFrames: FRAMES,
+  defaultProps: { ...settings, guides: { ...settings.guides, enabled: false }, uploaded: customer } as Record<string, unknown>,
 })
 
 /** Makes the MP4 inside the browser. Refuses customers with too few photos. Needs WebCodecs, so a recent Chrome, Edge or Safari. */
-export async function exportClip({ settings, customer, onProgress, signal, isProduction = true }: {
+export async function exportClip({ settings, customer, sound = true, onProgress, signal }: {
   settings: ClipSettings
   customer: Customer
+  sound?: boolean
   /** From 0 to 1. */
   onProgress?: (progress: number) => void
   signal?: AbortSignal
-  isProduction?: boolean
 }): Promise<Blob> {
-  if (customer.images.length < MIN_PHOTOS) throw new Error(`Add at least ${MIN_PHOTOS} photos to export the video.`)
+  if (customer.images.filter(Boolean).length < MIN_PHOTOS) throw new Error(`Add at least ${MIN_PHOTOS} photos to export the video.`)
   const composition = clip(settings, customer)
+  await fontsReady
   const restore = smoothPhotos()
   try {
     const { getBlob } = await renderMediaOnWeb({
@@ -42,9 +48,23 @@ export async function exportClip({ settings, customer, onProgress, signal, isPro
       videoBitrate: 'very-high',
       signal: signal ?? null,
       onProgress: ({ progress }) => onProgress?.(progress),
-      isProduction,
+      muted: !sound,
+      ...LICENCE,
     })
     return await getBlob()
+  } finally {
+    restore()
+  }
+}
+
+/** One frame of the clip as a PNG, at a fraction of its size. */
+export async function stillOf(settings: ClipSettings, customer: Customer, frame: number, scale: number): Promise<Blob> {
+  const composition = clip(settings, customer)
+  await fontsReady
+  const restore = smoothPhotos()
+  try {
+    const still = await renderStillOnWeb({ composition, inputProps: composition.defaultProps, frame, scale, ...LICENCE })
+    return await still.blob({ format: 'png' })
   } finally {
     restore()
   }

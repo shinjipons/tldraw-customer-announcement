@@ -10,6 +10,7 @@ import {
 } from 'remotion'
 import { z } from 'zod'
 import { DRAWN, HAND, OPENING, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, turnTimes, type Orbit, type Rect } from './layout'
+import { LABEL } from './fonts'
 import { InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
@@ -47,7 +48,7 @@ export const revealSchema = z.object({
   showInkAndPen: z.boolean(),
   /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
   buildLogo: z.boolean(),
-  /** The shape of the video. 4:3 and 1:1 rearrange the clip to fit: see shots.ts. */
+  /** The shape of the video. The other shapes rearrange the clip to fit: see shots.ts. */
   shape: z.enum(SHAPES),
   /** Whose logo and images to show. Customers are set up in customers.ts. */
   customerLogo: z.enum(CUSTOMER_IDS),
@@ -145,7 +146,6 @@ const SHUTTER = 0.25
 
 const INK = '#1d1d1d'
 const BLUE = '#3182ed'
-const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
@@ -153,7 +153,7 @@ type RevealProps = z.infer<typeof revealSchema>
 type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo' | 'turnTogether' | 'shape'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal({ uploaded, ...saved }: RevealProps & { uploaded?: Customer }) {
+export function Reveal({ uploaded, preview, ...saved }: RevealProps & { uploaded?: Customer; preview?: boolean }) {
   const { shape, imageCount, customerLogo, ellipseProperties, turnTogether, ...settings } = saved
   const shot = SHOTS[shape]
   // The app passes the files that someone uploaded. Studio picks one of the customers in customers.ts.
@@ -177,8 +177,37 @@ export function Reveal({ uploaded, ...saved }: RevealProps & { uploaded?: Custom
   const count = enabled ? samples : 1
   const shutter = SHUTTER * hold
   return (
-    <AbsoluteFill style={{ backgroundColor: '#fff' }}>
+    <AbsoluteFill className="clip" style={{ backgroundColor: '#fff' }}>
       <PreloadImages images={customer.images} />
+      {!preview && <Sounds {...saved} />}
+      {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
+      {Array.from({ length: count }, (_, i) => (
+        <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
+          <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
+            <Scene {...props} pose={pose} preview={preview} />
+          </Freeze>
+        </Sequence>
+      ))}
+      <Freeze frame={pose}>
+        <Cursors {...props} />
+        <Guides
+          settings={props.guides}
+          ellipseHandles={ellipseProperties.ellipseHandles && shape === '16:9'}
+          orbit={props.orbit}
+          onDrag={ellipse.drag}
+          onDrop={ellipse.drop}
+        />
+      </Freeze>
+    </AbsoluteFill>
+  )
+}
+
+/** Every sound in the clip. The app also plays these on their own, once for all the shapes on its canvas. */
+export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' | 'shape'>) {
+  const frame = useCurrentFrame()
+  const shot = SHOTS[saved.shape]
+  return (
+    <>
       {/* Fades in and out, so the clip loops through silence. trimBefore picks which part of the recording plays. */}
       <Audio
         name="Pad"
@@ -221,29 +250,11 @@ export function Reveal({ uploaded, ...saved }: RevealProps & { uploaded?: Custom
       </Sequence>
       {/* A soft click as tldraw appears beside the customer logo. */}
       <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} durationInFrames={5} volume={0.32} />
-      {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
-      {Array.from({ length: count }, (_, i) => (
-        <Sequence key={i} showInTimeline={false} style={count > 1 ? { opacity: 1 / (i + 1), isolation: 'isolate' } : undefined}>
-          <Freeze frame={Math.max(0, pose + shutter * ((i + 0.5) / count - 0.5))}>
-            <Scene {...props} pose={pose} />
-          </Freeze>
-        </Sequence>
-      ))}
-      <Freeze frame={pose}>
-        <Cursors {...props} />
-        <Guides
-          settings={props.guides}
-          ellipseHandles={ellipseProperties.ellipseHandles && shape === '16:9'}
-          orbit={props.orbit}
-          onDrag={ellipse.drag}
-          onDrop={ellipse.drop}
-        />
-      </Freeze>
-    </AbsoluteFill>
+    </>
   )
 }
 
-function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, gridRipple, pose }: SceneProps & { pose: number }) {
+function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, gridRipple, pose, preview }: SceneProps & { pose: number; preview?: boolean }) {
   const { fps } = useVideoConfig()
   const { shot } = orbit
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
@@ -274,9 +285,9 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
 
   return (
     <AbsoluteFill
-      style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: FONT }}
+      style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: LABEL }}
     >
-      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
+      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
       {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
       {/* Opening is written for 16:9. Here it is centred in the shot, and scaled to fit. */}
       <div style={{ position: 'absolute', zIndex: 10, left: (shot.w - OPENING.w) / 2, top: (shot.h - OPENING.h) / 2, width: OPENING.w, height: OPENING.h, scale: shot.tldraw === 1 ? undefined : shot.tldraw }}>
@@ -293,7 +304,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
             (box: number) => <CustomerLogo logo={customer.logo} shot={shot} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
+              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
               {logo(box)}
             </AbsoluteFill>
           ))}
@@ -345,7 +356,7 @@ function Cursors({ username1, username2, orbit, hands, showInkAndPen, showFrameC
   ]
 
   return (
-    <AbsoluteFill style={{ fontFamily: FONT }}>
+    <AbsoluteFill style={{ fontFamily: LABEL }}>
       {cursors.map((c, i) => {
         if (!showFrameCursors && i !== 0 && i !== HAND) return null
         const own = showFrameCursors ? cursorAt(i, t, orbit) : penAt(t, orbit)

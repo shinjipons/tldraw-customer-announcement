@@ -38,7 +38,7 @@ export interface Shot extends Size {
   }
 }
 
-export const SHAPES = ['16:9', '4:3', '1:1'] as const
+export const SHAPES = ['16:9', '4:3', '1:1', '9:16'] as const
 export type Shape = (typeof SHAPES)[number]
 
 export const SHOTS: Record<Shape, Shot> = {
@@ -83,5 +83,19 @@ export const SHOTS: Record<Shape, Shot> = {
     dropAhead: 55,
     landsLater: [7, 6, 4, 1],
     lockup: { stacked: true, tldraw: 600, customer: { w: 700, h: 200 }, gap: 84, cross: 66 },
+  },
+  '9:16': {
+    w: 1080,
+    h: 1920,
+    tldraw: 0.9,
+    ring: { x: 0.92, y: 1 },
+    images: 0.92,
+    cover: { w: 860, h: 1240 },
+    drift: 95,
+    customer: { w: 740, h: 420 },
+    rowHeight: 720,
+    dropAhead: 15,
+    landsLater: [8, 8, 5, 0],
+    lockup: { stacked: true, tldraw: 660, customer: { w: 770, h: 230 }, gap: 104, cross: 76 },
   },
 }

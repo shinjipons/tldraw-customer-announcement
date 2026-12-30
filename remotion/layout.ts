@@ -71,8 +71,8 @@ export const tldrawAlone = ({ w, h, tldraw }: Shot): Rect => ({
 })
 
 /** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
-function placeLogo({ w, h, art }: Logo, space: Size, shot: Shot): Rect {
-  const scale = Math.min(space.w / art.w, space.h / art.h)
+function placeLogo({ w, h, art, size = 1 }: Logo, space: Size, shot: Shot): Rect {
+  const scale = Math.min(space.w / art.w, space.h / art.h) * size
   const top = (shot.h - art.h * scale) / 2
   return { x: shot.w / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
 }
@@ -544,6 +544,6 @@ export function throwingHandAt(t: number, o: Orbit): ReturnType<typeof cursorAt>
   const grip = gripOn(HAND, o)
   if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
   const since = t - T.throwCover
-  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: o.shot.w + 200, y: 700 }, STILL, T.cursorsOut, since)
+  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: o.shot.w + 200, y: (o.shot.h * 700) / 1080 }, STILL, T.cursorsOut, since)
   return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
 }
