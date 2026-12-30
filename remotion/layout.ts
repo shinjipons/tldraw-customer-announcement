@@ -1,5 +1,6 @@
 import { Easing, interpolate } from 'remotion'
 import type { Logo } from './customers'
+import type { Shot } from './shots'
 import { T } from './timeline'
 
 export interface Rect {
@@ -10,6 +11,8 @@ export interface Rect {
 }
 
 export interface Orbit {
+  /** The shape of the video. The ring's radii are already adjusted to it. */
+  shot: Shot
   centerX: number
   centerY: number
   radiusX: number
@@ -28,9 +31,6 @@ export interface Orbit {
   /** The boxes in the row all turn at once, instead of one after another. */
   turnTogether: boolean
 }
-
-export const W = 1920
-export const H = 1080
 
 /** The image count that the timings, the frame sizes and the opening layout were tuned for. */
 const TUNED_FOR = 5
@@ -53,50 +53,56 @@ const SIZES = [
 ]
 /** Frames shrink when there are more than the ring has room for. */
 const crowding = (images: number) => Math.min(1, Math.sqrt(TUNED_FOR / images))
-/** The large frame that hides the tldraw logo. Its message scales with its width. */
-export const COVER = { w: 1224, h: 736 }
-/**
- * The large frame never stops: it drifts to the right at this many pixels per second, and is centred at
- * `centredAt` seconds. Much faster, and the tldraw logo shows past its edges before it is swapped out.
- */
-const COVER_DRIFT = { speed: 140, centredAt: 2.95 }
+/** The large frame never stops drifting to the right. It is centred at this many seconds. */
+const COVER_CENTRED_AT = 2.95
 
 export type Size = Pick<Rect, 'w' | 'h'>
 
+/** The tldraw logo as Opening.tsx draws it, in a 1920 × 1080 shot. */
+export const OPENING = { w: 1920, h: 1080 }
 export const TLDRAW: Rect = { x: 630, y: 454, w: 660, h: 171 }
 
+/** The tldraw logo on its own, at the start and the end of the clip. */
+export const tldrawAlone = ({ w, h, tldraw }: Shot): Rect => ({
+  x: w / 2 + (TLDRAW.x - OPENING.w / 2) * tldraw,
+  y: h / 2 + (TLDRAW.y - OPENING.h / 2) * tldraw,
+  w: TLDRAW.w * tldraw,
+  h: TLDRAW.h * tldraw,
+})
+
 /** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
-function placeLogo({ w, h, art }: Logo, space: Size): Rect {
+function placeLogo({ w, h, art }: Logo, space: Size, shot: Shot): Rect {
   const scale = Math.min(space.w / art.w, space.h / art.h)
-  const top = (H - art.h * scale) / 2
-  return { x: W / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
+  const top = (shot.h - art.h * scale) / 2
+  return { x: shot.w / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
 }
 
 /** The customer on its own, as the images reveal it. */
-export const logoAlone = (logo: Logo) => placeLogo(logo, { w: 1240, h: 380 })
+export const logoAlone = (logo: Logo, shot: Shot) => placeLogo(logo, shot.customer, shot)
 
-/** The cross between the logos in the row. */
-export const CROSS = { length: 62, stroke: 5 }
-
-/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, equally far from it. */
-export function sideBySide(logo: Logo) {
-  const gap = 78
-  const fromCentre = gap + CROSS.length / 2
-  const tldraw = { w: 560, h: (560 * TLDRAW.h) / TLDRAW.w }
-  const placed = placeLogo(logo, { w: 620, h: 165 })
-  const artWidth = (placed.w * logo.art.w) / logo.w
+/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. Both are equally far from it. */
+export function lockup(logo: Logo, shot: Shot) {
+  const { stacked, tldraw: width, customer: space, gap, cross } = shot.lockup
+  const fromCentre = gap + cross / 2
+  const tldraw = { w: width, h: (width * TLDRAW.h) / TLDRAW.w }
+  const placed = placeLogo(logo, space, shot)
+  const scale = placed.w / logo.w
+  const centred = { x: (shot.w - tldraw.w) / 2, y: (shot.h - tldraw.h) / 2 }
+  // Both start centred on the shot, and move away from the cross.
+  if (stacked) {
+    return {
+      tldraw: { ...tldraw, x: centred.x, y: shot.h / 2 - fromCentre - tldraw.h },
+      customer: { ...placed, y: placed.y + fromCentre + (logo.art.h * scale) / 2 },
+    }
+  }
   return {
-    tldraw: { x: W / 2 - fromCentre - tldraw.w, y: (H - tldraw.h) / 2, ...tldraw },
-    // The placed logo is centred on the shot, so this moves its artwork to the right of the cross.
-    customer: { ...placed, x: placed.x + fromCentre + artWidth / 2 },
+    tldraw: { ...tldraw, x: shot.w / 2 - fromCentre - tldraw.w, y: centred.y },
+    customer: { ...placed, x: placed.x + fromCentre + (logo.art.w * scale) / 2 },
   }
 }
 
 /** The bars share one row, just wider than whichever logo is wider. */
-export const rowWidthFor = (logo: Logo) => Math.max((logoAlone(logo).w * logo.art.w) / logo.w, TLDRAW.w) + 24
-
-/** Every bar has the same height, tall enough to hide everything behind it, and is centred in the shot. */
-const BAR_HEIGHT = 460
+export const rowWidthFor = (logo: Logo, shot: Shot) => Math.max((logoAlone(logo, shot).w * logo.art.w) / logo.w, tldrawAlone(shot).w) + 24
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>
@@ -112,18 +118,15 @@ const mixRect = (a: Rect, b: Rect, p: number): Rect => ({
 /** Where the first frame is when the ring starts to speed up, in degrees: upper right, heading up and over to the left. */
 const EXIT = 48
 
-/** How far before its bar, in pixels, a frame leaves the ellipse to drop in. */
-const DROP_AHEAD = 140
-
 /** Left edge of a place in the row, which is also the right edge of the one before. Whole pixels, so nothing shows through between neighbours. */
-const barLeft = (slot: number, o: Orbit) => Math.round((W - o.rowWidth) / 2 + (slot * o.rowWidth) / o.images)
+const barLeft = (slot: number, o: Orbit) => Math.round((o.shot.w - o.rowWidth) / 2 + (slot * o.rowWidth) / o.images)
 
 /** Centre of a bar in the row. */
 const barCentre = (slot: number, o: Orbit) => (barLeft(slot, o) + barLeft(slot + 1, o)) / 2
 
 /** Degrees the ring turns, from the moment it speeds up, until the frame for this slot is just short of its bar. */
 function runUp(slot: number, o: Orbit) {
-  const x = barCentre(slot, o) + DROP_AHEAD
+  const x = barCentre(slot, o) + o.shot.dropAhead
   // Over the top, from its rightmost to its leftmost point, x only ever falls as the angle grows, so halving the range finds the angle.
   let [low, high] = sidesOf(T.gatherStart, o)
   for (let i = 0; i < 30; i++) {
@@ -187,6 +190,7 @@ export const ringStrength = (t: number, o: Orbit) => 0.3 * o.depth * tipped(t)
  * nearest: points there spread out and points at the top draw together. `push` moves the point outwards in pixels.
  */
 export function onRing(degrees: number, t: number, o: Orbit, push = 0) {
+  const { w: W, h: H } = o.shot
   const a = (degrees * Math.PI) / 180
   const strength = ringStrength(t, o)
   const zoom = 1 / (1 + strength * Math.sin(a))
@@ -209,6 +213,7 @@ export function rotate(p: Point, around: Point, degrees: number): Point {
 
 /** The angles where the ring reaches furthest right and furthest left on screen: where the slope of x in `onRing` is 0. */
 function sidesOf(t: number, o: Orbit) {
+  const { w: W, h: H } = o.shot
   const a = (o.rotation * Math.PI) / 180
   const wide = W * o.radiusX * Math.cos(a)
   const tall = H * o.radiusY * Math.sin(a)
@@ -243,8 +248,8 @@ function frameAt(k: number, degrees: number, t: number, o: Orbit) {
   // Shrinks behind the large frame, while the others spawn.
   const fit = mix(1, crowding(o.images), settled(t))
   const scale = mix(1 + 0.32 * near, zoom, o.depth * tipped(t)) * fit
-  const w = 195 * wide * scale
-  const h = 165 * tall * scale
+  const w = 195 * wide * scale * o.shot.images
+  const h = 165 * tall * scale * o.shot.images
   return { rect: { x: cx - w / 2, y: cy - h / 2, w, h }, near }
 }
 
@@ -267,7 +272,7 @@ function dropOf(k: number, slot: number, o: Orbit) {
   const leaves = leavesAt(slot, o)
   const start = centreOf(onOrbit(k, leaves, o).rect)
   const before = centreOf(onOrbit(k, leaves - 0.002, o).rect)
-  const end = { x: barCentre(slot, o), y: H / 2 }
+  const end = { x: barCentre(slot, o), y: o.shot.h / 2 }
   const reach = (end.x - start.x) / (start.x - before.x)
   const bend = { x: end.x, y: start.y + (start.y - before.y) * reach }
   const curve = (u: number) => ({
@@ -364,7 +369,7 @@ function spawnTime(k: number, images: number) {
 const TILE_RADIUS = 29.7333 / 228.773
 
 export function layoutFrames(t: number, o: Orbit) {
-  const full = BAR_HEIGHT
+  const { w: W, h: H, cover: large, drift: speed, rowHeight: full } = o.shot
   return Array.from({ length: o.images }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
@@ -390,8 +395,8 @@ export function layoutFrames(t: number, o: Orbit) {
     if (k === HAND) {
       const inOut = Easing.inOut(Easing.cubic)
       cover = ramp(t, T.coverIn, T.coverFull, inOut) - ramp(t, T.coverHoldEnd, T.coverOut, inOut)
-      const drift = COVER_DRIFT.speed * (t - COVER_DRIFT.centredAt)
-      rect = mixRect(rect, { x: W / 2 - COVER.w / 2 + drift, y: H / 2 - COVER.h / 2, w: COVER.w, h: COVER.h }, cover)
+      const drift = speed * (t - COVER_CENTRED_AT)
+      rect = mixRect(rect, { x: W / 2 - large.w / 2 + drift, y: H / 2 - large.h / 2, ...large }, cover)
       if (cover > 0) z = 30
     }
 
@@ -483,7 +488,9 @@ export const HAND = 1
 /** Off screen, straight out from where frame k is at time t. */
 function outsideOf(k: number, t: number, o: Orbit) {
   const angle = ((place(k, t, o) + travelled(t, o) - o.rotation) * Math.PI) / 180
-  return { x: W * (o.centerX + 0.75 * Math.cos(angle)), y: H * (o.centerY - 0.85 * Math.sin(angle)) }
+  const { w, h } = o.shot
+  // Far enough for the name next to the cursor to be out of sight too, however narrow the shot is.
+  return { x: w * o.centerX + (w / 2 + 480) * Math.cos(angle), y: h * (o.centerY - 0.85 * Math.sin(angle)) }
 }
 
 /** The hand holds its frame while the ring gets up to speed, then lets go and leaves as a pointer. */
@@ -537,6 +544,6 @@ export function throwingHandAt(t: number, o: Orbit): ReturnType<typeof cursorAt>
   const grip = gripOn(HAND, o)
   if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
   const since = t - T.throwCover
-  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: W + 200, y: 700 }, STILL, T.cursorsOut, since)
+  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: o.shot.w + 200, y: 700 }, STILL, T.cursorsOut, since)
   return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
 }

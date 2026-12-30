@@ -1,21 +1,23 @@
 import { Easing, Interactive } from 'remotion'
 import { loadFont } from '@remotion/google-fonts/Archivo'
-import { COVER, ramp } from './layout'
+import { ramp, type Size } from './layout'
 import { T } from './timeline'
 
 /** The headline typeface on tldraw.dev. */
 const { fontFamily } = loadFont('normal', { weights: ['600'], subsets: ['latin'] })
 
-const PADDING = COVER.w * 0.065
-const LARGEST = COVER.w * 0.19
+/** Relative to the width of the large frame. */
+const PADDING = 0.065
+const LARGEST = 0.19
 /** Average width of a letter in this typeface, relative to the font size. Rounded up, so long names stay inside. */
 const LETTER = 0.5
 
 /**
  * The welcome message inside the large frame. It is part of the frame: it grows, drifts and shrinks with it.
- * `amount` runs from 0 on the ring to 1 at full size, and `scale` is the size of the frame relative to full size.
+ * `amount` runs from 0 on the ring to 1 at full size, and `scale` is the size of the frame relative to `cover`, its full size.
  */
-export function Welcome({ text, t, amount, scale }: { text: string; t: number; amount: number; scale: number }) {
+export function Welcome({ text, t, amount, scale, cover }: { text: string; t: number; amount: number; scale: number; cover: Size }) {
+  const padding = cover.w * PADDING
   const lines = text.split('\n')
   const longest = Math.max(1, ...lines.map((line) => line.length))
   const stagger = Math.min(T.welcomeStagger, T.welcomeSpread / Math.max(1, text.length - 1))
@@ -34,17 +36,17 @@ export function Welcome({ text, t, amount, scale }: { text: string; t: number; a
           position: 'absolute',
           left: 0,
           top: 0,
-          width: COVER.w,
-          height: COVER.h,
+          width: cover.w,
+          height: cover.h,
           boxSizing: 'border-box',
           // At the top, clear of the hand that throws the frame.
-          padding: PADDING,
+          padding,
           transform: `scale(${scale})`,
           transformOrigin: '0 0',
           whiteSpace: 'pre',
           fontFamily,
           fontWeight: 600,
-          fontSize: Math.min(LARGEST, (COVER.w - 2 * PADDING) / (longest * LETTER)),
+          fontSize: Math.min(cover.w * LARGEST, (cover.w - 2 * padding) / (longest * LETTER)),
           lineHeight: 1.05,
           letterSpacing: '-0.03em',
           color: '#fff',

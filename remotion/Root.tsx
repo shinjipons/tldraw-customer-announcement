@@ -1,5 +1,6 @@
 import { Composition } from 'remotion'
 import { Reveal, revealSchema } from './Reveal'
+import { SHOTS } from './shots'
 import { DURATION } from './timeline'
 
 const FPS = 60
@@ -14,12 +15,14 @@ export function Root() {
       height={1080}
       fps={60}
       durationInFrames={DURATION * FPS}
+      calculateMetadata={({ props }) => ({ width: SHOTS[props.shape].w, height: SHOTS[props.shape].h })}
       defaultProps={{
         showFrameCursors: true,
         turnTogether: true,
         gridRipple: true,
         showInkAndPen: false,
         buildLogo: false,
+        shape: '16:9' as const,
         customerLogo: 'walter-p-moore' as const,
         username1: 'Steve Ruiz',
         username2: 'Andreas Aslaksen',

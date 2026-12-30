@@ -1,18 +1,25 @@
+import { staticFile } from 'remotion'
+
 export interface Logo {
-  /** Path inside remotion/public. */
+  /** Path inside remotion/public, or the address of an uploaded file. */
   src: string
   /** Size of the file, and the part of it that holds artwork, in the same units. */
   w: number
   h: number
   art: { x: number; y: number; w: number; h: number }
+  /** Shows the whole logo in black. For white logos, which would vanish on the white canvas. */
+  inBlack?: boolean
 }
 
 export interface Customer {
   name: string
   logo: Logo
-  /** Paths inside remotion/public. Neighbours in this list follow each other in a frame. Empty shows placeholders. */
+  /** Paths inside remotion/public, or addresses of uploaded files. Neighbours in this list follow each other in a frame. Empty shows placeholders. */
   images: string[]
 }
+
+/** The address to load a logo or an image from. */
+export const fileUrl = (src: string) => (/^(blob|data|https?):/.test(src) ? src : staticFile(src))
 
 const photos = (folder: string, names: string[]) => names.map((name) => `${folder}/${name}.jpg`)
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { AbsoluteFill } from 'remotion'
-import { H, W, type Rect } from './layout'
+import { AbsoluteFill, useVideoConfig } from 'remotion'
+import { type Rect } from './layout'
 
 export interface Box {
   k: number
@@ -26,6 +26,7 @@ const fill = { position: 'absolute', inset: 0 } as const
  * included, so the slices join up with each other and with everything around them once every box has turned.
  */
 export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logos: ((box: number) => ReactNode)[]; cameraDistance: number }) {
+  const { width, height } = useVideoConfig()
   return (
     // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly.
     <AbsoluteFill style={{ perspective: cameraDistance, zIndex: 25 }}>
@@ -55,7 +56,7 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
               {[
                 image,
                 ...logos.map((logo) => (
-                  <div style={{ position: 'absolute', left: -rect.x, top: -rect.y, width: W, height: H, isolation: 'isolate' }}>{logo(i)}</div>
+                  <div style={{ position: 'absolute', left: -rect.x, top: -rect.y, width, height, isolation: 'isolate' }}>{logo(i)}</div>
                 )),
               ].map((content, n) =>
                 // Faces a quarter turn away or more cannot be seen.

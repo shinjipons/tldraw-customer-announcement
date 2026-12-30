@@ -16,6 +16,7 @@
     "@remotion/google-fonts": "4.0.551",
     "@remotion/media": "4.0.551",
     "@remotion/studio": "4.0.551",
+    "@remotion/web-renderer": "4.0.551",
     "idb": "^8.0.4",
     "mp4-muxer": "^5.2.2",
     "perfect-freehand": "1.2.3",

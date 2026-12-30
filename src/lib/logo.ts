@@ -25,7 +25,7 @@ export function isAcceptedFile(file: File): boolean {
   return /\.(svg|png)$/i.test(file.name) || file.type === 'image/svg+xml' || file.type === 'image/png'
 }
 
-async function isSvg(blob: Blob): Promise<boolean> {
+export async function isSvg(blob: Blob): Promise<boolean> {
   if (blob.type === 'image/svg+xml') return true
   if (blob.type === 'image/png') return false
   const head = await blob.slice(0, 512).text()
@@ -33,7 +33,7 @@ async function isSvg(blob: Blob): Promise<boolean> {
 }
 
 /** Ensure the SVG has explicit width/height so it rasterises at a useful size. */
-async function normalizeSvg(blob: Blob): Promise<Blob> {
+export async function normalizeSvg(blob: Blob): Promise<Blob> {
   const text = await blob.text()
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml')
   const svg = doc.documentElement
@@ -61,7 +61,7 @@ async function normalizeSvg(blob: Blob): Promise<Blob> {
   return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })
 }
 
-function loadImage(blob: Blob): Promise<HTMLImageElement> {
+export function loadImage(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob)
     const img = new Image()
@@ -77,7 +77,7 @@ function loadImage(blob: Blob): Promise<HTMLImageElement> {
   })
 }
 
-function makeCanvas(w: number, h: number): HTMLCanvasElement {
+export function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = Math.max(1, Math.round(w))
   c.height = Math.max(1, Math.round(h))

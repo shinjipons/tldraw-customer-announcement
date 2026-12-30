@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { AbsoluteFill, getRemotionEnvironment, useCurrentFrame, useVideoConfig } from 'remotion'
 import { EllipseHandles, type EllipseValues } from './EllipseHandles'
-import { H, W, onRing, type Orbit } from './layout'
+import { onRing, type Orbit } from './layout'
+import type { Shot } from './shots'
 
 export interface GuideSettings {
   enabled: boolean
@@ -27,6 +28,8 @@ export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
   onDrop: (values: Partial<EllipseValues>) => void
 }) {
   const t = useCurrentFrame() / useVideoConfig().fps
+  const { shot } = orbit
+  const { w: W, h: H } = shot
   const { isStudio, isRendering } = getRemotionEnvironment()
   if (!isStudio || isRendering || (!settings.enabled && !ellipseHandles)) return null
 
@@ -41,14 +44,14 @@ export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
             {/* The usual broadcast margins: keep movement within 5% of the edges, and text within 10%. */}
             {settings.margins && (
               <g stroke={BLUE}>
-                <Frame w={W * 0.9} h={H * 0.9} label="Action safe" color={BLUE} />
-                <Frame w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed />
+                <Frame shot={shot} w={W * 0.9} h={H * 0.9} label="Action safe" color={BLUE} />
+                <Frame shot={shot} w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed />
               </g>
             )}
             {settings.crops && (
               <g stroke={VIOLET}>
-                <Frame w={(H * 4) / 3} h={H} label="4:3" color={VIOLET} dashed />
-                <Frame w={H} h={H} label="1:1" color={VIOLET} dashed />
+                <Frame shot={shot} w={(H * 4) / 3} h={H} label="4:3" color={VIOLET} dashed />
+                <Frame shot={shot} w={H} h={H} label="1:1" color={VIOLET} dashed />
               </g>
             )}
             {settings.ring && (
@@ -66,8 +69,8 @@ export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
 }
 
 /** A rectangle centred in the shot, named in its top left corner. */
-function Frame({ w, h, label, color, dashed }: { w: number; h: number; label: ReactNode; color: string; dashed?: boolean }) {
-  const [x, y] = [(W - w) / 2, (H - h) / 2]
+function Frame({ shot, w, h, label, color, dashed }: { shot: Shot; w: number; h: number; label: ReactNode; color: string; dashed?: boolean }) {
+  const [x, y] = [(shot.w - w) / 2, (shot.h - h) / 2]
   return (
     <>
       <rect x={x} y={y} width={w} height={h} strokeDasharray={dashed ? '10 8' : undefined} />

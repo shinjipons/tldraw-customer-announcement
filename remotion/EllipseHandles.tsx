@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCurrentFrame, useVideoConfig } from 'remotion'
-import { H, W, onRing, ringStrength, rotate, type Orbit } from './layout'
+import { onRing, ringStrength, rotate, type Orbit } from './layout'
+import { SHOTS } from './shots'
+
+/** The handles only show in this shape: the others adjust its ellipse. */
+const { w: W, h: H } = SHOTS['16:9']
 
 /** The settings of the ellipse that can be dragged. */
 export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'degreesPerSecond' | 'depth'>

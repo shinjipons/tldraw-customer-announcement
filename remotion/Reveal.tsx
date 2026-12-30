@@ -9,7 +9,7 @@ import {
   useVideoConfig,
 } from 'remotion'
 import { z } from 'zod'
-import { COVER, DRAWN, HAND, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, turnTimes, type Orbit, type Rect } from './layout'
+import { DRAWN, HAND, OPENING, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, turnTimes, type Orbit, type Rect } from './layout'
 import { InkPath } from './InkPath'
 import { CustomerImage, PreloadImages, pictureCount } from './CustomerImage'
 import { CustomerLogo } from './CustomerLogo'
@@ -19,6 +19,7 @@ import { Grid } from './Grid'
 import { Guides } from './Guides'
 import { LogoBoxes, OVERLAP } from './LogoBoxes'
 import { Opening } from './Opening'
+import { SHAPES, SHOTS } from './shots'
 import { ToolIcon } from './ToolIcon'
 import { Welcome } from './Welcome'
 import { useEllipseEditor } from './useEllipseEditor'
@@ -46,6 +47,8 @@ export const revealSchema = z.object({
   showInkAndPen: z.boolean(),
   /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
   buildLogo: z.boolean(),
+  /** The shape of the video. 4:3 and 1:1 rearrange the clip to fit: see shots.ts. */
+  shape: z.enum(SHAPES),
   /** Whose logo and images to show. Customers are set up in customers.ts. */
   customerLogo: z.enum(CUSTOMER_IDS),
   /** The name on the green cursor, and in the message. Leave it empty to use the company's name. */
@@ -64,7 +67,7 @@ export const revealSchema = z.object({
   posesPerSecond: z.number().min(6).max(60).step(1),
   /** Images each frame flips through per second. 0 keeps one image in each frame. 3, 4 and 6 divide evenly into 12 poses per second. */
   flipRate: z.number().min(0).max(12).step(1),
-  /** The ellipse that the images travel along. */
+  /** The ellipse that the images travel along. The settings are for 16:9, and the other shapes adjust its radii to fit. */
   ellipseProperties: z.object({
     centerX: z.number().min(0).max(1).step(0.005),
     centerY: z.number().min(0).max(1).step(0.005),
@@ -77,7 +80,7 @@ export const revealSchema = z.object({
     speedWhileDrawn: z.number().min(0).max(100).step(5),
     /** 0 keeps the ring flat; 1 gives it full perspective. */
     depth: z.number().min(0).max(1).step(0.05),
-    /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, and are never part of a render. */
+    /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, in 16:9, and are never part of a render. */
     ellipseHandles: z.boolean(),
   }),
   /** The look of the drawn ellipse. */
@@ -147,21 +150,24 @@ const FONT = 'Inter, "Segoe UI", system-ui, sans-serif'
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
 type RevealProps = z.infer<typeof revealSchema>
-type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo' | 'turnTogether'> & { orbit: Orbit; customer: Customer }
+type SceneProps = Omit<RevealProps, 'ellipseProperties' | 'imageCount' | 'customerLogo' | 'turnTogether' | 'shape'> & { orbit: Orbit; customer: Customer }
 
 /** Holds every pose for a few frames, so the whole clip moves in steps while the video stays at full frame rate. */
-export function Reveal(saved: RevealProps) {
-  const { imageCount, customerLogo, ellipseProperties, turnTogether, ...settings } = saved
-  const customer: Customer = CUSTOMERS[customerLogo]
+export function Reveal({ uploaded, ...saved }: RevealProps & { uploaded?: Customer }) {
+  const { shape, imageCount, customerLogo, ellipseProperties, turnTogether, ...settings } = saved
+  const shot = SHOTS[shape]
+  // The app passes the files that someone uploaded. Studio picks one of the customers in customers.ts.
+  const customer: Customer = uploaded ?? CUSTOMERS[customerLogo]
   const ellipse = useEllipseEditor('Reveal', saved)
   // Studio lets people type any number, so keep it whole and in range.
   const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
+  const path = { ...ellipseProperties, ...ellipse.values }
   const props: SceneProps = {
     ...settings,
     customer,
     username1: settings.username1 || customer.name,
     username2: settings.username2 || customer.name,
-    orbit: { ...ellipseProperties, ...ellipse.values, images, rowWidth: rowWidthFor(customer.logo), turnTogether },
+    orbit: { ...path, radiusX: path.radiusX * shot.ring.x, radiusY: path.radiusY * shot.ring.y, shot, images, rowWidth: rowWidthFor(customer.logo, shot), turnTogether },
   }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -201,10 +207,18 @@ export function Reveal(saved: RevealProps) {
         })}
       />
       {/* A muffled click as each of the four images lands in the row, the last one the heaviest. */}
-      <Audio name="Stack click 1" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-1.wav`)} from={235} durationInFrames={6} volume={0.25} />
-      <Audio name="Stack click 2" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-2.wav`)} from={245} durationInFrames={6} volume={0.25} />
-      <Audio name="Stack click 3" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-3.wav`)} from={252} durationInFrames={6} volume={0.25} />
-      <Audio name="Stack click 4" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-4.wav`)} from={259} durationInFrames={6} volume={0.25} />
+      <Sequence from={shot.landsLater[0]} layout="none" showInTimeline={false}>
+        <Audio name="Stack click 1" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-1.wav`)} from={235} durationInFrames={6} volume={0.25} />
+      </Sequence>
+      <Sequence from={shot.landsLater[1]} layout="none" showInTimeline={false}>
+        <Audio name="Stack click 2" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-2.wav`)} from={245} durationInFrames={6} volume={0.25} />
+      </Sequence>
+      <Sequence from={shot.landsLater[2]} layout="none" showInTimeline={false}>
+        <Audio name="Stack click 3" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-3.wav`)} from={252} durationInFrames={6} volume={0.25} />
+      </Sequence>
+      <Sequence from={shot.landsLater[3]} layout="none" showInTimeline={false}>
+        <Audio name="Stack click 4" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-4.wav`)} from={259} durationInFrames={6} volume={0.25} />
+      </Sequence>
       {/* A soft click as tldraw appears beside the customer logo. */}
       <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} durationInFrames={5} volume={0.32} />
       {/* Each layer is the scene at one moment while the shutter is open. These opacities give every layer equal weight. */}
@@ -219,7 +233,7 @@ export function Reveal(saved: RevealProps) {
         <Cursors {...props} />
         <Guides
           settings={props.guides}
-          ellipseHandles={ellipseProperties.ellipseHandles}
+          ellipseHandles={ellipseProperties.ellipseHandles && shape === '16:9'}
           orbit={props.orbit}
           onDrag={ellipse.drag}
           onDrop={ellipse.drop}
@@ -231,6 +245,7 @@ export function Reveal(saved: RevealProps) {
 
 function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blurBehindLargeImage, flipRate, orbit, showInkAndPen, ink, logoFlip, grid, gridRipple, pose }: SceneProps & { pose: number }) {
   const { fps } = useVideoConfig()
+  const { shot } = orbit
   // Half a millisecond absorbs rounding, so beats land on the same frame at any frame rate.
   const t = useCurrentFrame() / fps + 0.0005
   // Not blurred: pictures only change between poses, so two never blend, and the ink ends exactly at the sharp pen.
@@ -263,16 +278,19 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
     >
       {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
       {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
-      <Opening buildLogo={buildLogo} />
-      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} />}
-      {showCustomer && <CustomerLogo logo={customer.logo} />}
+      {/* Opening is written for 16:9. Here it is centred in the shot, and scaled to fit. */}
+      <div style={{ position: 'absolute', zIndex: 10, left: (shot.w - OPENING.w) / 2, top: (shot.h - OPENING.h) / 2, width: OPENING.w, height: OPENING.h, scale: shot.tldraw === 1 ? undefined : shot.tldraw }}>
+        <Opening buildLogo={buildLogo} />
+      </div>
+      {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} shot={shot} />}
+      {showCustomer && <CustomerLogo logo={customer.logo} shot={shot} />}
 
       {turning && (
         <LogoBoxes
           cameraDistance={logoFlip.cameraDistance}
           boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame), edges: [pictureIn(frame, -OVERLAP), pictureIn(frame, OVERLAP)] }))}
           logos={[
-            (box: number) => <CustomerLogo logo={customer.logo} listed={box === 0} />,
+            (box: number) => <CustomerLogo logo={customer.logo} shot={shot} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
               {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} />}
@@ -303,7 +321,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
               {/* A second copy, moved to the right, fills the overlap. Widening the picture itself would zoom it. */}
               {filled && overlap > 0 && pictureIn(frame, overlap)}
               {filled && pictureIn(frame)}
-              {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', username1)} t={t} amount={cover} scale={rect.w / COVER.w} />}
+              {cover > 0 && welcomeText && <Welcome text={welcomeText.replaceAll('{customer}', username1)} t={t} amount={cover} cover={shot.cover} scale={rect.w / shot.cover.w} />}
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && (

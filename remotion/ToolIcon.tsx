@@ -30,12 +30,15 @@ const ICONS = {
 /** The middle of the pen, which it spins around. */
 const PEN_MIDDLE = '36 39'
 
+/** Half the size of the drawing area, in pixels: enough for every icon, however it is turned. Exporting in the browser cuts off anything outside the area. */
+const REACH = 150
+
 /** Drawn so the tip sits exactly at the parent's origin. `spin` turns the pen around its middle, in degrees. */
 export function ToolIcon({ tool, spin = 0 }: { tool: keyof typeof ICONS; spin?: number }) {
   const { tip, scale, body, outline } = ICONS[tool]
   return (
-    <svg width={1} height={1} style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }}>
-      <g transform={`scale(${scale}) translate(${-tip.x} ${-tip.y}) rotate(${spin} ${PEN_MIDDLE})`}>
+    <svg width={REACH * 2} height={REACH * 2} style={{ position: 'absolute', left: -REACH, top: -REACH }}>
+      <g transform={`translate(${REACH} ${REACH}) scale(${scale}) translate(${-tip.x} ${-tip.y}) rotate(${spin} ${PEN_MIDDLE})`}>
         <path d={body} fill="#fff" />
         <path d={outline} fill="#1d1d1d" />
       </g>
