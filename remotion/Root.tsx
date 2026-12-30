@@ -15,6 +15,8 @@ export function Root() {
       fps={60}
       durationInFrames={DURATION * FPS}
       defaultProps={{
+        showFrameCursors: true,
+        showInkAndPen: false,
         customerLogo: 'walter-p-moore' as const,
         username1: 'Steve Ruiz',
         username2: 'Andreas Aslaksen',
@@ -36,7 +38,6 @@ export function Root() {
           depth: 1,
           ellipseHandles: false,
         },
-        showInkAndPen: false,
         ink: {
           minWidth: 9,
           maxWidth: 40,
@@ -66,7 +67,6 @@ export function Root() {
           crops: false,
           ring: false,
         },
-        showFrameCursors: true,
         motionBlur: {
           enabled: false,
           samples: 24,

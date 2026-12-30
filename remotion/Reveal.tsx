@@ -25,6 +25,10 @@ import { useEllipseEditor } from './useEllipseEditor'
 import { T } from './timeline'
 
 export const revealSchema = z.object({
+  /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
+  showFrameCursors: z.boolean(),
+  /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
+  showInkAndPen: z.boolean(),
   /** Whose logo and images to show. Customers are set up in customers.ts. */
   customerLogo: z.enum(CUSTOMER_IDS),
   /** The name on the green cursor, and in the message. Leave it empty to use the company's name. */
@@ -61,8 +65,6 @@ export const revealSchema = z.object({
     /** Handles on the preview to drag the ellipse with. Letting go saves the settings above. They only show here in Studio, and are never part of a render. */
     ellipseHandles: z.boolean(),
   }),
-  /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
-  showInkAndPen: z.boolean(),
   /** The look of the drawn ellipse. */
   ink: z.object({
     /** Line width in pixels at the top of the ring. */
@@ -108,8 +110,6 @@ export const revealSchema = z.object({
     /** The path of the images. */
     ring: z.boolean(),
   }),
-  /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
-  showFrameCursors: z.boolean(),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
