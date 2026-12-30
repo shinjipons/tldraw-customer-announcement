@@ -4,6 +4,7 @@ import type { Shape } from '../../remotion/shots'
 import { EXAMPLE, fileOf, forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset } from './assets'
 import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer'
 import * as db from './db'
+import { isMain, type MainShape } from './ellipse'
 import { FRAMES } from './exportClip'
 import { isSvg } from './logo'
 import { changeOptions, DEFAULT_OPTIONS, restoreOptions, type Changes, type Options } from './options'
@@ -50,6 +51,8 @@ interface State {
   solo: Shape | null
   /** Shows the handles to drag the ellipse with. */
   handles: boolean
+  /** The shape whose ellipse the sliders change. */
+  ellipseShape: MainShape
 
   load: () => Promise<void>
   edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'photos'>>) => Promise<void>
@@ -149,6 +152,7 @@ export const useStore = create<State>()((set, get) => {
     muted: false,
     solo: null,
     handles: true,
+    ellipseShape: '16:9',
 
     load: async () => {
       if (get().ready) return
@@ -267,6 +271,9 @@ export const useStore = create<State>()((set, get) => {
     },
   }
 })
+
+/** Shows one shape, or all the main ones, and lets the sliders follow. */
+export const show = (solo: Shape | null) => useStore.setState(solo && isMain(solo) ? { solo, ellipseShape: solo } : { solo })
 
 /** What is still missing before the clip can be exported. */
 export function missing({ logo, photos }: Clip): string | null {

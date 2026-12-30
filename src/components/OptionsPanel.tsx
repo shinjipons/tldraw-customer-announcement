@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 import { SHOTS, type Shape } from '../../remotion/shots'
 import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
 import { exportClip } from '../lib/exportClip'
-import { DEFAULTS, type Changes, type Options } from '../lib/options'
-import { LOGO_SIZE, missing, useStore } from '../lib/store'
+import { MAIN_SHAPES, type Ellipse } from '../lib/ellipse'
+import { settingsFor, type Changes, type Options } from '../lib/options'
+import { LOGO_SIZE, missing, show, useStore } from '../lib/store'
 import { ask } from './Ask'
-import { Check, IconButton, Section, Select, Slider, TextField } from './ui'
+import { Check, IconButton, Section, Segments, Select, Slider, TextField } from './ui'
 
 export function OptionsPanel() {
   return (
@@ -29,13 +30,15 @@ function Fields() {
   const handles = useStore((s) => s.handles)
   const { edit, setOptions } = useStore.getState()
   const o = clip.options
-  const { ellipseProperties: ellipse, ink } = o
+  const ellipseShape = useStore((s) => s.ellipseShape)
+  const ellipse = o.ellipses[ellipseShape]
+  const { ink } = o
   type Key = keyof Options
   const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, hint?: string) => (
     <Check label={label} hint={hint} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
   )
-  const ring = (key: 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'degreesPerSecond' | 'speedWhileDrawn' | 'depth', label: string, min: number, max: number, step: number, unit?: string) => (
-    <Slider label={label} value={ellipse[key]} min={min} max={max} step={step} unit={unit} onChange={(value) => setOptions({ ellipseProperties: { [key]: value } })} />
+  const ring = (key: keyof Ellipse, label: string, min: number, max: number, step: number, unit?: string) => (
+    <Slider label={label} value={ellipse[key]} min={min} max={max} step={step} unit={unit} onChange={(value) => setOptions({ ellipses: { [ellipseShape]: { [key]: value } } })} />
   )
   const guide = (key: 'centre' | 'thirds' | 'margins' | 'ring', label: string) => (
     <Check label={label} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
@@ -59,7 +62,8 @@ function Fields() {
         <Check label="Hand throws the photo" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
       </Section>
       <Section title="Ellipse" toggle={{ label: 'Show handles on the canvas', checked: handles, onChange: (on) => useStore.setState({ handles: on }) }}>
-        <p className="text-neutral-500">Drag the orange handles on any canvas, or use these.</p>
+        <Segments label="Shape of the ellipse" wide value={ellipseShape} options={[...MAIN_SHAPES].reverse().map((shape) => ({ value: shape, label: shape }))} onChange={(shape) => (useStore.getState().solo ? show(shape) : useStore.setState({ ellipseShape: shape }))} />
+        <p className="text-neutral-500">Each of these has its own ellipse. Drag its orange handles, or use the sliders. 1.91:1, 4:3 and 4:5 blend between them.</p>
         {ring('radiusX', 'Width', 0.1, 0.6, 0.005)}
         {ring('radiusY', 'Height', 0.1, 0.6, 0.005)}
         {ring('centerX', 'Centre, across', 0, 1, 0.005)}
@@ -68,6 +72,7 @@ function Fields() {
         {ring('degreesPerSecond', 'Speed', 60, 300, 5, '°/s')}
         {ring('speedWhileDrawn', 'Speed while drawn', 0, 100, 5, '°/s')}
         {ring('depth', 'Perspective', 0, 1, 0.05)}
+        <button type="button" onClick={() => setOptions({ ellipses: Object.fromEntries(MAIN_SHAPES.map((shape) => [shape, ellipse])) })} className="h-8 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Copy {ellipseShape} to the other two</button>
       </Section>
       <Section title="Photos and ink">
         <Slider label="Rounded corners" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
@@ -115,10 +120,10 @@ function Agent() {
 const EXPORTS: { id: string; shape: Shape; width: number; height: number; use: string }[] = [
   { id: '16x9', shape: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
   { id: '16x9-small', shape: '16:9', width: 1280, height: 720, use: 'Smaller file for sharing' },
-  { id: '1.91x1', shape: '1.91:1', width: 1200, height: 628, use: 'LinkedIn, Facebook links' },
+  { id: '1.91x1', shape: '1.91:1', width: 1200, height: 628, use: 'LinkedIn, Facebook' },
   { id: '4x3', shape: '4:3', width: 1440, height: 1080, use: 'Slides, web pages' },
   { id: '1x1', shape: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X' },
-  { id: '4x5', shape: '4:5', width: 1080, height: 1350, use: 'Instagram, LinkedIn feed' },
+  { id: '4x5', shape: '4:5', width: 1080, height: 1350, use: 'Instagram, LinkedIn' },
   { id: '9x16', shape: '9:16', width: 1080, height: 1920, use: 'Reels, TikTok, Shorts' },
 ]
 
@@ -146,7 +151,7 @@ function Export() {
       for (const { id, shape, width, height } of EXPORTS.filter((item) => chosen.includes(item.id))) {
         const name = `${shape}, ${width} × ${height}`
         setBusy({ name, progress: 0 })
-        const settings = { ...DEFAULTS, ...clip.options, shape }
+        const settings = settingsFor(clip.options, shape)
         const blob = await exportClip({ settings, customer: { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, scale: width / SHOTS[shape].w, sound, signal, onProgress: (progress) => setBusy({ name, progress }) })
         save(blob, `tldraw-${fileName(clip.customer || clip.name)}-${id}.mp4`)
       }
@@ -158,40 +163,44 @@ function Export() {
   }
 
   return (
-    <section aria-label="Export" className="shrink-0 border-t border-neutral-200 p-4">
-      <fieldset disabled={!!busy} className="mb-3 flex min-w-0 flex-col">
-        <legend className="mb-2 font-medium">Export</legend>
-        {EXPORTS.map(({ id, shape, width, height, use }) => {
-          const on = chosen.includes(id)
-          const long = Math.max(width, height)
-          return (
-            <label key={id} title={`${width} × ${height}`} className="-mx-2 flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-neutral-50">
-              <input type="checkbox" checked={on} onChange={() => setChosen(on ? chosen.filter((other) => other !== id) : [...chosen, id])} />
-              <span aria-hidden className="grid size-5 shrink-0 place-items-center"><span className="rounded-[2px] border-[1.5px] border-neutral-500" style={{ width: (width / long) * 18, height: (height / long) * 18 }} /></span>
-              <span className="w-10 font-medium tabular-nums">{shape}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">{use}</span>
-            </label>
-          )
-        })}
-        <div className="mt-1 border-t border-neutral-100 pt-2"><Check label="Keep audio" checked={sound} onChange={setSound} /></div>
-      </fieldset>
-      {busy ? (
-        <div role="status">
-          <div className="mb-2 flex justify-between">
-            <span>Exporting {busy.name}</span>
-            <span className="tabular-nums">{Math.round(busy.progress * 100)}%</span>
+    <section aria-label="Export" className="shrink-0 border-t border-neutral-200">
+      <Section title="Export" open>
+        <fieldset aria-label="Sizes to export" disabled={!!busy} className="flex min-w-0 flex-col">
+          {EXPORTS.map(({ id, shape, width, height, use }) => {
+            const on = chosen.includes(id)
+            const long = Math.max(width, height)
+            return (
+              <label key={id} title={`${width} × ${height}`} className="-mx-2 flex h-7 cursor-pointer items-center gap-2 rounded-md pr-2 pl-7 hover:bg-neutral-50">
+                <input type="checkbox" checked={on} onChange={() => setChosen(on ? chosen.filter((other) => other !== id) : [...chosen, id])} />
+                <span aria-hidden className="grid size-5 shrink-0 place-items-center"><span className="rounded-[2px] border-[1.5px] border-neutral-500" style={{ width: (width / long) * 18, height: (height / long) * 18 }} /></span>
+                <span className="w-11 font-medium tabular-nums">{shape}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">{use}</span>
+              </label>
+            )
+          })}
+          <div className="mt-1 border-t border-neutral-100 pt-2"><Check label="Keep audio" checked={sound} onChange={setSound} /></div>
+        </fieldset>
+      </Section>
+      {/* Stays in sight while the list is closed. */}
+      <div className="p-4">
+        {busy ? (
+          <div role="status">
+            <div className="mb-2 flex justify-between">
+              <span>Exporting {busy.name}</span>
+              <span className="tabular-nums">{Math.round(busy.progress * 100)}%</span>
+            </div>
+            <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-neutral-200"><div className="h-full bg-blue-600" style={{ width: `${busy.progress * 100}%` }} /></div>
+            <button type="button" onClick={() => stop.current?.abort()} className="h-9 w-full rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Cancel</button>
           </div>
-          <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-neutral-200"><div className="h-full bg-neutral-900" style={{ width: `${busy.progress * 100}%` }} /></div>
-          <button type="button" onClick={() => stop.current?.abort()} className="h-9 w-full rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Cancel</button>
-        </div>
-      ) : (
-        <>
-          <button type="button" disabled={!!problem || !chosen.length || !supported} onClick={() => void run()} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-neutral-900 font-medium text-white hover:bg-neutral-700 disabled:bg-neutral-200 disabled:text-neutral-500">
-            <Download size={16} /> {chosen.length > 1 ? `Export ${chosen.length} videos` : 'Export video'}
-          </button>
-          {(problem || !supported) && <p className="mt-2 text-xs text-neutral-600">{supported ? problem : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.'}</p>}
-        </>
-      )}
+        ) : (
+          <>
+            <button type="button" disabled={!!problem || !chosen.length || !supported} onClick={() => void run()} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:bg-neutral-200 disabled:text-neutral-500">
+              <Download size={16} /> {chosen.length > 1 ? `Export ${chosen.length} videos` : 'Export video'}
+            </button>
+            {(problem || !supported) && <p className="mt-2 text-xs text-neutral-600">{supported ? problem : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.'}</p>}
+          </>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,17 +1,19 @@
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
-import { Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
+import { Blend, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
 import { FPS, FRAMES } from '../lib/exportClip'
-import { DEFAULTS, type Options } from '../lib/options'
-import { clampFrame, useStore } from '../lib/store'
-import { IconButton } from './ui'
+import { blendText, isMain, type Ellipse } from '../lib/ellipse'
+import { settingsFor, type Options } from '../lib/options'
+import { clampFrame, show, useStore } from '../lib/store'
+import { IconButton, Segments } from './ui'
 
 const LABELS: Record<Shape, string> = { '16:9': 'Landscape', '1.91:1': 'Link post', '4:3': 'Classic', '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Mobile' }
 /** Shown together, row by row. The others can be shown one at a time. */
 const TOGETHER: Shape[][] = [['16:9'], ['1:1', '9:16']]
+const option = (shape: Shape) => ({ value: shape as Shape | null, label: shape, title: `Show only ${shape}, ${LABELS[shape].toLowerCase()}${isMain(shape) ? '' : `. ${blendText(shape)}.`}` })
 const GAP = 24
 const PADDING = 32
 /** Height of the line with the name of a shape, and the space below it. */
@@ -35,12 +37,15 @@ export function Canvas() {
 
   return (
     <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
-      <div role="group" aria-label="Shapes to show" className="mx-auto mt-4 flex gap-0.5 rounded-lg bg-neutral-200 p-0.5">
-        {[null, ...SHAPES].map((shape) => (
-          <button key={shape} type="button" title={shape ? `Show only ${shape}, ${LABELS[shape].toLowerCase()}` : 'Show 16:9, 1:1 and 9:16'} aria-pressed={solo === shape} onClick={() => useStore.setState({ solo: shape })} className="h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-white aria-pressed:text-neutral-900 aria-pressed:shadow-xs">
-            {shape ?? 'All'}
-          </button>
-        ))}
+      <div className="mx-auto mt-4 flex items-center gap-3">
+        <Segments
+          label="Shapes to show"
+          value={solo}
+          options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.flat().map(option)]}
+          onChange={show}
+        />
+        <span title="These shapes have no ellipse of their own. They blend the ones of 16:9, 1:1 and 9:16." className="flex items-center gap-1.5 text-neutral-500"><Blend size={14} /> Blended</span>
+        <Segments label="Blended shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />
       </div>
       <div ref={area} className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden" style={{ gap: GAP }}>
         {scale > 0 && rows.map((row) => (
@@ -54,6 +59,8 @@ export function Canvas() {
   )
 }
 
+const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false })
+
 function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
   const { w, h } = SHOTS[shape]
   const frame = useStore((s) => s.frame)
@@ -63,25 +70,31 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   const solo = useStore((s) => s.solo === shape)
   // Only on a still picture, so they never cover the clip while it plays.
   const handles = useStore((s) => s.handles && !s.playing)
+  const settings = useMemo(() => settingsFor(options, shape), [options, shape])
   const props = useMemo(
     () => ({
-      ...DEFAULTS,
-      ...options,
+      ...settings,
       // Far too slow to play. It is only in the export.
-      motionBlur: { ...options.motionBlur, enabled: false },
-      shape,
-      ellipseProperties: { ...options.ellipseProperties, ellipseHandles: handles },
+      motionBlur: { ...settings.motionBlur, enabled: false },
+      ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: handles && isMain(shape) },
+      // A blended ellipse shows as a dashed line without handles.
+      guides: handles && !isMain(shape) ? withRing(settings.guides) : settings.guides,
       preview: true,
-      onEllipse: (ellipseProperties: Partial<Options['ellipseProperties']>) => useStore.getState().setOptions({ ellipseProperties }),
+      onEllipse: (ellipse: Partial<Ellipse>) => {
+        if (!isMain(shape)) return
+        useStore.setState({ ellipseShape: shape })
+        useStore.getState().setOptions({ ellipses: { [shape]: ellipse } })
+      },
       uploaded: { ...customer, logo: { ...customer.logo, size: logoSize } },
     }),
-    [options, logoSize, customer, shape, handles],
+    [settings, logoSize, customer, shape, handles],
   )
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>
       <figcaption className="flex items-center justify-between text-neutral-500" style={{ height: LABEL }}>
         <span className="truncate"><span className="font-medium text-neutral-800">{shape}</span> {label}</span>
-        <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 hover:bg-neutral-200" onClick={() => useStore.setState({ solo: solo ? null : shape })} />
+        {!isMain(shape) && <span className="ml-auto flex items-center gap-1.5 pr-2 text-xs"><Blend size={14} /> {blendText(shape)}</span>}
+        <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 hover:bg-neutral-200" onClick={() => show(solo ? null : shape)} />
       </figcaption>
       <div className="overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200" style={{ height: h * scale }}>
         <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * scale, height: h * scale }} />
@@ -157,12 +170,14 @@ function Transport() {
       <div aria-hidden className="pointer-events-none fixed size-px opacity-0">
         <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
       </div>
-      <div className="flex items-center gap-1">
-        <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
-        <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
-        <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
-        <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
-        <span className="ml-auto text-neutral-500 tabular-nums">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+        <div className="col-start-2 flex items-center gap-1">
+          <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
+          <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
+          <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
+          <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
+        </div>
+        <span className="justify-self-end text-neutral-500 tabular-nums">
           <span className="text-neutral-900">{(frame / FPS).toFixed(2)}</span> / {DURATION.toFixed(2)} s
         </span>
       </div>

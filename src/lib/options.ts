@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { Root } from '../../remotion/Root'
 import { revealSchema } from '../../remotion/Reveal'
+import type { Shape } from '../../remotion/shots'
+import { ellipseFor, ellipseSchema, type Ellipse, type MainShape } from './ellipse'
 import type { ClipSettings } from './exportClip'
 
 /** The settings saved in Remotion Studio are where every new announcement starts. */
@@ -19,7 +21,6 @@ export const optionsSchema = revealSchema.pick({
   imageRounding: true,
   blurBehindLargeImage: true,
   flipRate: true,
-  ellipseProperties: true,
   ink: true,
   grid: true,
   hands: true,
@@ -27,10 +28,20 @@ export const optionsSchema = revealSchema.pick({
   markerFilter: true,
   stackClicks: true,
   motionBlur: true,
+}).extend({
+  /** Every main shape has its own ellipse. The other shapes blend between them: see ellipse.ts. */
+  ellipses: z.object({ '16:9': ellipseSchema, '1:1': ellipseSchema, '9:16': ellipseSchema }),
 })
 export type Options = z.infer<typeof optionsSchema>
 
-export const DEFAULT_OPTIONS: Options = optionsSchema.parse(DEFAULTS)
+const sameFor = (ellipse: unknown) => ({ '16:9': ellipse, '1:1': ellipse, '9:16': ellipse })
+
+export const DEFAULT_OPTIONS: Options = optionsSchema.parse({ ...DEFAULTS, ellipses: sameFor(DEFAULTS.ellipseProperties) })
+
+/** What the clip needs to know to draw one shape. */
+export function settingsFor({ ellipses, ...options }: Options, shape: Shape): ClipSettings {
+  return { ...DEFAULTS, ...options, shape, ellipseProperties: { ...ellipseFor(ellipses, shape), ellipseHandles: false } }
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -45,7 +56,9 @@ function merge(current: Record<string, unknown>, changes: Record<string, unknown
   return next
 }
 
-export type Changes = { [K in keyof Options]?: Options[K] extends object ? Partial<Options[K]> : Options[K] }
+export type Changes = { [K in Exclude<keyof Options, 'ellipses'>]?: Options[K] extends object ? Partial<Options[K]> : Options[K] } & {
+  ellipses?: { [S in MainShape]?: Partial<Ellipse> }
+}
 
 export function changeOptions(current: Options, changes: Changes): Options {
   const result = optionsSchema.safeParse(merge(current, changes))
@@ -56,8 +69,14 @@ export function changeOptions(current: Options, changes: Changes): Options {
 /** Saved options may be from before a setting was added or removed. */
 export function restoreOptions(saved: unknown): Options {
   if (!isObject(saved)) return DEFAULT_OPTIONS
+  // There used to be one ellipse for all shapes.
+  const { ellipseProperties, ...rest } = saved
+  if (isObject(ellipseProperties) && !rest.ellipses) {
+    const { ellipseHandles: _, ...ellipse } = ellipseProperties
+    rest.ellipses = sameFor(ellipse)
+  }
   let options = DEFAULT_OPTIONS
-  for (const [key, value] of Object.entries(saved)) {
+  for (const [key, value] of Object.entries(rest)) {
     try {
       options = changeOptions(options, { [key]: value })
     } catch {

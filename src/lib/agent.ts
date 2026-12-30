@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { SHAPES, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
 import { FPS, stillOf } from './exportClip'
-import { DEFAULTS, optionsSchema, type Changes } from './options'
+import { optionsSchema, settingsFor, type Changes } from './options'
 import { clampFrame, LOGO_SIZE, missing, useStore } from './store'
 
 /** The MCP server in mcp/server.mjs listens here, on this computer only. */
@@ -76,7 +76,7 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     const { clip, customer } = useStore.getState()
     const frame = clampFrame(seconds * FPS)
     useStore.setState({ playing: false, frame })
-    const settings = { ...DEFAULTS, ...clip.options, shape: shape as Shape, motionBlur: { ...clip.options.motionBlur, enabled: false } }
+    const settings = { ...settingsFor(clip.options, shape as Shape), motionBlur: { ...clip.options.motionBlur, enabled: false } }
     const png = await stillOf(settings, { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, frame, 0.5)
     const bytes = new Uint8Array(await png.arrayBuffer())
     let text = ''
