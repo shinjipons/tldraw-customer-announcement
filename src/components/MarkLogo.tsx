@@ -12,10 +12,14 @@ import { useStore } from '../lib/store'
 const STAGE = { w: 560, h: 280 }
 /** The customer logo on its own, and next to tldraw. */
 const MOMENTS = [{ label: 'On its own', frame: 340 }, { label: 'With tldraw', frame: 420 }]
-const PREVIEW_HEIGHT = 168
+/** The largest that a preview shows. Two of them, their borders and the gap are as wide as the box with the logo. */
+const PREVIEW = { w: 302, h: 170 }
 /** For each handle, the edges that it moves: -1 is left or top, and 1 is right or bottom. */
 const HANDLES = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const
 const CURSORS = ['nwse-resize', 'ns-resize', 'nesw-resize', 'ew-resize', 'ew-resize', 'nesw-resize', 'ns-resize', 'nwse-resize']
+
+/** A quiet checkerboard, which sets the white of the logo apart from the space around it. */
+const CHECKERBOARD = { background: 'repeating-conic-gradient(#e5e5e5 0 25%, #f5f5f5 0 50%) 50% / 16px 16px' }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 /** Moves one side of the box, or both ends when the side is 0. Sizes stay large enough to hold on to. */
@@ -112,7 +116,7 @@ function Dialog() {
     }
   }, [clip.options, clip.logoSize, customer, shape, part])
   const { w, h } = SHOTS[shape]
-  const small = Math.min(PREVIEW_HEIGHT / h, 304 / w)
+  const small = Math.min(PREVIEW.w / w, PREVIEW.h / h)
 
   return (
     <dialog
@@ -129,7 +133,7 @@ function Dialog() {
           <h2 id="mark-logo" className="text-base font-semibold">Mark the main part of the logo</h2>
           <p className="text-neutral-600">Draw a box around the part that should look centred, such as the name without its tagline. The clip centres and sizes the logo by this box. The whole logo still shows.</p>
         </div>
-        <div onPointerDown={draw} className="grid cursor-crosshair touch-none place-items-center rounded-lg border border-neutral-200 bg-neutral-50 py-6 select-none">
+        <div onPointerDown={draw} className="grid cursor-crosshair touch-none place-items-center rounded-lg border border-neutral-200 py-6 select-none" style={CHECKERBOARD}>
           <div ref={stage} className="relative bg-white" style={{ width: art.w * scale, height: art.h * scale }}>
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
               <img
@@ -152,7 +156,7 @@ function Dialog() {
               className={`absolute outline-2 outline-blue-600 focus-visible:ring-4 focus-visible:ring-blue-200 ${isWhole ? 'cursor-crosshair' : 'cursor-move'}`}
               style={place}
             >
-              {!isWhole && HANDLES.map(([across, down], i) => (
+              {HANDLES.map(([across, down], i) => (
                 <div
                   key={i}
                   data-handle={`${across},${down}`}
@@ -164,11 +168,12 @@ function Dialog() {
             </div>
           </div>
         </div>
-        <div className="flex justify-center gap-4">
+        <div className="grid grid-cols-2 gap-4">
           {MOMENTS.map(({ label, frame }) => (
             <figure key={frame} className="flex flex-col gap-1.5">
               <figcaption className="text-neutral-600">{label}</figcaption>
-              <div className="overflow-hidden rounded-md ring-1 ring-neutral-200" style={{ width: w * small, height: h * small }}>
+              {/* Shapes that are less wide sit in the middle. */}
+              <div className="grid place-items-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100">
                 <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * small, height: h * small }} />
               </div>
             </figure>
