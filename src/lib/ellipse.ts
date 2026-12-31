@@ -35,5 +35,5 @@ export function ellipseFor(ellipses: Ellipses, shape: Shape): Ellipse {
 /** For people: where the ellipse of a blended shape comes from. */
 export function blendText(shape: Shape) {
   const { from, to } = blendOf(shape)
-  return from === to ? `Ellipse follows ${from}` : `Ellipse blended from ${to} and ${from}`
+  return from === to ? `Ellipse follows ${from}` : `Ellipse interpolated from ${to} and ${from}`
 }

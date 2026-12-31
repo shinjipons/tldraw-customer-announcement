@@ -122,7 +122,7 @@ server.registerTool('set_logo_part', {
 }, async (input) => text(await ask('set_logo_part', input)))
 
 server.registerTool('update_clip', {
-  description: 'Changes the project name, the customer name, the logo size, how far the logo is moved down, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipses": {"1:1": {"rotation": 5}}}. 16:9, 1:1 and 9:16 each have their own ellipse, and the other shapes blend between them. The depth is the same for all of them: changing it for one changes it for every shape.',
+  description: 'Changes the project name, the customer name, the logo size, how far the logo is moved down, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipses": {"1:1": {"rotation": 5}}}. 16:9, 1:1 and 9:16 each have their own ellipse, and the ellipses of the other shapes are interpolated from those. The depth is the same for all of them: changing it for one changes it for every shape.',
   inputSchema: {
     projectName: z.string().min(1).max(80).optional().describe('Only for the list of projects'),
     customerName: z.string().max(80).optional().describe('Names the folder, the exported files, and cursors without a name of their own'),
