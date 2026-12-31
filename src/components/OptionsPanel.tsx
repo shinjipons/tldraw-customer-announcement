@@ -88,8 +88,6 @@ function Fields() {
         <p className="text-neutral-500">Each of these has its own ellipse. Drag its orange handles, or use the sliders. 1.91:1, 4:3 and 4:5 blend between them.</p>
         {ring('radiusX', 'Width', 0.1, 0.6, 0.005)}
         {ring('radiusY', 'Height', 0.1, 0.6, 0.005)}
-        {ring('centerX', 'Centre, across', 0, 1, 0.005)}
-        {ring('centerY', 'Centre, down', 0, 1, 0.005)}
         {ring('rotation', 'Rotation', -45, 45, 1, '°')}
         {ring('speedWhileDrawn', 'Speed while drawn', 0, 100, 5, '°/s')}
         {ring('depth', 'Perspective', 0, 1, 0.05)}

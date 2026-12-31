@@ -3,12 +3,10 @@ import { getRemotionEnvironment, useCurrentFrame, useCurrentScale, useVideoConfi
 import { onRing, ringStrength, rotate, type Orbit } from './layout'
 
 /** The settings of the ellipse that can be dragged. */
-export type EllipseValues = Pick<Orbit, 'centerX' | 'centerY' | 'radiusX' | 'radiusY' | 'rotation' | 'depth'>
+export type EllipseValues = Pick<Orbit, 'radiusX' | 'radiusY' | 'rotation' | 'depth'>
 
 /** The same limits as the schema in Reveal.tsx: lowest, highest and step. */
 const LIMITS: Record<keyof EllipseValues, [number, number, number]> = {
-  centerX: [0, 1, 0.005],
-  centerY: [0, 1, 0.005],
   radiusX: [0.1, 0.6, 0.005],
   radiusY: [0.1, 0.6, 0.005],
   rotation: [-45, 45, 1],
@@ -71,7 +69,7 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
   const onTrack = (depth: number) => rotate({ x: track.x, y: track.y + long * (0.5 - depth) }, track, orbit.rotation)
   // Above the ellipse, or inside it when there is no room above.
   const top = { x: centre.x, y: centre.y - half.y }
-  // Small previews make do with less room, because inside a flat ellipse it would cover the handle in the centre.
+  // Small previews make do with less room, so that it stays outside a flat ellipse.
   const room = size > 1 ? Math.min(65 * size, top.y - 18 * size) : 65
   const stem = turn({ x: top.x, y: top.y + (top.y > 100 * size || (size > 1 && room > 35 * size) ? -room : 65 * size) })
 
@@ -90,18 +88,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
       valuesAt: (p: Point) => ({ ...across(p), ...down(p) }),
       shape: square,
     })),
-    {
-      name: 'centre',
-      at: centre,
-      cursor: 'move',
-      valuesAt: (p) => ({ centerX: p.x / W, centerY: p.y / H }),
-      shape: (
-        <>
-          <circle r={15} fill="#fff" />
-          <path d="M-8 0H8M0 -8V8" />
-        </>
-      ),
-    },
     {
       name: 'rotation',
       at: stem,
@@ -230,7 +216,6 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
 
       <g fill={COLOR} stroke="#fff" strokeWidth={6 * size} paintOrder="stroke" fontSize={24 * size} fontWeight={600} textAnchor="middle" style={{ pointerEvents: 'none' }}>
         {labelled('depth') && <text x={onTrack(0).x} y={onTrack(0).y + 42 * size}>depth {orbit.depth}</text>}
-        {active === 'centre' && <text x={centre.x} y={centre.y + 52 * size}>{orbit.centerX}, {orbit.centerY}</text>}
         {active && /width|height|corner/.test(active) && (
           <text x={centre.x} y={centre.y + 52 * size}>{tidy('radiusX', orbit.radiusX / ring.x)} × {tidy('radiusY', orbit.radiusY / ring.y)}</text>
         )}

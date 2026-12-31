@@ -7,8 +7,8 @@ export const MAIN_SHAPES = ['9:16', '1:1', '16:9'] as const satisfies readonly S
 export type MainShape = (typeof MAIN_SHAPES)[number]
 export const isMain = (shape: Shape): shape is MainShape => (MAIN_SHAPES as readonly Shape[]).includes(shape)
 
-/** What people and AI agents can change. The speed stays as it was designed in Studio. */
-export const ellipseSchema = revealSchema.shape.ellipseProperties.omit({ ellipseHandles: true, degreesPerSecond: true })
+/** What people and AI agents can change. The centre and the speed stay as they were designed in Studio. */
+export const ellipseSchema = revealSchema.shape.ellipseProperties.omit({ ellipseHandles: true, centerX: true, centerY: true, degreesPerSecond: true })
 export type Ellipse = z.infer<typeof ellipseSchema>
 export type Ellipses = Record<MainShape, Ellipse>
 
