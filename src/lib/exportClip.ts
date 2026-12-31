@@ -61,13 +61,13 @@ export async function exportClip({ settings, customer, scale = 1, sound = true, 
 }
 
 /** One frame of the clip as a PNG, at a fraction of its size. */
-export async function stillOf(settings: ClipSettings, customer: Customer, frame: number, scale: number): Promise<Blob> {
+export async function stillOf(settings: ClipSettings, customer: Customer, frame: number, scale: number, format: 'png' | 'jpeg' = 'png'): Promise<Blob> {
   const composition = clip(settings, customer)
   await fontsReady
   const restore = smoothPhotos()
   try {
     const still = await renderStillOnWeb({ composition, inputProps: composition.defaultProps, frame, scale, ...LICENCE })
-    return await still.blob({ format: 'png' })
+    return await still.blob({ format })
   } finally {
     restore()
   }

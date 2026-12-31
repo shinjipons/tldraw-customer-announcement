@@ -9,11 +9,27 @@ import { pictureOf } from './logoPicture'
 import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
 import { clampFrame, LOGO_SHIFT, LOGO_SIZE, missing, notInTrash, useStore } from './store'
 
-/** The MCP server in mcp/server.mjs listens here, on this computer only. */
-const ADDRESS = 'ws://127.0.0.1:4177'
-const REMEMBER = 'agent-connected'
+/** Keeps the connection of this tab when it is reloaded. A new tab, or a copy of this one, starts without. */
+const KEPT = 'agent-tab'
+const WORKED = 'agent-worked'
+/** Turns itself off when nothing was asked for this long. */
+const IDLE = 30 * 60_000
+/** Under what the server takes. */
+const MOST_CHARACTERS = 3_900_000
 
-export const useAgent = create<{ status: 'off' | 'waiting' | 'connected' }>()(() => ({ status: 'off' }))
+interface AgentState {
+  status: 'off' | 'starting' | 'waiting' | 'connected'
+  /** What the user gives to the agent. It works once. */
+  code: string | null
+  /** Why it is off. */
+  notice: string | null
+}
+const OFF: AgentState = { status: 'off', code: null, notice: null }
+
+export const useAgent = create<AgentState>()(() => OFF)
+
+/** Whether an agent was ever connected, so it does not have to be set up again. */
+export const wasSetUp = () => localStorage.getItem(WORKED) !== null
 
 const id = z.string()
 const requests = {
@@ -84,7 +100,7 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
   view_logo: async () => {
     const { clip, customer } = useStore.getState()
     if (!clip.logo) throw new Error('The clip has no logo yet. Use set_logo first.')
-    return { png: await base64(await pictureOf(customer.logo, clip.logoPart)), part: clip.logoPart }
+    return { image: await base64(await pictureOf(customer.logo, clip.logoPart)), type: 'image/png', part: clip.logoPart }
   },
   set_logo_part: async ({ part }) => {
     if (!useStore.getState().clip.logo) throw new Error('The clip has no logo yet. Use set_logo first.')
@@ -108,59 +124,124 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     const frame = clampFrame(seconds * FPS)
     useStore.setState({ playing: false, frame })
     const settings = { ...settingsFor(clip.options, shape as Shape), motionBlur: { ...clip.options.motionBlur, enabled: false } }
-    const png = await stillOf(settings, customerFor(customer, clip), frame, 0.5)
-    return { png: await base64(png) }
+    return { image: await base64(await stillOf(settings, customerFor(customer, clip), frame, 0.5, 'jpeg')), type: 'image/jpeg' }
   },
 }
 
-async function answer(message: string): Promise<string> {
-  let number: unknown = null
+async function answer({ method, params }: { method: string; params?: unknown }): Promise<{ result: unknown } | { error: string }> {
   try {
-    const { id: asked, method, params } = JSON.parse(message)
-    number = asked
     if (!Object.hasOwn(requests, method)) throw new Error(`Unknown request "${method}".`)
     const key = method as keyof typeof requests
     const input = requests[key].safeParse(params ?? {})
     if (!input.success) throw new Error(z.prettifyError(input.error))
     endStep()
-    return JSON.stringify({ id: number, result: await (actions[key] as (input: unknown) => unknown)(input.data) })
+    const result = await (actions[key] as (input: unknown) => unknown)(input.data)
+    if (JSON.stringify(result).length > MOST_CHARACTERS) throw new Error('The answer is too large to send.')
+    return { result }
   } catch (error) {
-    return JSON.stringify({ id: number, error: error instanceof Error ? error.message : String(error) })
+    return { error: error instanceof Error ? error.message : String(error) }
   }
 }
 
-let socket: WebSocket | null = null
-let retry: ReturnType<typeof setTimeout> | undefined
+/** The server cannot be used, as opposed to a connection that fails for a moment. */
+class Refused extends Error {}
 
-function open() {
-  const current = new WebSocket(ADDRESS)
-  socket = current
-  current.onopen = () => useAgent.setState({ status: 'connected' })
-  current.onmessage = async ({ data }) => {
-    const reply = await answer(String(data))
-    if (current.readyState === WebSocket.OPEN) current.send(reply)
-  }
-  current.onclose = () => {
-    if (socket !== current) return
-    useAgent.setState({ status: 'waiting' })
-    retry = setTimeout(open, 3000)
+/** Asks the server next to the app, in server/relay.js, which passes messages between this tab and the agent. */
+async function send(action: string, input: object = {}, signal?: AbortSignal) {
+  const response = await fetch(new URL('api/tab', document.baseURI), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...input }), signal })
+  const isJson = response.headers.get('Content-Type')?.includes('application/json')
+  if (!isJson || response.status === 404) throw new Refused('The AI agent is not available where this app is hosted.')
+  const answered = await response.json()
+  if (response.ok) return answered
+  throw response.status === 500 ? new Error(answered.error) : new Refused(answered.error)
+}
+
+const pause = (time: number) => new Promise((resolve) => setTimeout(resolve, time))
+
+/** The connection of this tab. The key is a secret between this tab and the server. */
+let current: { tab: string; stop: AbortController } | null = null
+
+function turnOff(notice: string | null = null) {
+  current?.stop.abort()
+  current = null
+  useAgent.setState({ ...OFF, notice })
+}
+
+/** Waits for requests, one after another, until it is turned off. */
+async function listen(tab: string, codeUntil: number) {
+  const mine = { tab, stop: new AbortController() }
+  current?.stop.abort()
+  current = mine
+  const { signal } = mine.stop
+  let got: string | undefined
+  let fresh = true
+  let active = Date.now()
+  while (current === mine) {
+    try {
+      if (Date.now() - active > IDLE) {
+        void send('stop', { tab }).catch(() => {})
+        return turnOff('Turned off, because nothing was asked for 30 minutes.')
+      }
+      if (useAgent.getState().status === 'waiting' && Date.now() > codeUntil) return void begin('code', tab)
+      const message = await send('poll', { tab, got, fresh }, signal)
+      fresh = false
+      if (current !== mine) return
+      // The computer slept, or was offline for a while.
+      if (message.gone) return void begin('start')
+      if (!message.id || message.id === got) continue
+      got = message.id
+      active = Date.now()
+      if (message.paired) {
+        localStorage.setItem(WORKED, 'yes')
+        useAgent.setState({ status: 'connected', code: null })
+        continue
+      }
+      // Asks for the next one meanwhile, which also tells the server that this one arrived.
+      void answer(message)
+        .then((reply) => send('reply', { tab, id: message.id, ...reply }))
+        .catch(() => {})
+    } catch (error) {
+      if (current !== mine) return
+      if (error instanceof Refused) return turnOff(error.message)
+      await pause(3000)
+    }
   }
 }
 
-export function connectAgent() {
-  if (socket) return
-  localStorage.setItem(REMEMBER, 'yes')
-  useAgent.setState({ status: 'waiting' })
-  open()
+async function begin(action: 'start' | 'code', before?: string) {
+  useAgent.setState({ status: 'starting', code: null, notice: null })
+  try {
+    const { tab, code, seconds } = await send(action, { tab: before })
+    // It was turned off meanwhile.
+    if (useAgent.getState().status !== 'starting') return void send('stop', { tab }).catch(() => {})
+    useAgent.setState({ status: 'waiting', code })
+    void listen(tab, Date.now() + (seconds - 30) * 1000)
+  } catch (error) {
+    if (useAgent.getState().status === 'starting') turnOff(error instanceof Refused ? error.message : 'The server could not be reached. Check your internet connection.')
+  }
 }
+
+export const connectAgent = () => void begin('start')
+
+/** For another chat. The one that was connected no longer is. */
+export const showNewCode = () => begin('code', current?.tab)
 
 export function disconnectAgent() {
-  localStorage.removeItem(REMEMBER)
-  clearTimeout(retry)
-  const closing = socket
-  socket = null
-  closing?.close()
-  useAgent.setState({ status: 'off' })
+  if (current) void send('stop', { tab: current.tab }).catch(() => {})
+  turnOff()
 }
 
-if (localStorage.getItem(REMEMBER)) connectAgent()
+window.addEventListener('pagehide', () => {
+  const { status } = useAgent.getState()
+  if (current) sessionStorage.setItem(KEPT, JSON.stringify({ tab: current.tab, connected: status === 'connected' }))
+})
+
+const kept = sessionStorage.getItem(KEPT)
+sessionStorage.removeItem(KEPT)
+if (kept) {
+  const { tab, connected } = JSON.parse(kept)
+  if (connected) {
+    useAgent.setState({ status: 'connected' })
+    void listen(tab, 0)
+  } else void begin('code', tab)
+}

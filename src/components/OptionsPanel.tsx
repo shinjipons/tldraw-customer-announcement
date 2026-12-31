@@ -1,12 +1,12 @@
-import { Bot, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
+import { Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { SHOTS, type Shape } from '../../remotion/shots'
-import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
 import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
 import { settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryMarker } from '../lib/tryMarker'
+import { AgentPanel } from './AgentPanel'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
@@ -117,26 +117,11 @@ function Fields() {
         {guide('instagram', 'Instagram safe zones', 'Only shows on 9:16.')}
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
-      <Section title="AI agent"><Agent /></Section>
+      <Section title="AI agent"><AgentPanel /></Section>
       <Section title="Danger zone" danger>
         <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
         <Slider label="Photo changes per second" hint="High values make the photos flash, which can trigger seizures in people with photosensitive epilepsy." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>
-    </>
-  )
-}
-
-function Agent() {
-  const status = useAgent((s) => s.status)
-  return (
-    <>
-      <Check label="Let an AI agent edit" hint="Claude, or any app that supports MCP, on this computer." checked={status !== 'off'} onChange={(on) => (on ? connectAgent() : disconnectAgent())} />
-      {status !== 'off' && (
-        <p role="status" className="flex items-start gap-2 text-neutral-600">
-          <Bot size={16} className={`shrink-0 ${status === 'connected' ? 'text-green-600' : 'text-neutral-400'}`} />
-          {status === 'connected' ? 'An agent is connected.' : 'Waiting for an agent. The README explains how to set one up.'}
-        </p>
-      )}
     </>
   )
 }

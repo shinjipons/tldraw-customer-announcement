@@ -43,27 +43,35 @@ Open the address it prints. Changes to the code show up straight away.
 | G | Guides on or off, such as the Instagram safe zones on 9:16 |
 | E | Ellipse controls on or off |
 
-Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between projects.
+Everything is saved in the browser you use. Nothing is uploaded, unless you let [an AI agent](#let-an-ai-agent-edit) edit. The menu at the top left switches between projects.
 
 Exporting needs a recent Chrome, Edge or Safari. Motion blur is off by default, because it makes exporting many times slower.
 
 ## Put it online
 
-`npm run build` makes a folder of plain files, `dist`. Any web host can serve it, also from a subfolder. There is no server and nothing to configure. On Vercel, import the repository and keep the settings that it suggests.
+`npm run build` makes a folder of plain files, `dist`. Any web host can serve it, also from a subfolder. On Vercel, import the repository and keep the settings that it suggests.
+
+Only the AI agent needs more: the functions in `api/`, which Vercel runs by itself, and a Redis store, which you add from the Vercel Marketplace. It has to set `REDIS_URL` (or `KV_URL`) for the project. Without these, everything else works, and the app says that the AI agent is not available. Claude has to reach the app without signing in, so use an address without Vercel's deployment protection.
 
 After the first visit the app also works without internet, as long as it is served over HTTPS or from `localhost`.
 
 ## Let an AI agent edit
 
-The app can be edited by Claude, or any other agent that supports the Model Context Protocol (MCP).
+The app can be edited by Claude, or any other agent that supports connectors (remote MCP servers). There is nothing to install.
 
-1. Run `npm install` in this folder. Claude Code finds the connection by itself through [.mcp.json](.mcp.json). For other agents, add the command `node` with the full path to `mcp/server.mjs`.
-2. Open the app, and turn on **Let an AI agent edit** under Options, AI agent.
-3. Ask for a change, such as "Use the Replit logo, tilt the ellipse a little and show me the end of the clip."
+1. Once: in Claude, open Connectors, press **Add**, choose a custom connector, and paste the address that the app shows under Options, AI agent. It ends in `/api/mcp`. In a Team or Enterprise plan, an owner adds it for everyone.
+2. In the app, turn on **Let an AI agent edit**. It shows a code.
+3. Give the code to Claude and ask for a change, such as "Use the Replit logo and tilt the ellipse a little."
 
-The agent can read the clip, add photos and logos from your computer, choose them, change the logo bounds and the options, and look at frames. It cannot delete or export anything. The connection stays on your computer.
+The code works once, for one chat, and for 10 minutes. After that the app shows another one. The chat can only edit the project in that browser tab, until you turn the agent off, close the tab, or ask for nothing for 30 minutes. The round arrow next to Connected gives a new code for another chat, and disconnects the current one.
 
-A hosted app may only connect if you allow its address. Set `ANNOUNCEMENTS_ORIGIN` for the MCP server, for example to `https://your-app.vercel.app`. The browser may ask for permission to reach your computer. Safari does not allow this connection, so use Chrome or Edge.
+The agent can read the clip, choose photos and logos, add a logo as SVG code, change the logo bounds and the options, and look at frames. It cannot see your computer, so upload photos in the app yourself. It cannot delete or export anything. Each of its changes is one step to undo.
+
+While the agent is on, the clip's settings and the pictures that it asks for pass through the server that hosts the app. Messages wait there for a minute at most and are then deleted. There are no accounts, and projects stay in the browser.
+
+**How it works.** `api/` holds two small functions, one for the agent and one for the app, and `server/` holds what they do. They pass messages through a Redis store.
+
+**On your computer.** `npm run dev` and `npm run preview` run the functions too, without Redis. Claude Code finds the connection by itself through [.mcp.json](.mcp.json) while `npm run dev` runs. The Claude app cannot reach an address on your computer, so it needs the online version.
 
 ## The clip
 
