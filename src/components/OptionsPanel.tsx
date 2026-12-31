@@ -117,7 +117,7 @@ function Fields() {
         {guide('instagram', 'Instagram safe zones', 'Only shows on 9:16.')}
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
-      <Section title="AI agent"><AgentPanel /></Section>
+      <Section title="Edit with Claude"><AgentPanel /></Section>
       <Section title="Danger zone" danger>
         <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
         <Slider label="Photo changes per second" hint="High values make the photos flash, which can trigger seizures in people with photosensitive epilepsy." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />

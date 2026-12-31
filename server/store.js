@@ -5,10 +5,9 @@ import { createClient } from 'redis'
  * Everything in it deletes itself after a while.
  */
 
-/** For one computer: `npm run dev` and `npm run preview`. */
+/** For one computer: `npm run dev` and `npm run preview`. The messages outlive a restart after a change to the code. */
 function inMemory() {
-  const values = new Map()
-  const waiting = new Map()
+  const { values, waiting } = (globalThis.announcementMessages ??= { values: new Map(), waiting: new Map() })
   const read = (key) => {
     const entry = values.get(key)
     if (entry && entry.until > Date.now()) return entry
@@ -105,5 +104,5 @@ function inRedis(url) {
 export function openStore({ local = false } = {}) {
   const url = process.env.REDIS_URL || process.env.KV_URL
   if (url) return inRedis(url)
-  return local ? (globalThis.announcementsStore ??= inMemory()) : null
+  return local ? inMemory() : null
 }

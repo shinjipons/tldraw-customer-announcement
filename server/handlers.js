@@ -1,7 +1,7 @@
 import { answerAgent } from './mcp.js'
 import { openRelay, RelayError } from './relay.js'
 
-const NONE = 'The AI agent is not set up here. The README explains how to add a message store.'
+const NONE = 'Claude cannot connect here yet. The README explains how to add a message store.'
 
 /** What the app and the AI agent ask, at /api/tab and /api/mcp. */
 export function createHandlers(store) {

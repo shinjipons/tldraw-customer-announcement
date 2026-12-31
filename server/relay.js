@@ -20,10 +20,10 @@ const MESSAGE_SECONDS = 60
 /** For everyone together, per minute. Guessing a code would take ages at this rate. */
 const MOST_WRONG_CODES = 60
 const MOST_STARTS = 120
+/** For one agent, per minute. */
+const MOST_DOWNLOADS = 60
 /** Vercel's limit is 4.5 MB. */
 const MOST_BYTES = 4_000_000
-
-const WAKE = 'wake'
 
 const newKey = () => randomBytes(32).toString('base64url')
 const isKey = (value) => typeof value === 'string' && /^[\w-]{43}$/.test(value)
@@ -42,6 +42,14 @@ export function openRelay(store) {
     return { tab, code, seconds: CODE_SECONDS }
   }
 
+  /** The tab that this agent is paired with. */
+  async function tabOf(agent) {
+    const tab = isKey(agent) ? await store.get(`agent:${agent}`) : null
+    const state = tab && JSON.parse((await store.get(`tab:${tab}`)) ?? '{}')
+    if (state?.agent !== agent) throw new RelayError('The app is not connected. Ask the user to open it, turn on "Connect to Claude" under Options, Edit with Claude, and give you the code it shows. Then use connect.')
+    return tab
+  }
+
   const fromTab = {
     async start() {
       if ((await store.count('starts', 60)) > MOST_STARTS) throw new RelayError('Too many people are connecting right now. Try again in a minute.')
@@ -50,15 +58,20 @@ export function openRelay(store) {
     code: ({ tab }) => showCode(tab),
     /**
      * Waits for the next request. `got` is the last one that arrived, so one that was lost on the way is sent again.
-     * `fresh` ends a wait from before the page was reloaded, which would take the next request otherwise.
+     * `listener` changes when the page is reloaded, with `fresh` the first time. The wait from before can go on for a
+     * while and take a request that nobody is there to receive, so it passes that on.
      */
-    async poll({ tab, got, fresh }) {
+    async poll({ tab, got, listener, fresh }) {
       if (!(await store.keep(`tab:${tab}`, TAB_SECONDS))) return { gone: true }
+      if (fresh) await store.set(`listener:${tab}`, String(listener), AGENT_SECONDS)
       const held = await store.get(`held:${tab}`)
       if (held && JSON.parse(held).id !== got) return JSON.parse(held)
-      if (fresh) await store.push(`in:${tab}`, WAKE, MESSAGE_SECONDS)
       const message = await store.wait(`in:${tab}`, POLL_SECONDS)
-      if (!message || message === WAKE) return {}
+      if (!message) return {}
+      if ((await store.get(`listener:${tab}`)) !== String(listener)) {
+        await store.push(`in:${tab}`, message, MESSAGE_SECONDS)
+        return { gone: true }
+      }
       await store.set(`held:${tab}`, message, MESSAGE_SECONDS)
       return JSON.parse(message)
     },
@@ -68,7 +81,7 @@ export function openRelay(store) {
     },
     async stop({ tab }) {
       const { code, agent } = JSON.parse((await store.get(`tab:${tab}`)) ?? '{}')
-      await store.drop(`tab:${tab}`, `code:${code}`, `agent:${agent}`, `in:${tab}`, `held:${tab}`)
+      await store.drop(`tab:${tab}`, `code:${code}`, `agent:${agent}`, `in:${tab}`, `held:${tab}`, `listener:${tab}`)
       return {}
     },
   }
@@ -87,7 +100,7 @@ export function openRelay(store) {
     /** Trades a code for the key that an agent needs for everything else. */
     async pair(typed) {
       const code = String(typed).toUpperCase().replace(/[^A-Z0-9]/g, '')
-      const wrong = 'This code is not right, was used before or is older than 10 minutes. Ask the user for the code that the app shows now, under Options, AI agent.'
+      const wrong = 'This code is not right, was used before or is older than 10 minutes. Ask the user for the code that the app shows now, under Options, Edit with Claude.'
       if (Number(await store.get('wrong-codes')) >= MOST_WRONG_CODES) throw new RelayError('Too many wrong codes. Wait a minute.')
       const tab = code.length === CODE_LENGTH ? await store.take(`code:${code}`) : null
       const state = tab && JSON.parse((await store.get(`tab:${tab}`)) ?? '{}')
@@ -102,11 +115,17 @@ export function openRelay(store) {
       return agent
     },
 
+    /** Lets a paired agent get things from the web, and nobody else. */
+    async allowDownloads(agent, count) {
+      await tabOf(agent)
+      for (let i = 0; i < count; i++) {
+        if ((await store.count(`web:${agent}`, 60)) > MOST_DOWNLOADS) throw new RelayError('Too many downloads. Wait a minute.')
+      }
+    },
+
     /** Asks the paired tab to do something, and waits for the answer. */
     async ask(agent, method, params = {}) {
-      const tab = isKey(agent) ? await store.get(`agent:${agent}`) : null
-      const state = tab && JSON.parse((await store.get(`tab:${tab}`)) ?? '{}')
-      if (state?.agent !== agent) throw new RelayError('The app is not connected. Ask the user to open it, turn on "Let an AI agent edit" under Options, AI agent, and give you the code it shows. Then use connect.')
+      const tab = await tabOf(agent)
       const id = newKey()
       await store.push(`in:${tab}`, JSON.stringify({ id, method, params }), MESSAGE_SECONDS)
       const answer = await store.wait(`out:${tab}:${id}`, ANSWER_SECONDS)
