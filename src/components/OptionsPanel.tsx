@@ -6,8 +6,9 @@ import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
 import { MAIN_SHAPES, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Changes, type Options } from '../lib/options'
-import { LOGO_SIZE, missing, show, useStore } from '../lib/store'
+import { missing, show, useStore } from '../lib/store'
 import { ask } from './Ask'
+import { LogoSize } from './LogoSize'
 import { Check, IconButton, Section, Segments, Select, Slider, TextField } from './ui'
 
 export function OptionsPanel() {
@@ -67,7 +68,7 @@ function Fields() {
         <TextField label="Message on the large photo" value={o.welcomeText} placeholder="No message" onChange={(welcomeText) => setOptions({ welcomeText })} />
         <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.customer} onChange={(username1) => setOptions({ username1 })} />
         <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.customer} onChange={(username2) => setOptions({ username2 })} />
-        <Slider label="Logo size" value={clip.logoSize * 100} min={LOGO_SIZE.min * 100} max={LOGO_SIZE.max * 100} step={LOGO_SIZE.step * 100} unit="%" onChange={(size) => edit({ logoSize: size / 100 })} />
+        <LogoSize />
         <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> {clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'}</button>
       </Section>
       <Section title="Animation" open>
