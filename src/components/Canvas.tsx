@@ -129,6 +129,9 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 /** Moves the playhead by this many frames, and stops there. */
 const step = (frames: number) => useStore.setState(({ frame }) => ({ playing: false, frame: clampFrame(frame + frames) }))
 
+/** Darkens a button and its icon for a moment, also when its key was pressed instead. From here it fades to how the button looks already. */
+const blink = (button: HTMLButtonElement | null) => button?.animate([{ color: '#000', backgroundColor: 'rgb(0 0 0 / 0.3)' }, {}], { duration: 350, easing: 'ease-out' })
+
 /** Ctrl or Cmd with Z, Shift Z or Y. Says whether it was one of those. */
 function undoWith(event: KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return false
@@ -167,6 +170,10 @@ function Zoom({ fit }: { fit: number }) {
 
 function Transport({ fit }: { fit: number }) {
   const player = useRef<PlayerRef>(null)
+  const previous = useRef<HTMLButtonElement>(null)
+  const next = useRef<HTMLButtonElement>(null)
+  const goBack = () => (step(-1), blink(previous.current))
+  const goOn = () => (step(1), blink(next.current))
   const playing = useStore((s) => s.playing)
   const loop = useStore((s) => s.loop)
   const muted = useStore((s) => s.muted)
@@ -218,8 +225,8 @@ function Transport({ fit }: { fit: number }) {
       else if (key === 'a' || (event.key === 'Home' && !slider)) useStore.setState({ frame: 0 })
       else if (key === 'm') useStore.setState({ muted: !mutedNow })
       else if (key === 'l') useStore.setState({ loop: !loopNow })
-      else if (event.key === 'ArrowLeft' && !slider) step(-1)
-      else if (event.key === 'ArrowRight' && !slider) step(1)
+      else if (event.key === 'ArrowLeft' && !slider) goBack()
+      else if (event.key === 'ArrowRight' && !slider) goOn()
       else return
       event.preventDefault()
     }
@@ -243,9 +250,9 @@ function Transport({ fit }: { fit: number }) {
           }}
         >
           <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
-          <IconButton icon={ChevronLeft} label="Previous frame (Left arrow)" onClick={() => step(-1)} />
+          <IconButton ref={previous} icon={ChevronLeft} label="Previous frame (Left arrow)" onClick={goBack} />
           <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
-          <IconButton icon={ChevronRight} label="Next frame (Right arrow)" onClick={() => step(1)} />
+          <IconButton ref={next} icon={ChevronRight} label="Next frame (Right arrow)" onClick={goOn} />
           <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
           <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
         </div>

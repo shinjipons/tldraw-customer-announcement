@@ -1,9 +1,9 @@
 import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 
 export const INPUT = 'h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-neutral-900 hover:border-neutral-300'
 
-export function IconButton({ icon: Icon, label, pressed, className = '', ...props }: { icon: LucideIcon; label: string; pressed?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+export function IconButton({ icon: Icon, label, pressed, className = '', ...props }: { icon: LucideIcon; label: string; pressed?: boolean } & ComponentProps<'button'>) {
   return (
     <button
       type="button"
