@@ -23,7 +23,7 @@ export function OptionsPanel() {
           }} />
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto"><Fields /></div>
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><Fields /></div>
       <Export />
     </aside>
   )

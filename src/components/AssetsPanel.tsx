@@ -1,11 +1,11 @@
 import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, Square, Trash2, Upload, Volume2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
 import type { LogoNote } from '../lib/customer'
 import { foldersOf, useStore } from '../lib/store'
 import { ask, askFor } from './Ask'
-import { IconButton, INPUT } from './ui'
+import { INPUT, Menu } from './ui'
 
 const NOTES: Record<LogoNote, string> = {
   'shown-in-black': 'This logo is white, so it is shown in black.',
@@ -35,11 +35,61 @@ export function AssetsPanel() {
       }}
     >
       <Projects />
-      <div className="min-h-0 flex-1 overflow-y-auto border-b border-neutral-200 p-2"><Folders /></div>
-      <div className="flex min-h-0 flex-[1.4] flex-col"><Grid /></div>
+      <Split top={<div className="p-2"><Folders /></div>} bottom={<Grid />} />
       <InThisClip />
       {dragging && <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-lg border-2 border-dashed border-blue-500 bg-blue-50/90 font-medium text-blue-700">Drop photos or a logo</div>}
     </aside>
+  )
+}
+
+/** The folders' share of the height that they divide with the files. */
+const SHARE = 0.42
+const REMEMBER_SHARE = 'folders-share'
+/** Neither part gets smaller than this, in pixels. */
+const SMALLEST = { top: 80, bottom: 120 }
+
+/** Two parts above each other, with a line between them to drag. The browser remembers where it was left. */
+function Split({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
+  const [share, setShare] = useState(() => Number(localStorage.getItem(REMEMBER_SHARE)) || SHARE)
+  const box = useRef<HTMLDivElement>(null)
+  const above = useRef<HTMLDivElement>(null)
+  /** Puts the line this many pixels below the top. */
+  const place = (y: number) => {
+    const { height } = box.current!.getBoundingClientRect()
+    const next = Math.max(SMALLEST.top, Math.min(height - SMALLEST.bottom, y)) / height
+    setShare(next)
+    localStorage.setItem(REMEMBER_SHARE, String(next))
+  }
+  const reset = () => {
+    setShare(SHARE)
+    localStorage.removeItem(REMEMBER_SHARE)
+  }
+  return (
+    <div ref={box} className="flex min-h-0 flex-1 flex-col">
+      <div ref={above} className="basis-0 overflow-y-auto" style={{ flexGrow: share, minHeight: SMALLEST.top }}>{top}</div>
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Height of the folders"
+        aria-valuenow={Math.round(share * 100)}
+        tabIndex={0}
+        title="Drag to resize. Double-click to reset."
+        onPointerDown={(event) => {
+          if (event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerMove={(event) => event.currentTarget.hasPointerCapture(event.pointerId) && place(event.clientY - box.current!.getBoundingClientRect().top)}
+        onDoubleClick={reset}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+          event.preventDefault()
+          place(above.current!.offsetHeight + (event.key === 'ArrowUp' ? -16 : 16))
+        }}
+        // Only a thin line, but easy to grab.
+        className="relative z-[1] h-px shrink-0 cursor-row-resize touch-none bg-neutral-200 outline-none after:absolute after:inset-x-0 after:-inset-y-1.5 hover:bg-blue-500 hover:ring-1 hover:ring-blue-500 focus-visible:bg-blue-500 focus-visible:ring-1 focus-visible:ring-blue-500 active:bg-blue-500 active:ring-1 active:ring-blue-500"
+      />
+      <div className="flex basis-0 flex-col" style={{ flexGrow: 1 - share, minHeight: SMALLEST.bottom }}>{bottom}</div>
+    </div>
   )
 }
 
@@ -73,14 +123,19 @@ function Projects() {
     if (sure) void deleteClip()
   }
   return (
-    <header className="flex h-12 shrink-0 items-center border-b border-neutral-200 px-2">
-      <select aria-label="Project" className={`${INPUT} mr-1 min-w-0 truncate font-medium`} value={clip.id} onChange={(event) => openClip(event.target.value)}>
+    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-neutral-200 px-2">
+      <select aria-label="Project" className={`${INPUT} min-w-0 flex-1 truncate font-medium`} value={clip.id} onChange={(event) => openClip(event.target.value)}>
         {clips.map(({ id, name }) => <option key={id} value={id}>{name || 'Untitled'}</option>)}
       </select>
-      <IconButton icon={Pencil} label="Rename project" onClick={() => void rename()} />
-      <IconButton icon={Plus} label="New project" onClick={() => void create()} />
-      <IconButton icon={Copy} label="Duplicate project" onClick={() => void duplicateClip()} />
-      <IconButton icon={Trash2} label="Delete project" onClick={() => void remove()} />
+      <Menu
+        label="Project actions"
+        items={[
+          { icon: Plus, label: 'New project', onSelect: () => void create() },
+          { icon: Pencil, label: 'Rename project', onSelect: () => void rename() },
+          { icon: Copy, label: 'Duplicate project', onSelect: () => void duplicateClip() },
+          { icon: Trash2, label: 'Delete project', danger: true, onSelect: () => void remove() },
+        ]}
+      />
     </header>
   )
 }

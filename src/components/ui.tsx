@@ -1,5 +1,5 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react'
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 
 export const INPUT = 'h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-neutral-900 hover:border-neutral-300'
 
@@ -15,6 +15,56 @@ export function IconButton({ icon: Icon, label, pressed, className = '', ...prop
     >
       <Icon size={16} />
     </button>
+  )
+}
+
+/** A button with three dots that opens a list of actions below it. */
+export function Menu({ label, items }: { label: string; items: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    list.current?.querySelector('button')?.focus()
+    const onPress = (event: PointerEvent) => !box.current?.contains(event.target as Node) && setOpen(false)
+    window.addEventListener('pointerdown', onPress, true)
+    return () => window.removeEventListener('pointerdown', onPress, true)
+  }, [open])
+  const close = () => {
+    setOpen(false)
+    box.current?.querySelector('button')?.focus()
+  }
+  const onKey = (event: KeyboardEvent) => {
+    if (!open) return
+    if (event.key === 'Escape') close()
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const buttons = [...list.current!.querySelectorAll('button')]
+    const now = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    buttons.at((now + (event.key === 'ArrowDown' ? 1 : -1)) % buttons.length)?.focus()
+  }
+  return (
+    <div ref={box} className="relative" onKeyDown={onKey} onBlur={(event) => event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}>
+      <IconButton icon={Ellipsis} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="aria-expanded:bg-neutral-100 aria-expanded:text-neutral-900" />
+      {open && (
+        <div ref={list} role="menu" aria-label={label} className="absolute top-full right-0 z-20 mt-1 w-48 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg">
+          {items.map(({ icon: Icon, label: name, danger, onSelect }) => (
+            <button
+              key={name}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close()
+                onSelect()
+              }}
+              className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left outline-none ${danger ? 'text-red-700 hover:bg-red-50 focus-visible:bg-red-50' : 'hover:bg-neutral-100 focus-visible:bg-neutral-100'}`}
+            >
+              <Icon size={16} className={danger ? '' : 'text-neutral-500'} /> {name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
