@@ -47,7 +47,8 @@ export function Canvas() {
   }, [full, solo])
 
   return (
-    <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col">
+    // 80% black. A grey without any colour, so it does not change how the colours of the clip look.
+    <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col bg-[#333]">
       <div className="mx-auto mt-4 flex items-center gap-3">
         <Segments
           label="Shapes to show"
@@ -55,10 +56,10 @@ export function Canvas() {
           options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.flat().map(option)]}
           onChange={show}
         />
-        <span title="These shapes have no ellipse of their own. They blend the ones of 16:9, 1:1 and 9:16." className="flex items-center gap-1.5 text-neutral-500"><Blend size={14} /> Blended</span>
+        <span title="These shapes have no ellipse of their own. They blend the ones of 16:9, 1:1 and 9:16." className="flex items-center gap-1.5 text-neutral-400"><Blend size={14} /> Blended</span>
         <Segments label="Blended shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />
       </div>
-      <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto' : 'overflow-hidden'}`}>
+      <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto [scrollbar-color:var(--color-neutral-500)_transparent]' : 'overflow-hidden'}`}>
         {/* Automatic margins centre it, and unlike centring they keep every edge within reach when it scrolls. */}
         <div className="m-auto flex flex-col items-center" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
           {fit > 0 && rows.map((row) => (
@@ -105,12 +106,12 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   )
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>
-      <figcaption className="flex items-center justify-between text-neutral-500" style={{ height: LABEL }}>
-        <span className="truncate"><span className="font-medium text-neutral-800">{shape}</span> {label}</span>
+      <figcaption className="flex items-center justify-between text-neutral-400" style={{ height: LABEL }}>
+        <span className="truncate"><span className="font-medium text-neutral-100">{shape}</span> {label}</span>
         {!isMain(shape) && <span className="ml-auto flex items-center gap-1.5 pr-2 text-xs"><Blend size={14} /> {blendText(shape)}</span>}
-        <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 hover:bg-neutral-200" onClick={() => show(solo ? null : shape)} />
+        <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 text-neutral-300! hover:bg-white/10! hover:text-white!" onClick={() => show(solo ? null : shape)} />
       </figcaption>
-      <div className="overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200" style={{ height: h * scale }}>
+      <div className="overflow-hidden bg-white shadow-md" style={{ height: h * scale }}>
         <Picture props={props} w={w} h={h} scale={scale} />
       </div>
     </figure>
@@ -123,7 +124,7 @@ function Picture({ props, w, h, scale }: { props: ClipSettings; w: number; h: nu
   return <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * scale, height: h * scale }} />
 }
 
-const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select')
+const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select, option')
 
 /** Ctrl or Cmd with Z, Shift Z or Y. Says whether it was one of those. */
 function undoWith(event: KeyboardEvent) {

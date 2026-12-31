@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, Square, Trash2, Upload, Volume2, X } from 'lucide-react'
+import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, Scan, Square, Trash2, Upload, Volume2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
@@ -323,6 +323,9 @@ function Tile({ asset }: { asset: Asset }) {
   )
 }
 
+// The corners follow those of the box around them: its 8 px, less its border of 1 px and the gap of 4 px.
+const LOGO_BUTTON = 'flex flex-col items-center justify-center gap-0.5 rounded-[3px] bg-neutral-200/70 text-xs font-medium text-neutral-900 hover:bg-neutral-300/80 focus-visible:outline-offset-0'
+
 function InThisClip() {
   const clip = useStore((s) => s.clip)
   const assets = useStore((s) => s.assets)
@@ -345,9 +348,18 @@ function InThisClip() {
   return (
     <section aria-label="In this clip" className="shrink-0 border-t border-neutral-200 bg-neutral-50 p-4">
       <h2 className="mb-2 font-medium">In this clip</h2>
-      <button type="button" title="Upload a logo" onClick={() => logoInput.current?.click()} className="mb-2 grid h-14 w-full place-items-center rounded-md border border-neutral-200 bg-white px-4 py-2 hover:border-neutral-400">
-        {logo ? <img src={logo.url} alt={`Logo: ${logo.name}`} draggable={false} className={`max-h-9 max-w-full object-contain ${notes.includes('shown-in-black') ? 'brightness-0' : ''}`} /> : <span className="flex items-center gap-1.5 text-neutral-600"><Upload size={14} /> Upload SVG logo</span>}
-      </button>
+      {logo ? (
+        <div className="group relative mb-2 grid h-14 place-items-center overflow-hidden rounded-lg border border-neutral-200 bg-white px-4 py-2">
+          <img src={logo.url} alt={`Logo: ${logo.name}`} draggable={false} className={`max-h-9 max-w-full object-contain ${notes.includes('shown-in-black') ? 'brightness-0' : ''}`} />
+          {/* Together the two buttons cover the logo, which shows through them blurred. The blur is on the whole area, so no sharp piece shows between them. */}
+          <div className="absolute inset-0 grid grid-cols-2 gap-1 p-1 opacity-0 backdrop-blur-md group-hover:opacity-100 has-focus-visible:opacity-100">
+            <button type="button" title="Swap it for a logo from your computer" onClick={() => logoInput.current?.click()} className={LOGO_BUTTON}><ArrowLeftRight size={16} /> Swap logo</button>
+            <button type="button" title={clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'} onClick={() => useStore.setState({ marking: true, playing: false })} className={LOGO_BUTTON}><Scan size={16} /> {clip.logoPart ? 'Change main part' : 'Mark main part'}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" title="Upload a logo" onClick={() => logoInput.current?.click()} className="mb-2 flex h-14 w-full items-center justify-center gap-1.5 rounded-md border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400"><Upload size={14} /> Upload SVG logo</button>
+      )}
       <FileInput ref={logoInput} kind="logo" />
       {notes.map((note) => <p key={note} className="mb-2 text-xs text-amber-800">{NOTES[note]}</p>)}
       {/* The whole row takes the drop, so letting go between two photos works too. */}

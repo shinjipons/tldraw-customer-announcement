@@ -61,3 +61,53 @@
     display: none;
   }
 }
+
+/*
+ * Browsers put their own arrow too close to the edge, so it is drawn here, as far from the right as from the top and
+ * bottom. Outside the layers, because it has to win from the padding of the field.
+ */
+select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6' fill='none' stroke='%23171717' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.25 4.5 4.75 8 1.25'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+@media (forced-colors: active) {
+  select {
+    appearance: auto;
+  }
+}
+
+/*
+ * The list looks like the overflow menu, and stays a real select, so the keyboard and screen readers keep working.
+ * Browsers that can't style it yet show their own list.
+ */
+@supports (appearance: base-select) {
+  @media (forced-colors: none) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: block;
+      line-height: 30px;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      @apply my-1 rounded-lg border border-neutral-200 bg-white p-1 text-[13px] text-neutral-900 shadow-lg;
+    }
+    option {
+      @apply flex h-8 items-center gap-2 rounded-md px-2 font-normal outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 checked:font-medium;
+    }
+    /* The tick of the current choice, on the right. */
+    option::checkmark {
+      order: 1;
+      margin-left: auto;
+      line-height: 0;
+      content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    }
+  }
+}
