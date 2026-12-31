@@ -69,7 +69,7 @@ function Fields() {
   )
   return (
     <>
-      <Section title="Customer" open>
+      <Section title="Customer">
         <TextField label="Customer name" value={clip.customer} onChange={(customer) => edit({ customer })} />
         <TextField label="Message on the large photo" value={o.welcomeText} placeholder="No message" onChange={(welcomeText) => setOptions({ welcomeText })} />
         <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.customer} onChange={(username1) => setOptions({ username1 })} />
@@ -78,7 +78,7 @@ function Fields() {
         {beside && <LogoShift />}
         <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> Change logo bounds</button>
       </Section>
-      <Section title="Effects" open>
+      <Section title="Effects">
         <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           {check('showFrameCursors', 'Show frame cursors')}
           {check('turnTogether', 'Turn photos together')}
@@ -114,7 +114,7 @@ function Fields() {
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
       <Section title="AI agent"><Agent /></Section>
-      <Section title="Danger zone" danger open>
+      <Section title="Danger zone" danger>
         <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
         <Slider label="Photo changes per second" hint="High values make the photos flash, which can trigger seizures in people with photosensitive epilepsy." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>

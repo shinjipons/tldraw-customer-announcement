@@ -86,8 +86,10 @@ export function Menu({ label, items }: { label: string; items: { icon: LucideIco
   )
 }
 
+/** Opens and closes. The browser remembers which, by its title. */
 export function Section({ title, open = false, danger = false, needs, toggle, children }: {
   title: string
+  /** Whether it is open on the first visit. */
   open?: boolean
   danger?: boolean
   /** Says what has to be on for this section to change anything. Until then it is faded, and what is in it should be disabled. */
@@ -96,8 +98,10 @@ export function Section({ title, open = false, danger = false, needs, toggle, ch
   toggle?: { label: string; checked: boolean; onChange: (checked: boolean) => void }
   children: ReactNode
 }) {
+  const key = `section-${title}`
+  const [openAtFirst] = useState(() => (localStorage.getItem(key) ?? (open ? 'open' : 'closed')) === 'open')
   return (
-    <details open={open} className="group border-b border-neutral-200">
+    <details open={openAtFirst} onToggle={(event) => localStorage.setItem(key, event.currentTarget.open ? 'open' : 'closed')} className="group border-b border-neutral-200">
       <summary className="flex h-10 list-none items-center gap-1.5 px-4 font-medium hover:bg-neutral-50">
         <ChevronRight size={14} className="text-neutral-400 transition-transform group-open:rotate-90" />
         <span className={`transition-opacity ${danger ? 'text-red-700' : ''} ${needs ? 'opacity-50' : ''}`}>{title}</span>
