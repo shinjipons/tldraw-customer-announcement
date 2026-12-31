@@ -10,8 +10,7 @@
     "typecheck": "tsc -b",
     "studio": "remotion studio",
     "render": "remotion render Reveal out/reveal-16x9.mp4",
-    "option-clips": "node remotion/renderOptionClips.mjs",
-    "mcp": "node mcp/server.mjs"
+    "option-clips": "node remotion/renderOptionClips.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.2",
@@ -28,9 +27,9 @@
     "perfect-freehand": "1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "redis": "^6.4.0",
     "remotion": "4.0.551",
     "tailwindcss": "^4.3.5",
-    "ws": "^8.23.4",
     "zod": "4.6.7",
     "zustand": "^5.1.1"
   },

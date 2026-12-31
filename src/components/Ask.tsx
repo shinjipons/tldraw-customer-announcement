@@ -72,7 +72,7 @@ function Dialog({ title, text, action, danger, input }: Question) {
         {input && <TextField label={input.label} value={value} onChange={setValue} />}
         <div className="mt-2 flex justify-end gap-2">
           <button ref={cancel} type="button" onClick={() => answer(null)} className="h-9 rounded-md border border-neutral-200 px-3.5 font-medium hover:bg-neutral-50">Cancel</button>
-          <button type="submit" disabled={empty} className={`h-9 rounded-md px-3.5 font-medium disabled:opacity-40 ${danger ? 'bg-red-400 text-neutral-950 hover:bg-red-500' : 'bg-neutral-900 text-white hover:bg-neutral-700'}`}>{action}</button>
+          <button type="submit" disabled={empty} className={`h-9 rounded-md px-3.5 font-medium disabled:opacity-40 ${danger ? 'bg-red-400 text-white hover:bg-red-500' : 'bg-neutral-900 text-white hover:bg-neutral-700'}`}>{action}</button>
         </div>
       </form>
     </dialog>

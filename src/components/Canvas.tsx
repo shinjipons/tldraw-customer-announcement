@@ -13,13 +13,28 @@ import { clampFrame, show, useStore } from '../lib/store'
 import { IconButton, INPUT, Segments } from './ui'
 
 const LABELS: Record<Shape, string> = { '16:9': 'Landscape', '1.91:1': 'Link post', '4:3': 'Classic', '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Mobile' }
-/** Shown together, row by row. The others can be shown one at a time. */
-const TOGETHER: Shape[][] = [['16:9'], ['1:1', '9:16']]
+/** Shown together. The others can be shown one at a time. */
+const TOGETHER: Shape[] = ['16:9', '1:1', '9:16']
 const option = (shape: Shape) => ({ value: shape as Shape | null, label: shape, title: `Show only ${shape}, ${LABELS[shape].toLowerCase()}${isMain(shape) ? '' : `. ${blendText(shape)}.`}` })
 const GAP = 24
 const PADDING = 32
 /** Height of the line with the name of a shape, and the space below it. */
 const LABEL = 32
+/** Between 16:9 and the line with the name of 1:1 below it. */
+const STACK_GAP = 8
+/** How much of the height that 16:9 and 1:1 share goes to 16:9. */
+const LANDSCAPE_SHARE = 347 / 715
+
+/** The scale of each shape when they show together: 16:9 above 1:1, and next to them 9:16, exactly as tall as both. */
+function scalesTogether(width: number, height: number) {
+  const between = STACK_GAP + LABEL
+  /** Width of 16:9 for every pixel of height that it shares with 1:1. */
+  const landscape = (LANDSCAPE_SHARE * SHOTS['16:9'].w) / SHOTS['16:9'].h
+  const tall = Math.max(0, Math.min(height - LABEL, (width - GAP + landscape * between) / (landscape + SHOTS['9:16'].w / SHOTS['9:16'].h)))
+  const shared = Math.max(0, tall - between)
+  return { '16:9': (shared * LANDSCAPE_SHARE) / SHOTS['16:9'].h, '1:1': (shared * (1 - LANDSCAPE_SHARE)) / SHOTS['1:1'].h, '9:16': tall / SHOTS['9:16'].h }
+}
+
 /** The scale at which a shape is as large as its video. Only 1.91:1 is exported at another size than it is arranged in. */
 const fullScale = (shape: Shape) => (shape === '1.91:1' ? 1200 / SHOTS[shape].w : 1)
 
@@ -47,7 +62,7 @@ function ShapeBar() {
         <Segments
           label="Shapes to show"
           value={solo}
-          options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.flat().map(option)]}
+          options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.map(option)]}
           onChange={show}
         />
         <div className="flex items-center gap-1">
@@ -82,12 +97,9 @@ export function Canvas() {
     return () => observer.disconnect()
   }, [])
 
-  const rows = solo ? [[solo]] : TOGETHER
-  // One scale for all of them, so they compare as they do in real life.
-  const wide = rows.map((row) => (size.w - 2 * PADDING - GAP * (row.length - 1)) / row.reduce((sum, shape) => sum + SHOTS[shape].w, 0))
-  const height = rows.reduce((sum, row) => sum + Math.max(...row.map((shape) => SHOTS[shape].h)), 0)
-  const fit = Math.max(0, Math.min(...wide, (size.h - 2 * PADDING - LABEL * rows.length - GAP * (rows.length - 1)) / height))
-  const scale = full && solo ? fullScale(solo) : fit
+  const space = { w: size.w - 2 * PADDING, h: size.h - 2 * PADDING }
+  const together = scalesTogether(space.w, space.h)
+  const fit = solo ? Math.max(0, Math.min(space.w / SHOTS[solo].w, (space.h - LABEL) / SHOTS[solo].h)) : together['16:9']
 
   // Nothing shows until the space is measured.
   const shown = fit > 0
@@ -117,22 +129,27 @@ export function Canvas() {
       <ShapeBar />
       <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto [scrollbar-color:var(--color-neutral-500)_transparent]' : 'overflow-hidden'}`}>
         {/* Automatic margins centre it, and unlike centring they keep every edge within reach when it scrolls. */}
-        <div className="m-auto flex flex-col items-center" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
-          {shown && rows.map((row) => (
-            <div key={row[0]} className="flex items-start" style={{ gap: GAP }}>
-              {row.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
-            </div>
-          ))}
+        <div className="m-auto flex items-start" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
+          {shown && solo && <Preview key={solo} shape={solo} scale={full ? fullScale(solo) : fit} />}
+          {shown && !solo && (
+            <>
+              <div className="flex flex-col" style={{ gap: STACK_GAP }}>
+                <Preview shape="16:9" scale={together['16:9']} />
+                <Preview shape="1:1" scale={together['1:1']} />
+              </div>
+              <Preview shape="9:16" scale={together['9:16']} />
+            </>
+          )}
         </div>
       </div>
-      <Transport fit={fit / (solo ? fullScale(solo) : 1)} />
+      <Transport fit={solo ? fit / fullScale(solo) : null} />
     </main>
   )
 }
 
 const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false, instagram: false })
 
-function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
+function Preview({ shape, scale }: { shape: Shape; scale: number }) {
   const { w, h } = SHOTS[shape]
   const options = useStore((s) => s.clip.options)
   const logoSize = useStore((s) => s.clip.logoSize)
@@ -163,7 +180,7 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>
       <figcaption className="flex items-center justify-between text-neutral-400" style={{ height: LABEL }}>
-        <span className="truncate"><span className="font-medium text-neutral-100">{shape}</span> {label}</span>
+        <span className="truncate"><span className="font-medium text-neutral-100">{shape}</span> {LABELS[shape]}</span>
         {!isMain(shape) && <span className="ml-auto flex items-center gap-1.5 pr-2 text-xs"><Blend size={14} /> {blendText(shape)}</span>}
         <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 text-neutral-300! hover:bg-white/10! hover:text-white!" onClick={() => show(solo ? null : shape)} />
       </figcaption>
@@ -202,8 +219,8 @@ function undoWith(event: KeyboardEvent) {
   return true
 }
 
-/** Fits the canvas in the window, or shows one shape at the size of its video. */
-function Zoom({ fit }: { fit: number }) {
+/** Fits the canvas in the window, or shows one shape at the size of its video. Shapes that show together each have their own scale, so then `fit` is null. */
+function Zoom({ fit }: { fit: number | null }) {
   const solo = useStore((s) => s.solo)
   const zoom = useStore((s) => s.zoom)
   return (
@@ -218,13 +235,13 @@ function Zoom({ fit }: { fit: number }) {
         event.target.blur()
       }}
     >
-      <option value="fit">Fit ({Math.round(fit * 100)}%)</option>
+      <option value="fit">{fit === null ? 'Fit' : `Fit (${Math.round(fit * 100)}%)`}</option>
       {solo && <option value="full">100%</option>}
     </select>
   )
 }
 
-function Transport({ fit }: { fit: number }) {
+function Transport({ fit }: { fit: number | null }) {
   const player = useRef<PlayerRef>(null)
   /** Not 0 after a reload, which keeps the playhead where it was. */
   const [start] = useState(() => useStore.getState().frame)

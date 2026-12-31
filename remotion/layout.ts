@@ -453,6 +453,31 @@ export function layoutFrames(t: number, o: Orbit) {
   })
 }
 
+/** All that the images reach on their way around the ellipse, before and after it tips into 3D, and how much of the tldraw logo they cover at most, from 0 to 1. */
+export function reachOf(o: Orbit): { left: number; top: number; right: number; bottom: number; hidesLogo: number } {
+  const { w: W, h: H } = o.shot
+  const logo = tldrawAlone(o.shot)
+  const reach = { left: W, top: H, right: 0, bottom: 0, hidesLogo: 0 }
+  for (const t of [T.drawStarts[1], T.gatherStart]) {
+    for (let k = 0; k < o.images; k++) {
+      for (let degrees = 0; degrees < 360; degrees += 10) {
+        const { x, y, w, h } = frameAt(k, degrees, t, o).rect
+        reach.left = Math.min(reach.left, x)
+        reach.top = Math.min(reach.top, y)
+        reach.right = Math.max(reach.right, x + w)
+        reach.bottom = Math.max(reach.bottom, y + h)
+        const across = Math.min(x + w, W / 2 + logo.w / 2) - Math.max(x, W / 2 - logo.w / 2)
+        const down = Math.min(y + h, H / 2 + logo.h / 2) - Math.max(y, H / 2 - logo.h / 2)
+        reach.hidesLogo = Math.max(reach.hidesLogo, (Math.max(0, across) * Math.max(0, down)) / (logo.w * logo.h))
+      }
+    }
+  }
+  return reach
+}
+
+/** When each image lands in the row, from left to right, in seconds. */
+export const landingTimes = (o: Orbit) => Array.from({ length: o.images }, (_, k) => k).sort((a, b) => barSlot(a, o) - barSlot(b, o)).map((k) => dropOf(k, barSlot(k, o), o).lands)
+
 /** How much of frame k is visible: dragged out by its cursor from 0 to 1, or there at once when it spawns. */
 export function drawn(k: number, t: number, o: Orbit) {
   if (!isDrawn(k)) return t >= spawnTime(k, o.images) ? 1 : 0

@@ -150,6 +150,23 @@ export function Check({ label, hint, checked, disabled, onChange }: { label: str
   )
 }
 
+/** For something that starts or stops, rather than a setting of the clip. Indented below the title above it. */
+export function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer flex-col gap-1 pl-5">
+      <span className="flex items-center justify-between gap-2 font-medium">
+        {label}
+        <span className="relative h-5 w-9 shrink-0">
+          <input type="checkbox" role="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0" />
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-green-600 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 motion-reduce:transition-none" />
+          <span aria-hidden className="pointer-events-none absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4 motion-reduce:transition-none" />
+        </span>
+      </span>
+      {hint && <span className="text-xs text-neutral-500">{hint}</span>}
+    </label>
+  )
+}
+
 export function Select<T extends string>({ label, effect, value, options, onChange }: { label: string; effect?: Effect; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
   return (
     <label {...(effect && lightsUp(effect))} className="flex flex-col gap-1">

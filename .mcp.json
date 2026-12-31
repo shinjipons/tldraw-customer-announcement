@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "customer-announcements": {
-      "command": "node",
-      "args": ["mcp/server.mjs"]
+      "type": "http",
+      "url": "http://localhost:5173/api/mcp"
     }
   }
 }

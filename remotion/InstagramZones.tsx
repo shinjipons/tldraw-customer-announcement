@@ -8,7 +8,7 @@ const BUTTONS = { left: 881, top: 971, width: 88, height: 698 }
 const PROGRESS = { left: 131, top: 1701, width: 818, height: 10 }
 const TABS = { left: 161, top: 1741, width: 758, height: 128 }
 
-const COVERED = 'rgb(229 72 66 / 0.42)'
+const COVERED = 'rgb(229 72 66 / 0.12)'
 const BLUE = '#2f80ff'
 
 /** The clip stays visible through all of it. */
@@ -18,7 +18,7 @@ export function InstagramZones() {
   const line = 2 * pixel
   // Equally large on screen in every preview, until the names would no longer fit.
   const fontSize = Math.min(11 * pixel, 38)
-  const measured = (box: CSSProperties): CSSProperties => ({ position: 'absolute', ...box, backgroundColor: 'rgb(229 72 66 / 0.35)', outline: `${line}px dashed #fff`, outlineOffset: -line })
+  const measured = (box: CSSProperties): CSSProperties => ({ position: 'absolute', ...box, backgroundColor: 'rgb(229 72 66 / 0.14)', outline: `${line}px dashed #e54842`, outlineOffset: -line })
   const name = (place: CSSProperties, color: string, children: ReactNode) => (
     <div style={{ position: 'absolute', padding: '0.25em 0.6em', ...place, borderRadius: '1em', backgroundColor: color, color: '#fff', whiteSpace: 'nowrap' }}>{children}</div>
   )
