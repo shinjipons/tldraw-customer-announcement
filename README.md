@@ -40,6 +40,7 @@ Open the address it prints. Changes to the code show up straight away.
 | Left and right arrow | Move one frame |
 | M | Sound on or off |
 | L | Loop on or off |
+| G | Guides on or off |
 
 Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between projects.
 

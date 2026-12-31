@@ -106,7 +106,7 @@ function Fields() {
         <Slider label="Marker" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => setOptions({ markerFilter: MARKERS[place].filter })} />
         <Select label="Photos landing" effect="stackClicks" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
       </Section>
-      <Section title="Guides" toggle={{ label: 'Show guides', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
+      <Section title="Guides" toggle={{ label: 'Show guides (G)', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
         {guide('centre', 'Centre')}
         {guide('thirds', 'Thirds')}
         {guide('margins', 'Margins')}
