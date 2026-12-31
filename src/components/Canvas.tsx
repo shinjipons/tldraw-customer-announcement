@@ -94,8 +94,8 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
       // Far too slow to play. It is only in the export.
       motionBlur: { ...settings.motionBlur, enabled: false },
       ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: handles && isMain(shape) },
-      // A blended ellipse shows as a dashed line without handles.
-      guides: handles && !isMain(shape) ? withRing(settings.guides) : settings.guides,
+      // A blended ellipse shows as a dashed line without handles. No other shape has that line, also when an older project had it on.
+      guides: handles && !isMain(shape) ? withRing(settings.guides) : { ...settings.guides, ring: false },
       preview: true,
       onEllipse: (ellipse: Partial<Ellipse>) => {
         if (!isMain(shape)) return

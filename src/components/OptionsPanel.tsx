@@ -110,7 +110,6 @@ function Fields() {
         {guide('centre', 'Centre')}
         {guide('thirds', 'Thirds')}
         {guide('margins', 'Margins')}
-        {guide('ring', 'Path of the photos')}
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
       <Section title="AI agent"><Agent /></Section>
