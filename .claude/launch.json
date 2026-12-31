@@ -20,6 +20,17 @@
         "--no-open"
       ],
       "port": 3123
+    },
+    {
+      "name": "built-app",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--port=4173",
+        "--strictPort"
+      ],
+      "port": 4173
     }
   ]
 }

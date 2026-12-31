@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { AbsoluteFill } from 'remotion'
-import { H, W, type Rect } from './layout'
+import { AbsoluteFill, useVideoConfig } from 'remotion'
+import { type Rect } from './layout'
 
 export interface Box {
   k: number
@@ -12,7 +12,7 @@ export interface Box {
   edges: ReactNode
 }
 
-/** How far an image in the row reaches under its neighbours, in pixels. Without it, Studio's scaled preview shows white lines between them. */
+/** How far an image or a slice of a logo in the row reaches into its neighbours, in pixels. Without it, white lines show between them. */
 export const OVERLAP = 2
 
 /** Same white as the background. No face gets darker or brighter as it turns. */
@@ -26,6 +26,7 @@ const fill = { position: 'absolute', inset: 0 } as const
  * included, so the slices join up with each other and with everything around them once every box has turned.
  */
 export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logos: ((box: number) => ReactNode)[]; cameraDistance: number }) {
+  const { width, height } = useVideoConfig()
   return (
     // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly.
     <AbsoluteFill style={{ perspective: cameraDistance, zIndex: 25 }}>
@@ -34,9 +35,15 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
           const depth = rect.h / 2
           const face = { ...fill, overflow: 'hidden', backfaceVisibility: 'hidden' } as const
           const side = { ...face, right: undefined, width: rect.h, background: SIDE }
+          const next = (edge: number) => boxes.find((other) => other.k !== k && (Math.abs(other.rect.x - edge) < 1 || Math.abs(other.rect.x + other.rect.w - edge) < 1))
           // Sides only show between boxes at different angles. Drawn anywhere else, they leave a faint line at the seam.
-          const showsSide = (edge: number) =>
-            boxes.some((other) => other.k !== k && Math.abs(other.turn - turn) > 0.01 && (Math.abs(other.rect.x - edge) < 1 || Math.abs(other.rect.x + other.rect.w - edge) < 1))
+          const showsSide = (edge: number) => {
+            const other = next(edge)
+            return !!other && Math.abs(other.turn - turn) > 0.01
+          }
+          // Slices overlap wherever they meet. At different angles, that covers the side when it is only a sliver.
+          const overlap = (edge: number) => (next(edge) ? OVERLAP : 0)
+          const reach = { left: overlap(rect.x), right: overlap(rect.x + rect.w) }
           return (
             <div
               key={k}
@@ -55,12 +62,12 @@ export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logo
               {[
                 image,
                 ...logos.map((logo) => (
-                  <div style={{ position: 'absolute', left: -rect.x, top: -rect.y, width: W, height: H, isolation: 'isolate' }}>{logo(i)}</div>
+                  <div style={{ position: 'absolute', left: reach.left - rect.x, top: -rect.y, width, height, isolation: 'isolate' }}>{logo(i)}</div>
                 )),
               ].map((content, n) =>
                 // Faces a quarter turn away or more cannot be seen.
                 Math.abs(turn - n) < 1 ? (
-                  <div key={n} style={{ ...face, transform: `rotateX(${90 * n}deg) translateZ(${depth}px)` }}>
+                  <div key={n} style={{ ...face, ...(n > 0 && { left: -reach.left, right: -reach.right }), transform: `rotateX(${90 * n}deg) translateZ(${depth}px)` }}>
                     {content}
                   </div>
                 ) : null,

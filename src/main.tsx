@@ -1,17 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { Dashboard } from './pages/Dashboard'
-import { Editor } from './pages/Editor'
+import { App } from './App'
 import './styles.css'
+
+// Lets the clip find its files wherever the app is hosted, even in a subfolder.
+Object.assign(window, { remotion_staticBase: new URL('.', document.baseURI).pathname.replace(/\/$/, '') })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/p/:id" element={<Editor />} />
-      </Routes>
-    </BrowserRouter>
+    <App />
   </StrictMode>,
 )
+
+// Keeps a copy of the whole app in the browser, so it also opens without internet.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error)

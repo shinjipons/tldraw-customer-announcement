@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "customer-announcements": {
+      "command": "node",
+      "args": ["mcp/server.mjs"]
+    }
+  }
+}

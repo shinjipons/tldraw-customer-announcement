@@ -1,6 +1,6 @@
 import { getStroke } from 'perfect-freehand'
 import { Easing } from 'remotion'
-import { H, W, inkPoints, mix, type Orbit } from './layout'
+import { inkPoints, mix, type Orbit } from './layout'
 
 export interface Ink {
   /** Line width in pixels at the top of the ring, where it is farthest away. */
@@ -42,7 +42,7 @@ export function InkPath({ t, orbit, ink }: { t: number; orbit: Orbit; ink: Ink }
   const d = inkOutline(t, orbit, ink)
   if (!d) return null
   return (
-    <svg width={W} height={H} style={{ position: 'absolute', zIndex: 5 }}>
+    <svg width={orbit.shot.w} height={orbit.shot.h} style={{ position: 'absolute', zIndex: 5 }}>
       <path d={d} fill="#1d1d1d" />
     </svg>
   )

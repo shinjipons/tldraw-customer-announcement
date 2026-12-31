@@ -9,21 +9,30 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "studio": "remotion studio",
-    "render": "remotion render Reveal out/reveal-16x9.mp4"
+    "render": "remotion render Reveal out/reveal-16x9.mp4",
+    "option-clips": "node remotion/renderOptionClips.mjs",
+    "mcp": "node mcp/server.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource/archivo": "^6.0.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@remotion/cli": "4.0.551",
-    "@remotion/google-fonts": "4.0.551",
     "@remotion/media": "4.0.551",
+    "@remotion/player": "4.0.551",
     "@remotion/studio": "4.0.551",
+    "@remotion/web-renderer": "4.0.551",
+    "@tailwindcss/vite": "^4.3.5",
     "idb": "^8.0.4",
-    "mp4-muxer": "^5.2.2",
+    "lucide-react": "^1.97.0",
     "perfect-freehand": "1.2.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7",
     "remotion": "4.0.551",
-    "zod": "4.6.7"
+    "tailwindcss": "^4.3.5",
+    "ws": "^8.23.4",
+    "zod": "4.6.7",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
