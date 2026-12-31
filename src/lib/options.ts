@@ -29,7 +29,7 @@ export const optionsSchema = revealSchema.pick({
   stackClicks: true,
   motionBlur: true,
 }).extend({
-  /** Every main shape has its own ellipse. The other shapes blend between them: see ellipse.ts. */
+  /** Every main shape has its own ellipse, all with the same depth. The other shapes blend between them: see ellipse.ts. */
   ellipses: z.object({ '16:9': ellipseSchema, '1:1': ellipseSchema, '9:16': ellipseSchema }),
 })
 export type Options = z.infer<typeof optionsSchema>
@@ -60,10 +60,19 @@ export type Changes = { [K in Exclude<keyof Options, 'ellipses'>]?: Options[K] e
   ellipses?: { [S in MainShape]?: Partial<Ellipse> }
 }
 
+/** Changing the depth of one ellipse changes it for all of them. */
+function withOneDepth(ellipses: Options['ellipses'], changes: Changes['ellipses']): Options['ellipses'] {
+  const depths = new Set(Object.values(changes ?? {}).map((ellipse) => ellipse.depth).filter((depth) => depth !== undefined))
+  if (depths.size === 0) return ellipses
+  if (depths.size > 1) throw new Error('The depth of the ellipse has to be the same for every shape.')
+  const [depth] = depths
+  return { '16:9': { ...ellipses['16:9'], depth }, '1:1': { ...ellipses['1:1'], depth }, '9:16': { ...ellipses['9:16'], depth } }
+}
+
 export function changeOptions(current: Options, changes: Changes): Options {
   const result = optionsSchema.safeParse(merge(current, changes))
   if (!result.success) throw new Error(z.prettifyError(result.error))
-  return result.data
+  return { ...result.data, ellipses: withOneDepth(result.data.ellipses, changes.ellipses) }
 }
 
 /** Saved options may be from before a setting was added or removed. */
@@ -75,6 +84,13 @@ export function restoreOptions(saved: unknown): Options {
   // Ellipses used to have more settings: a centre and a speed.
   if (isObject(rest.ellipses)) {
     rest.ellipses = Object.fromEntries(Object.entries(rest.ellipses).map(([shape, ellipse]) => [shape, isObject(ellipse) ? Object.fromEntries(Object.entries(ellipse).filter(([key]) => Object.hasOwn(ellipseSchema.shape, key))) : ellipse]))
+  }
+  // Every shape used to have its own depth. Keeps the first one that was changed.
+  if (isObject(rest.ellipses)) {
+    const ellipses = Object.entries(rest.ellipses).filter((entry): entry is [string, Record<string, unknown>] => isObject(entry[1]))
+    const depths = ellipses.map(([, ellipse]) => ellipse.depth).filter((depth) => depth !== undefined)
+    const depth = depths.find((other) => other !== DEFAULT_OPTIONS.ellipses['16:9'].depth) ?? depths[0]
+    if (depth !== undefined) rest.ellipses = Object.fromEntries(ellipses.map(([shape, ellipse]) => [shape, { ...ellipse, depth }]))
   }
   let options = DEFAULT_OPTIONS
   for (const [key, value] of Object.entries(rest)) {
