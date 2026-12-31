@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Play, Plus, RotateCcw, Scan, Square, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpDown, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Play, Plus, RotateCcw, Scan, Square, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
@@ -579,7 +579,7 @@ function PhotoSlot({ index, place, photo, moving, onMove, onOver, onEnd }: { ind
       {photo && (
         <>
           <button type="button" aria-label={`Swap photo ${index + 1}`} title="Swap with another photo" aria-pressed={active} onClick={toggleSwap} className={`${small} -left-1.5 aria-pressed:bg-blue-600 aria-pressed:opacity-100`}>
-            <ArrowLeftRight size={11} />
+            <ArrowUpDown size={11} />
           </button>
           <button type="button" aria-label={`Remove photo ${index + 1}`} title="Remove" onClick={() => clearPhoto(index)} className={`${small} -right-1.5`}>
             <X size={12} />
