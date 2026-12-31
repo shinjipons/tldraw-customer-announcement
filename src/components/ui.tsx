@@ -105,11 +105,11 @@ export function Section({ title, open = false, danger = false, toggle, children 
 }
 
 /** A row of buttons of which one is on. */
-export function Segments<T extends string | null>({ label, value, options, wide, onChange }: { label: string; value: T; options: readonly { value: T; label: string; title?: string }[]; wide?: boolean; onChange: (value: T) => void }) {
+export function Segments<T extends string | null>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string; title?: string }[]; onChange: (value: T) => void }) {
   return (
     <div role="group" aria-label={label} className="flex gap-0.5 rounded-lg bg-neutral-200 p-0.5">
       {options.map((option) => (
-        <button key={option.value} type="button" title={option.title} aria-pressed={option.value === value} onClick={() => onChange(option.value)} className={`h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-white aria-pressed:text-neutral-900 aria-pressed:shadow-xs ${wide ? 'flex-1' : ''}`}>
+        <button key={option.value} type="button" title={option.title} aria-pressed={option.value === value} onClick={() => onChange(option.value)} className="h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-white aria-pressed:text-neutral-900 aria-pressed:shadow-xs">
           {option.label}
         </button>
       ))}

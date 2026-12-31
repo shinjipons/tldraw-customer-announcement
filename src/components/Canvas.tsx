@@ -98,7 +98,6 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
       preview: true,
       onEllipse: (ellipse: Partial<Ellipse>) => {
         if (!isMain(shape)) return
-        useStore.setState({ ellipseShape: shape })
         useStore.getState().setOptions({ ellipses: { [shape]: ellipse } })
       },
       uploaded: customerFor(customer, { logoSize, logoPart, logoShiftY }),

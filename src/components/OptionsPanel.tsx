@@ -4,13 +4,12 @@ import { SHOTS, type Shape } from '../../remotion/shots'
 import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
 import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
-import { MAIN_SHAPES, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Changes, type Options } from '../lib/options'
-import { missing, show, useStore } from '../lib/store'
+import { missing, useStore } from '../lib/store'
 import { ask } from './Ask'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
-import { Check, IconButton, Section, Segments, Select, TextField } from './ui'
+import { Check, IconButton, Section, Select, TextField } from './ui'
 
 export function OptionsPanel() {
   return (
@@ -49,17 +48,12 @@ function Fields() {
   const handles = useStore((s) => s.handles)
   const { edit, setOptions } = useStore.getState()
   const o = clip.options
-  const ellipseShape = useStore((s) => s.ellipseShape)
-  const ellipse = o.ellipses[ellipseShape]
   const { ink } = o
   /** Whether a shape on the canvas has the two logos side by side. */
   const beside = useStore((s) => !s.solo || !SHOTS[s.solo].lockup.stacked)
   type Key = keyof Options
   const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, hint?: string) => (
     <Check label={label} hint={hint} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
-  )
-  const ring = (key: keyof Ellipse, label: string, min: number, max: number, step: number, unit?: string) => (
-    <Slider label={label} value={ellipse[key]} min={min} max={max} step={step} unit={unit} onChange={(value) => setOptions({ ellipses: { [ellipseShape]: { [key]: value } } })} />
   )
   const guide = (key: 'centre' | 'thirds' | 'margins' | 'ring', label: string) => (
     <Check label={label} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
@@ -84,16 +78,11 @@ function Fields() {
         <Check label="Dotted grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
         <Check label="Hand throws the photo" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
       </Section>
-      <Section title="Ellipse" toggle={{ label: 'Show handles on the canvas', checked: handles, onChange: (on) => useStore.setState({ handles: on }) }}>
-        <Segments label="Shape of the ellipse" wide value={ellipseShape} options={[...MAIN_SHAPES].reverse().map((shape) => ({ value: shape, label: shape }))} onChange={(shape) => (useStore.getState().solo ? show(shape) : useStore.setState({ ellipseShape: shape }))} />
-        <p className="text-neutral-500">Each of these has its own ellipse. Drag its orange handles, or use the sliders. 1.91:1, 4:3 and 4:5 blend between them.</p>
-        {ring('radiusX', 'Width', 0.1, 0.6, 0.005)}
-        {ring('radiusY', 'Height', 0.1, 0.6, 0.005)}
-        {ring('rotation', 'Rotation', -45, 45, 1, '°')}
-        {ring('speedWhileDrawn', 'Speed while drawn', 0, 100, 5, '°/s')}
-        {ring('depth', 'Perspective', 0, 1, 0.05)}
-        <button type="button" onClick={() => setOptions({ ellipses: Object.fromEntries(MAIN_SHAPES.map((shape) => [shape, ellipse])) })} className="h-8 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Copy {ellipseShape} to the other two</button>
-      </Section>
+      {/* Looks like the sections, but has nothing to open. */}
+      <label className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
+        Show ellipse
+        <input type="checkbox" className="ml-auto" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
+      </label>
       <Section title="Photos and ink">
         <Slider label="Rounded corners" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur behind the large photo" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />

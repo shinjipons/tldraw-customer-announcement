@@ -4,7 +4,6 @@ import type { Shape } from '../../remotion/shots'
 import { EXAMPLE, fileOf, forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset } from './assets'
 import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer'
 import * as db from './db'
-import { isMain, type MainShape } from './ellipse'
 import { FRAMES } from './exportClip'
 import { endStep, NO_HISTORY, record, rewrite, stepOf, type History, type Step } from './history'
 import { isSvg } from './logo'
@@ -63,12 +62,10 @@ interface State {
   solo: Shape | null
   /** Shows the canvas as large as fits, or one shape at the size of its video. */
   zoom: 'fit' | 'full'
-  /** Shows the handles to drag the ellipse with. */
+  /** Shows the ellipse, with the handles to drag it with. */
   handles: boolean
   /** Shows the dialog to mark the main part of the logo. */
   marking: boolean
-  /** The shape whose ellipse the sliders change. */
-  ellipseShape: MainShape
 
   load: () => Promise<void>
   edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'logoShiftY' | 'photos' | 'options'>>) => Promise<void>
@@ -221,7 +218,6 @@ export const useStore = create<State>()((set, get) => {
     zoom: 'fit',
     handles: true,
     marking: false,
-    ellipseShape: '16:9',
 
     load: async () => {
       if (get().ready) return
@@ -369,8 +365,8 @@ export const useStore = create<State>()((set, get) => {
   }
 })
 
-/** Shows one shape, or all the main ones, and lets the sliders follow. */
-export const show = (solo: Shape | null) => useStore.setState({ solo, ...(solo ? isMain(solo) && { ellipseShape: solo } : { zoom: 'fit' }) })
+/** Shows one shape, or all the main ones. */
+export const show = (solo: Shape | null) => useStore.setState({ solo, ...(!solo && { zoom: 'fit' }) })
 
 /** What is still missing before the clip can be exported. */
 export function missing({ logo, photos }: Clip): string | null {
