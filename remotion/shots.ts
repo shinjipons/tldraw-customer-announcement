@@ -23,7 +23,7 @@ export interface Shot extends Size {
   dropAhead: number
   /** How many frames later than in 16:9 each of the four images lands, so the clicks in Reveal.tsx play on time. */
   landsLater: [number, number, number, number]
-  /** The two logos together, with the cross in the exact centre between them. */
+  /** The two logos together, with the cross between them in the exact centre, or above it by `lift`. */
   lockup: {
     /** tldraw above the customer, instead of to its left. */
     stacked: boolean
@@ -35,6 +35,8 @@ export interface Shot extends Size {
     gap: number
     /** Length of the lines of the cross. */
     cross: number
+    /** How far everything is above the centre of the shot. */
+    lift?: number
   }
 }
 
@@ -125,6 +127,7 @@ export const SHOTS: Record<Shape, Shot> = {
     rowHeight: 720,
     dropAhead: 15,
     landsLater: [8, 8, 5, 0],
-    lockup: { stacked: true, tldraw: 660, customer: { w: 770, h: 230 }, gap: 104, cross: 76 },
+    // Lifted to the middle of what Instagram leaves uncovered: see InstagramZones.tsx.
+    lockup: { stacked: true, tldraw: 660, customer: { w: 770, h: 230 }, gap: 104, cross: 76, lift: 202 },
   },
 }
