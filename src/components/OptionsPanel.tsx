@@ -90,9 +90,9 @@ function Fields() {
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
       </Section>
-      <Section title="Ink">
-        <Slider label="Thinnest ink" value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
-        <Slider label="Thickest ink" value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
+      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink and pen” under Effects to see these.'}>
+        <Slider label="Thinnest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
+        <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
       <Section title="Sounds">
         <Select label="Marker" value={o.markerFilter} options={[{ value: 'off', label: 'Unfiltered' }, { value: '7 kHz', label: 'Bright' }, { value: '4 kHz', label: 'Soft' }, { value: '2.5 kHz', label: 'Muffled' }]} onChange={(markerFilter) => setOptions({ markerFilter })} />

@@ -3,8 +3,8 @@ import { DURATION, T } from '../../remotion/timeline'
 import { turnTimes } from '../../remotion/layout'
 import type { Options } from './options'
 
-/** What the timeline can show the moments of: the options under Effects, by the names of their clips, and the sliders under Photos. */
-export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage'
+/** What the timeline can show the moments of: the options under Effects, by the names of their clips, and the sliders under Photos and Ink. */
+export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink'
 
 /** Opening.tsx has the last letter of tldraw in place on this frame, at 60 a second. */
 const LOGO_BUILT = 52 / 60
@@ -37,5 +37,8 @@ export function timesOf(effect: Effect, { turnTogether }: Options): [from: numbe
     // While the large photo is in front.
     case 'blurBehindLargeImage':
       return [[T.coverIn, T.coverOut]]
+    // The line itself, without the pen coming in.
+    case 'ink':
+      return [[T.pathStart, T.eraseStart + T.eraseLength]]
   }
 }

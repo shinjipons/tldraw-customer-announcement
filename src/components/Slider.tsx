@@ -11,7 +11,7 @@ const CLICK = 3
  * small changes, or click it to type a number. Below it is a real range input, for the keyboard and
  * screen readers. Pointing at one with an `effect` shows on the timeline when it happens.
  */
-export function Slider({ label, hint, effect, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; effect?: Effect; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
+export function Slider({ label, hint, effect, disabled, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; effect?: Effect; disabled?: boolean; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
   const range = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const drag = useRef<{ x: number; raw: number; sent: number; moved: boolean } | null>(null)
@@ -30,7 +30,7 @@ export function Slider({ label, hint, effect, value, min, max, step, unit = '', 
   const [from, at] = [place(Math.max(min, 0)), place(value)]
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || typing) return
+    if (event.button !== 0 || typing || disabled) return
     event.currentTarget.setPointerCapture(event.pointerId)
     range.current!.focus()
     setPointed(true)
@@ -88,12 +88,13 @@ export function Slider({ label, hint, effect, value, min, max, step, unit = '', 
       onPointerCancel={() => stop(false)}
       // Keeps the focus on the range input.
       onMouseDown={(event) => !typing && event.preventDefault()}
-      title={typing ? undefined : 'Drag, or click to type. Shift for small changes.'}
-      className={`slider group/slider relative flex h-8 touch-pan-y items-center justify-between gap-2 overflow-hidden rounded-md px-2.5 outline-offset-1 outline-blue-500 forced-colors:border [details_.slider+&]:-mt-1.5 ${pointed ? '' : 'has-[[type=range]:focus-visible]:outline-2'} ${typing ? 'bg-white ring-1 ring-blue-500 ring-inset' : `cursor-ew-resize ${dragging ? 'bg-neutral-200' : 'bg-neutral-100 hover:bg-neutral-200/70'}`}`}
+      title={typing || disabled ? undefined : 'Drag, or click to type. Shift for small changes.'}
+      className={`slider group/slider relative flex h-8 touch-pan-y items-center justify-between gap-2 overflow-hidden rounded-md px-2.5 outline-offset-1 outline-blue-500 forced-colors:border [details_.slider+&]:-mt-1.5 ${pointed ? '' : 'has-[[type=range]:focus-visible]:outline-2'} ${typing ? 'bg-white ring-1 ring-blue-500 ring-inset' : disabled ? 'bg-neutral-100' : `cursor-ew-resize ${dragging ? 'bg-neutral-200' : 'bg-neutral-100 hover:bg-neutral-200/70'}`}`}
     >
       <input
         ref={range}
         type="range"
+        disabled={disabled}
         aria-label={label}
         aria-describedby={hint && hintId}
         aria-valuetext={`${shown}${unit}`}
@@ -113,9 +114,9 @@ export function Slider({ label, hint, effect, value, min, max, step, unit = '', 
       />
       {!typing && (
         <>
-          <span aria-hidden className={`absolute inset-y-0 forced-colors:bg-[Highlight] ${dragging ? 'bg-neutral-400/70' : 'bg-neutral-300/70 group-hover/slider:bg-neutral-300'}`} style={{ left: `${Math.min(from, at)}%`, width: `${Math.abs(at - from)}%` }} />
+          <span aria-hidden className={`absolute inset-y-0 forced-colors:bg-[Highlight] ${dragging ? 'bg-neutral-400/70' : `bg-neutral-300/70 ${disabled ? '' : 'group-hover/slider:bg-neutral-300'}`}`} style={{ left: `${Math.min(from, at)}%`, width: `${Math.abs(at - from)}%` }} />
           {/* The end that moves, kept inside the bar. */}
-          <span aria-hidden className={`absolute inset-y-1.5 w-0.5 rounded-full bg-neutral-900 transition-opacity duration-150 ease-out ${dragging ? '' : 'opacity-0 group-hover/slider:opacity-50 group-has-[[type=range]:focus-visible]/slider:opacity-50'}`} style={{ left: `clamp(3px, calc(${at}% - 1px), calc(100% - 5px))` }} />
+          {!disabled && <span aria-hidden className={`absolute inset-y-1.5 w-0.5 rounded-full bg-neutral-900 transition-opacity duration-150 ease-out ${dragging ? '' : 'opacity-0 group-hover/slider:opacity-50 group-has-[[type=range]:focus-visible]/slider:opacity-50'}`} style={{ left: `clamp(3px, calc(${at}% - 1px), calc(100% - 5px))` }} />}
         </>
       )}
       <span aria-hidden className="pointer-events-none relative truncate text-neutral-600">{label}</span>
