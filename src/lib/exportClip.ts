@@ -1,4 +1,5 @@
 import { renderMediaOnWeb, renderStillOnWeb } from '@remotion/web-renderer'
+import { Quality } from 'mediabunny'
 import type { ComponentProps, ComponentType } from 'react'
 import type { Customer } from '../../remotion/customers'
 import { Reveal } from '../../remotion/Reveal'
@@ -14,6 +15,15 @@ export const FRAMES = DURATION * FPS
 const LICENCE = { licenseKey: import.meta.env.VITE_REMOTION_LICENSE_KEY || null, isProduction: import.meta.env.PROD }
 
 export type ClipSettings = Omit<ComponentProps<typeof Reveal>, 'uploaded' | 'preview' | 'onEllipse'>
+
+/**
+ * The same quality in every frame, so that the still parts take almost no space. Lower is better and larger: at 27, the video
+ * looks the same as an almost lossless one, at half the size of Remotion's best preset. Around 29, plain areas start to show patches.
+ * Browsers without this way of encoding use a bitrate instead, in bits per second for 1920 × 1080.
+ */
+const QUANTIZER = 27
+const BITRATE = 5_000_000
+const qualityFor = (width: number, height: number) => new Quality({ quantizer: QUANTIZER, bitrate: Math.round((BITRATE * width * height) / (1920 * 1080)) })
 
 /** The clip for an uploaded customer, in the shape that Remotion's exporter needs. The guides and handles are only for the preview. */
 const clip = (settings: ClipSettings, customer: Customer) => ({
@@ -47,7 +57,7 @@ export async function exportClip({ settings, customer, scale = 1, sound = true, 
       inputProps: composition.defaultProps,
       container: 'mp4',
       videoCodec: 'h264',
-      videoBitrate: 'very-high',
+      videoBitrate: qualityFor(composition.width * scale, composition.height * scale),
       scale,
       signal: signal ?? null,
       onProgress: ({ progress }) => onProgress?.(progress),

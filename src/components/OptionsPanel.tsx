@@ -129,7 +129,6 @@ function Fields() {
 /** The sizes of the original prototype. */
 const EXPORTS: { id: string; shape: Shape; width: number; height: number; use: string }[] = [
   { id: '16x9', shape: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
-  { id: '16x9-small', shape: '16:9', width: 1280, height: 720, use: 'Smaller file for sharing' },
   { id: '1.91x1', shape: '1.91:1', width: 1200, height: 628, use: 'LinkedIn, Facebook' },
   { id: '4x3', shape: '4:3', width: 1440, height: 1080, use: 'Slides, web pages' },
   { id: '1x1', shape: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X' },
