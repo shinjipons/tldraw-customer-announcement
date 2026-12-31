@@ -473,12 +473,12 @@ function InThisClip() {
           <img src={logo.url} alt={`Logo: ${logo.name}`} draggable={false} className={`max-h-9 max-w-full object-contain ${notes.includes('shown-in-black') ? 'brightness-0' : ''}`} />
           {/* Together the two buttons cover the logo. The white behind them keeps it from showing in the gaps. */}
           <div className="absolute inset-0 grid grid-cols-2 gap-1 p-1 bg-white opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 has-focus-visible:opacity-100">
-            <button type="button" title="Swap it for a logo from your computer" onClick={() => logoInput.current?.click()} className={LOGO_BUTTON}><ArrowLeftRight size={16} /> Swap logo</button>
+            <button type="button" title="Replace it with a logo from your computer" onClick={() => logoInput.current?.click()} className={LOGO_BUTTON}><Upload size={16} /> Upload logo</button>
             <button type="button" title={clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'} onClick={() => useStore.setState({ marking: true, playing: false })} className={LOGO_BUTTON}><Scan size={16} /> {clip.logoPart ? 'Change main part' : 'Mark main part'}</button>
           </div>
         </div>
       ) : (
-        <button type="button" title="Upload a logo" onClick={() => logoInput.current?.click()} className="mb-2 flex h-14 w-full items-center justify-center gap-1.5 rounded-md border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400"><Upload size={14} /> Upload SVG logo</button>
+        <button type="button" title="Upload a logo" onClick={() => logoInput.current?.click()} className="mb-2 flex h-14 w-full items-center justify-center gap-1.5 rounded-md border border-neutral-200 bg-white text-neutral-600 hover:border-neutral-400"><Upload size={14} /> Upload logo</button>
       )}
       <FileInput ref={logoInput} kind="logo" />
       {notes.map((note) => <p key={note} className="mb-2 text-xs text-amber-800">{NOTES[note]}</p>)}
