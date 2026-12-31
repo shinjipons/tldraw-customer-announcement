@@ -1,5 +1,5 @@
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
-import { Blend, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
+import { Blend, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
@@ -126,6 +126,9 @@ function Picture({ props, w, h, scale }: { props: ClipSettings; w: number; h: nu
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select, option')
 
+/** Moves the playhead by this many frames, and stops there. */
+const step = (frames: number) => useStore.setState(({ frame }) => ({ playing: false, frame: clampFrame(frame + frames) }))
+
 /** Ctrl or Cmd with Z, Shift Z or Y. Says whether it was one of those. */
 function undoWith(event: KeyboardEvent) {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return false
@@ -183,11 +186,10 @@ function Transport({ fit }: { fit: number }) {
     current.addEventListener('ended', onPause)
     // Other parts of the app move the playhead through the store.
     const stop = useStore.subscribe((state, before) => {
+      // Pauses first: a player that is moved while it plays carries on afterwards.
+      if (!state.playing && before.playing && current.isPlaying()) current.pause()
       if (state.frame !== before.frame && state.frame !== current.getCurrentFrame()) current.seekTo(state.frame)
-      if (state.playing !== before.playing && state.playing !== current.isPlaying()) {
-        if (state.playing) current.play()
-        else current.pause()
-      }
+      if (state.playing && !before.playing && !current.isPlaying()) current.play()
     })
     return () => {
       stop()
@@ -207,7 +209,7 @@ function Transport({ fit }: { fit: number }) {
     const onKey = (event: KeyboardEvent) => {
       if (undoWith(event)) return
       if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || document.querySelector('dialog[open]')) return
-      const { frame: now, playing: on, muted: mutedNow, loop: loopNow } = useStore.getState()
+      const { playing: on, muted: mutedNow, loop: loopNow } = useStore.getState()
       const key = event.repeat ? '' : event.key.toLowerCase()
       // The arrows keep moving a slider that has the focus.
       const slider = event.target instanceof HTMLInputElement && event.target.type === 'range'
@@ -216,8 +218,8 @@ function Transport({ fit }: { fit: number }) {
       else if (key === 'a' || (event.key === 'Home' && !slider)) useStore.setState({ frame: 0 })
       else if (key === 'm') useStore.setState({ muted: !mutedNow })
       else if (key === 'l') useStore.setState({ loop: !loopNow })
-      else if (event.key === 'ArrowLeft' && !slider) useStore.setState({ playing: false, frame: clampFrame(now - 1) })
-      else if (event.key === 'ArrowRight' && !slider) useStore.setState({ playing: false, frame: clampFrame(now + 1) })
+      else if (event.key === 'ArrowLeft' && !slider) step(-1)
+      else if (event.key === 'ArrowRight' && !slider) step(1)
       else return
       event.preventDefault()
     }
@@ -232,9 +234,18 @@ function Transport({ fit }: { fit: number }) {
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <Zoom fit={fit} />
-        <div className="flex items-center gap-1">
+        <div
+          className="flex items-center gap-1"
+          // A click leaves the focus off the buttons, so the keys for playing work and show no outline around the last one.
+          onMouseDown={(event) => {
+            event.preventDefault()
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          }}
+        >
           <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
+          <IconButton icon={ChevronLeft} label="Previous frame (Left arrow)" onClick={() => step(-1)} />
           <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
+          <IconButton icon={ChevronRight} label="Next frame (Right arrow)" onClick={() => step(1)} />
           <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
           <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
         </div>
@@ -289,7 +300,8 @@ function Timeline() {
       aria-valuemax={DURATION}
       aria-valuenow={Number((frame / FPS).toFixed(2))}
       aria-valuetext={`${(frame / FPS).toFixed(2)} seconds`}
-      className="relative mt-2 h-10 cursor-ew-resize touch-none select-none"
+      // The playhead shows the focus, instead of an outline around everything.
+      className="group/track relative mt-2 h-10 cursor-ew-resize touch-none outline-none select-none"
       onPointerDown={(event) => {
         if (event.button !== 0) return
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -303,7 +315,7 @@ function Timeline() {
     >
       <Ticks />
       <div className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-red-500" style={{ left: `${(frame / FRAMES) * 100}%` }}>
-        <div className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-red-500" />
+        <div className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-red-500 group-focus-visible/track:ring-3 group-focus-visible/track:ring-red-500/25" />
       </div>
     </div>
   )
