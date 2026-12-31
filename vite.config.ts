@@ -37,6 +37,23 @@ function smoothPlayback(): Plugin {
   }
 }
 
+/**
+ * Reloads the page by itself after every change to the code, instead of updating it in place. In place, a change to the
+ * clip loads the store a second time, empty, so parts of the app lose touch with each other. And effects that run once,
+ * such as the one for the keys, keep their old code.
+ */
+function reloadOnChange(): Plugin {
+  return {
+    name: 'reload-on-change',
+    apply: 'serve',
+    hotUpdate({ file, modules }) {
+      if (this.environment.name !== 'client' || modules.length === 0 || file.endsWith('.css')) return
+      this.environment.hot.send({ type: 'full-reload' })
+      return []
+    },
+  }
+}
+
 export default defineConfig({
   // Relative addresses, so the app can be hosted anywhere, even in a subfolder.
   base: './',
@@ -44,5 +61,5 @@ export default defineConfig({
   publicDir: 'remotion/public',
   // Only Remotion Studio needs this, and it is large.
   resolve: { alias: { '@remotion/studio': join(import.meta.dirname, 'src/lib/noStudio.ts') } },
-  plugins: [react(), tailwindcss(), offline(), smoothPlayback()],
+  plugins: [react(), tailwindcss(), offline(), smoothPlayback(), reloadOnChange()],
 })
