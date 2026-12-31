@@ -90,7 +90,6 @@ function Fields() {
       <Section title="Photos">
         <Slider label="Border radius" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
-        <Slider label="Photo changes per second" value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>
       <Section title="Ink">
         <Slider label="Thinnest ink" value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
@@ -110,6 +109,7 @@ function Fields() {
       <Section title="AI agent"><Agent /></Section>
       <Section title="Danger zone" danger open>
         <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
+        <Slider label="Photo changes per second" hint="High values make the photos flash, which can trigger seizures in people with photosensitive epilepsy." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>
     </>
   )

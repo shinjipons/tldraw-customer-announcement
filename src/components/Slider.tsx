@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { endStep } from '../lib/history'
 
 /** A pointer that moves less than this many pixels clicks, and doesn't drag. */
@@ -8,8 +8,9 @@ const CLICK = 3
  * A bar with its name and value inside, like the ones in Blender and DialKit. Drag it from anywhere, with Shift for
  * small changes, or click it to type a number. Below it is a real range input, for the keyboard and screen readers.
  */
-export function Slider({ label, value, min, max, step, unit = '', onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
+export function Slider({ label, hint, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
   const range = useRef<HTMLInputElement>(null)
+  const hintId = useId()
   const drag = useRef<{ x: number; raw: number; sent: number; moved: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [typing, setTyping] = useState(false)
@@ -75,7 +76,7 @@ export function Slider({ label, value, min, max, step, unit = '', onChange }: { 
     range.current!.focus()
   }
 
-  return (
+  const bar = (
     <div
       onPointerDown={down}
       onPointerMove={move}
@@ -90,6 +91,7 @@ export function Slider({ label, value, min, max, step, unit = '', onChange }: { 
         ref={range}
         type="range"
         aria-label={label}
+        aria-describedby={hint && hintId}
         aria-valuetext={`${shown}${unit}`}
         min={min}
         max={max}
@@ -127,6 +129,13 @@ export function Slider({ label, value, min, max, step, unit = '', onChange }: { 
       ) : (
         <span aria-hidden className="pointer-events-none relative shrink-0 tabular-nums">{shown}{unit}</span>
       )}
+    </div>
+  )
+  if (!hint) return bar
+  return (
+    <div>
+      {bar}
+      <p id={hintId} className="mt-1 px-2.5 text-xs text-neutral-500">{hint}</p>
     </div>
   )
 }
