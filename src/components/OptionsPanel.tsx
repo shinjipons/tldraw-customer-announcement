@@ -65,8 +65,8 @@ function Fields() {
   const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, needs?: string) => (
     <ClipCheck label={label} clip={key} needs={needs} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
   )
-  const guide = (key: 'centre' | 'thirds' | 'margins' | 'ring', label: string) => (
-    <Check label={label} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
+  const guide = (key: 'centre' | 'thirds' | 'margins' | 'instagram', label: string, hint?: string) => (
+    <Check label={label} hint={hint} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
   )
   return (
     <>
@@ -114,6 +114,7 @@ function Fields() {
         {guide('centre', 'Centre')}
         {guide('thirds', 'Thirds')}
         {guide('margins', 'Margins')}
+        {guide('instagram', 'Instagram safe zones', 'Only shows on 9:16.')}
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
       <Section title="AI agent"><Agent /></Section>

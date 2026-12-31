@@ -71,6 +71,7 @@ export function Root() {
           margins: false,
           crops: false,
           ring: false,
+          instagram: false,
         },
         markerFilter: '4 kHz' as const,
         stackClicks: 'vault dial' as const,

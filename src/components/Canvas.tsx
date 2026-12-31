@@ -26,6 +26,49 @@ const fullScale = (shape: Shape) => (shape === '1.91:1' ? 1200 / SHOTS[shape].w 
 /** How far this tab was scrolled before a reload, as "left,top". */
 const SCROLL = 'scroll'
 
+/** Remembers whether the interpolated shapes are open. */
+const INTERPOLATED = 'interpolated-shapes'
+
+/** Chooses the shape to show. The three with an ellipse of their own are always there, and the others open next to them. */
+function ShapeBar() {
+  const solo = useStore((s) => s.solo)
+  const [open, setOpen] = useState(() => localStorage.getItem(INTERPOLATED) === 'open')
+  /** The interpolated shape that shows while its button is hidden. */
+  const hidden = !open && solo && !isMain(solo) ? solo : null
+  const toggle = () => {
+    localStorage.setItem(INTERPOLATED, open ? 'closed' : 'open')
+    setOpen(!open)
+  }
+  return (
+    // The first group stays in the middle when the second one opens, as long as there is room. In a narrow window they stack.
+    <div className="@container mt-4">
+      <div className="flex flex-col items-center gap-3 px-4 @min-[34rem]:grid @min-[34rem]:grid-cols-[1fr_auto_1fr]">
+        <span className="hidden @min-[34rem]:block" />
+        <Segments
+          label="Shapes to show"
+          value={solo}
+          options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.flat().map(option)]}
+          onChange={show}
+        />
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            title="These shapes have no ellipse of their own. Theirs is interpolated from 16:9, 1:1 and 9:16."
+            onClick={toggle}
+            className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-400 hover:bg-white/10 hover:text-white aria-expanded:text-neutral-100"
+          >
+            <Blend size={14} /> Interpolated
+            {hidden && <span className="font-medium text-neutral-100 tabular-nums">{hidden}</span>}
+            <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+          </button>
+          {open && <Segments label="Interpolated shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Canvas() {
   const area = useRef<HTMLDivElement>(null)
   const [saved] = useState(() => sessionStorage.getItem(SCROLL)?.split(',').map(Number))
@@ -71,16 +114,7 @@ export function Canvas() {
   return (
     // 80% black. A grey without any colour, so it does not change how the colours of the clip look.
     <main aria-label="Canvas" className="flex min-h-0 min-w-0 flex-col bg-[#333]">
-      <div className="mx-auto mt-4 flex items-center gap-3">
-        <Segments
-          label="Shapes to show"
-          value={solo}
-          options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.flat().map(option)]}
-          onChange={show}
-        />
-        <span title="These shapes have no ellipse of their own. They blend the ones of 16:9, 1:1 and 9:16." className="flex items-center gap-1.5 text-neutral-400"><Blend size={14} /> Blended</span>
-        <Segments label="Blended shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />
-      </div>
+      <ShapeBar />
       <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto [scrollbar-color:var(--color-neutral-500)_transparent]' : 'overflow-hidden'}`}>
         {/* Automatic margins centre it, and unlike centring they keep every edge within reach when it scrolls. */}
         <div className="m-auto flex flex-col items-center" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
@@ -96,7 +130,7 @@ export function Canvas() {
   )
 }
 
-const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false })
+const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false, instagram: false })
 
 function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
   const { w, h } = SHOTS[shape]
@@ -115,7 +149,7 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
       // Far too slow to play. It is only in the export.
       motionBlur: { ...settings.motionBlur, enabled: false },
       ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: handles && isMain(shape) },
-      // A blended ellipse shows as a dashed line without handles. No other shape has that line, also when an older project had it on.
+      // An interpolated ellipse shows as a dashed line without handles. No other shape has that line, also when an older project had it on.
       guides: handles && !isMain(shape) ? withRing(settings.guides) : { ...settings.guides, ring: false },
       preview: true,
       onEllipse: (ellipse: Partial<Ellipse>) => {

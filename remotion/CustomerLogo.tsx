@@ -24,6 +24,8 @@ export function CustomerLogo({ logo, shot, listed = true }: { logo: Logo; shot: 
         width: shot.w,
         height: shot.h,
         zIndex: 10,
+        // Grows from its own centre.
+        transformOrigin: `50% ${shot.h / 2 - (shot.lift ?? 0)}px`,
         // Some logo files have a solid white background. This lets the grid show through it.
         mixBlendMode: 'multiply',
         scale: interpolate(frame, [259, 350], [0.88, 1], {

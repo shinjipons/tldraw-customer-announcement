@@ -18,13 +18,13 @@ const smooth = Easing.bezier(0.6, 0, 0.2, 1)
 const mixRect = (a: Rect, b: Rect, p: number): Rect => ({ x: mix(a.x, b.x, p), y: mix(a.y, b.y, p), w: mix(a.w, b.w, p), h: mix(a.h, b.h, p) })
 
 /**
- * The end of the clip. The customer logo slides aside, a plus appears in the centre and turns into a cross, and
+ * The end of the clip. The customer logo slides aside, a plus appears between the logos and turns into a cross, and
  * tldraw appears on the other side, sliding left into place. Stacked, they move down and up instead. After a moment side by side, everything folds back into the semicolon
  * tile in the centre, exactly where Opening starts, so the clip loops. With `buildLogo` off, Opening starts with the
  * whole logo, so tldraw keeps its letters and moves to the centre as it is.
  */
 export function Finale({ t, logo, buildLogo, shot }: { t: number; logo: Logo; buildLogo: boolean; shot: Shot }) {
-  const { w: W, h: H } = shot
+  const { w: W, h: H, lift = 0 } = shot
   const { stacked, gap, cross } = shot.lockup
   const end = lockup(logo, shot)
   /** Moves a logo along the line through both of them. */
@@ -92,7 +92,7 @@ export function Finale({ t, logo, buildLogo, shot }: { t: number; logo: Logo; bu
         <svg width={W} height={H} style={{ position: 'absolute' }}>
           <path
             d={`M${-cross / 2} 0H${cross / 2}M0 ${-cross / 2}V${cross / 2}`}
-            transform={`translate(${W / 2} ${H / 2}) rotate(${crossTurn}) scale(${crossSize})`}
+            transform={`translate(${W / 2} ${H / 2 - lift}) rotate(${crossTurn}) scale(${crossSize})`}
             stroke="#000"
             strokeWidth={cross * STROKE}
           />

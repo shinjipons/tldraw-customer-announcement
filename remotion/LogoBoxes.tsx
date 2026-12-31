@@ -25,11 +25,11 @@ const fill = { position: 'absolute', inset: 0 } as const
  * at a time: from the image on the front to a slice of each of the `logos`. A logo covers the whole shot, background
  * included, so the slices join up with each other and with everything around them once every box has turned.
  */
-export function LogoBoxes({ boxes, logos, cameraDistance }: { boxes: Box[]; logos: ((box: number) => ReactNode)[]; cameraDistance: number }) {
+export function LogoBoxes({ boxes, logos, cameraDistance, lift = 0 }: { boxes: Box[]; logos: ((box: number) => ReactNode)[]; cameraDistance: number; lift?: number }) {
   const { width, height } = useVideoConfig()
   return (
-    // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly.
-    <AbsoluteFill style={{ perspective: cameraDistance, zIndex: 25 }}>
+    // One perspective for the whole row, so all the boxes share a vanishing point and hide each other correctly. The camera is level with the row.
+    <AbsoluteFill style={{ perspective: cameraDistance, perspectiveOrigin: `50% ${height / 2 - lift}px`, zIndex: 25 }}>
       <AbsoluteFill style={{ transformStyle: 'preserve-3d' }}>
         {boxes.map(({ k, rect, turn, image, edges }, i) => {
           const depth = rect.h / 2

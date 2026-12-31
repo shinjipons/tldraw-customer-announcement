@@ -21,9 +21,11 @@ export interface Shot extends Size {
   rowHeight: number
   /** How far before its place in the row an image leaves the ellipse to drop in. */
   dropAhead: number
-  /** How many frames later than in 16:9 each of the four images lands, so the clicks in Reveal.tsx play on time. */
+  /** How many frames later than in 16:9 each of the four images lands, or earlier below 0, so the clicks in Reveal.tsx play on time. */
   landsLater: [number, number, number, number]
-  /** The two logos together, with the cross in the exact centre between them. */
+  /** How far above the centre of the shot the row of images stacks, and everything after it happens: the customer logo, and both logos together. */
+  lift?: number
+  /** The two logos together, with the cross between them in the exact centre, or above it by `lift`. */
   lockup: {
     /** tldraw above the customer, instead of to its left. */
     stacked: boolean
@@ -124,7 +126,9 @@ export const SHOTS: Record<Shape, Shot> = {
     customer: { w: 740, h: 420 },
     rowHeight: 720,
     dropAhead: 15,
-    landsLater: [8, 8, 5, 0],
+    landsLater: [4, 4, 2, -2],
+    // The middle of what Instagram leaves uncovered: see InstagramZones.tsx.
+    lift: 202,
     lockup: { stacked: true, tldraw: 660, customer: { w: 770, h: 230 }, gap: 104, cross: 76 },
   },
 }

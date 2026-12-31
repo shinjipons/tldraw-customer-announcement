@@ -80,14 +80,14 @@ function around({ art, part = art }: Logo): Size {
 }
 
 /**
- * Places a logo file so that its main part is centred on the shot and fits the space: wide logos fill the width, and
+ * Places a logo file so that its main part is centred on the shot, or above that by `lift`, and fits the space: wide logos fill the width, and
  * compact ones the height. `largest` keeps the artwork outside of that part on the canvas.
  */
 function placeLogo({ w, h, art, part, size = 1 }: Logo, space: Size, shot: Shot, largest: number): Rect {
   const main = part ?? art
   const fits = Math.min(space.w / main.w, space.h / main.h) * size
   const scale = part ? Math.min(fits, largest) : fits
-  const top = (shot.h - main.h * scale) / 2
+  const top = (shot.h - main.h * scale) / 2 - (shot.lift ?? 0)
   return { x: shot.w / 2 - (main.x + main.w / 2) * scale, y: top - main.y * scale, w: w * scale, h: h * scale }
 }
 
@@ -98,9 +98,10 @@ export function logoAlone(logo: Logo, shot: Shot) {
   return placeLogo(logo, shot.customer, shot, FILL * Math.min(shot.w / w, shot.rowHeight / h))
 }
 
-/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. The main parts of both are equally far from it. Side by side, `shiftY` moves the customer off the line through the cross. */
+/** A cross in the centre of the shot, or above it by `lift`, with tldraw on its left and the customer on its right, or above and below it. The main parts of both are equally far from it. Side by side, `shiftY` moves the customer off the line through the cross. */
 export function lockup(logo: Logo, shot: Shot) {
   const { stacked, tldraw: width, customer: space, gap, cross } = shot.lockup
+  const { lift = 0 } = shot
   const fromCentre = gap + cross / 2
   const tldraw = { w: width, h: (width * TLDRAW.h) / TLDRAW.w }
   const { art, part = art, shiftY = 0 } = logo
@@ -115,7 +116,7 @@ export function lockup(logo: Logo, shot: Shot) {
   // Both start centred on the shot, and move away from the cross.
   if (stacked) {
     return {
-      tldraw: { ...tldraw, x: centred.x, y: shot.h / 2 - fromCentre - tldraw.h },
+      tldraw: { ...tldraw, x: centred.x, y: shot.h / 2 - lift - fromCentre - tldraw.h },
       customer: { ...placed, y: placed.y + clear(part.y - art.y) + (part.h * scale) / 2 },
     }
   }
@@ -123,7 +124,7 @@ export function lockup(logo: Logo, shot: Shot) {
   const most = Math.max(0, (shot.h - whole.h * scale) / 2)
   const down = Math.min(most, Math.max(-most, shiftY * tldraw.h))
   return {
-    tldraw: { ...tldraw, x: shot.w / 2 - fromCentre - tldraw.w, y: centred.y },
+    tldraw: { ...tldraw, x: shot.w / 2 - fromCentre - tldraw.w, y: centred.y - lift },
     customer: { ...placed, x: placed.x + clear(part.x - art.x) + (part.w * scale) / 2, y: placed.y + down },
   }
 }
@@ -312,7 +313,7 @@ const dropOf = remember((k: number, slot: number, o: Orbit) => {
   const leaves = leavesAt(slot, o)
   const start = centreOf(onOrbit(k, leaves, o).rect)
   const before = centreOf(onOrbit(k, leaves - 0.002, o).rect)
-  const end = { x: barCentre(slot, o), y: o.shot.h / 2 }
+  const end = { x: barCentre(slot, o), y: o.shot.h / 2 - (o.shot.lift ?? 0) }
   const reach = (end.x - start.x) / (start.x - before.x)
   const bend = { x: end.x, y: start.y + (start.y - before.y) * reach }
   const curve = (u: number) => ({
@@ -409,7 +410,7 @@ function spawnTime(k: number, images: number) {
 const TILE_RADIUS = 29.7333 / 228.773
 
 export function layoutFrames(t: number, o: Orbit) {
-  const { w: W, h: H, cover: large, drift: speed, rowHeight: full } = o.shot
+  const { w: W, h: H, cover: large, drift: speed, rowHeight: full, lift = 0 } = o.shot
   return Array.from({ length: o.images }, (_, k) => {
     const slot = barSlot(k, o)
     const orbit = onOrbit(k, t, o)
@@ -442,7 +443,7 @@ export function layoutFrames(t: number, o: Orbit) {
 
     if (t > reshapes) {
       const left = barLeft(slot, o)
-      const bar = { x: left, y: (H - full) / 2, w: barLeft(slot + 1, o) - left, h: full }
+      const bar = { x: left, y: (H - full) / 2 - lift, w: barLeft(slot + 1, o) - left, h: full }
       ;({ rect, picture } = hop(k, bar, t, o, drop))
       turn = turnOf(slot, t, o)
       // Each image lands on top of the one before it.

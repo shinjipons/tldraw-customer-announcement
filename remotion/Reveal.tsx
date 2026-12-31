@@ -130,6 +130,8 @@ export const revealSchema = z.object({
     crops: z.boolean(),
     /** The path of the images. */
     ring: z.boolean(),
+    /** What Instagram covers of the video. Only shows in 9:16. */
+    instagram: z.boolean(),
   }),
   /** Low-pass filter on the three marker strokes: the lower the number, the less hiss. */
   markerFilter: z.enum(['off', '7 kHz', '4 kHz', '2.5 kHz']),
@@ -198,6 +200,7 @@ export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps &
       <Freeze frame={pose}>
         <Cursors {...props} />
         <Guides
+          preview={preview}
           settings={props.guides}
           ellipseHandles={ellipseProperties.ellipseHandles}
           orbit={props.orbit}
@@ -299,7 +302,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: LABEL }}
     >
-      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
+      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} lift={shot.lift} preview={preview} />}
       {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
       {/* Opening is written for 16:9. Here it is centred in the shot, and scaled to fit. */}
       <div style={{ position: 'absolute', zIndex: 10, left: (shot.w - OPENING.w) / 2, top: (shot.h - OPENING.h) / 2, width: OPENING.w, height: OPENING.h, scale: shot.tldraw === 1 ? undefined : shot.tldraw }}>
@@ -311,12 +314,13 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {turning && (
         <LogoBoxes
           cameraDistance={logoFlip.cameraDistance}
+          lift={shot.lift}
           boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame), edges: [pictureIn(frame, -OVERLAP), pictureIn(frame, OVERLAP)] }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} shot={shot} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
+              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} lift={shot.lift} preview={preview} />}
               {logo(box)}
             </AbsoluteFill>
           ))}
