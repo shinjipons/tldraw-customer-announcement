@@ -1,9 +1,10 @@
-import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, RotateCcw, Scan, Square, Trash2, Upload, Volume2, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Play, Plus, RotateCcw, Scan, Square, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
 import type { LogoNote } from '../lib/customer'
 import { foldersOf, inFolder, TRASH, trashOf, useStore } from '../lib/store'
+import { BARS, waveformOf } from '../lib/waveform'
 import { ask, askFor } from './Ask'
 import { IconButton, INPUT, Menu } from './ui'
 
@@ -330,9 +331,30 @@ function FileInput({ ref, kind, slot }: { ref: React.Ref<HTMLInputElement>; kind
 /** One sound plays at a time. */
 const useSound = create<{ id: string | null }>()(() => ({ id: null }))
 
+/** Bars around a line in the middle. */
+function Waveform({ bars, className }: { bars: number[]; className: string }) {
+  return (
+    <svg viewBox={`0 0 ${BARS} 32`} preserveAspectRatio="none" aria-hidden className={`size-full ${className}`}>
+      {bars.map((bar, i) => {
+        // Silence is still a thin line.
+        const height = Math.max(1, bar * 32)
+        return <rect key={i} x={i + 0.2} y={16 - height / 2} width={0.6} height={height} fill="currentColor" />
+      })}
+    </svg>
+  )
+}
+
 function SoundTile({ asset }: { asset: Asset }) {
   const playing = useSound((s) => s.id === asset.id)
-  const bar = useRef<HTMLSpanElement>(null)
+  /** The dark waveform on top of the grey one, as far as the sound has played. */
+  const played = useRef<HTMLSpanElement>(null)
+  const [bars, setBars] = useState<number[] | null>(null)
+  useEffect(() => {
+    let gone = false
+    // Without a waveform the sound can still be played.
+    waveformOf(asset).then((made) => !gone && setBars(made), () => {})
+    return () => void (gone = true)
+  }, [asset])
   useEffect(() => {
     if (!playing) return
     const audio = new Audio(asset.url)
@@ -345,7 +367,7 @@ function SoundTile({ asset }: { asset: Asset }) {
     const draw = () => {
       const end = Math.min(to, audio.duration || Infinity)
       if (audio.currentTime >= end) return stop()
-      if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0, (audio.currentTime - from) / (end - from))})`
+      if (played.current) played.current.style.clipPath = `inset(0 ${100 - 100 * Math.max(0, (audio.currentTime - from) / (end - from))}% 0 0)`
       request = requestAnimationFrame(draw)
     }
     draw()
@@ -356,12 +378,13 @@ function SoundTile({ asset }: { asset: Asset }) {
       stop()
     }
   }, [playing, asset])
-  const Icon = playing ? Square : Volume2
+  const Icon = playing ? Square : Play
   return (
     <button type="button" aria-pressed={playing} title={playing ? 'Stop' : `Listen to ${asset.name}`} onClick={() => useSound.setState({ id: playing ? null : asset.id })} className="group block w-full text-left">
       <span className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-md border border-neutral-200 bg-neutral-50 group-hover:border-neutral-400">
-        {playing && <span ref={bar} aria-hidden style={{ transform: 'scaleX(0)' }} className="absolute inset-0 origin-left bg-neutral-200" />}
-        <Icon size={20} className={`relative text-neutral-600 ${playing ? 'fill-current' : ''}`} />
+        {bars && <span className="absolute inset-x-2.5 top-7 bottom-3"><Waveform bars={bars} className="text-neutral-400" /></span>}
+        {bars && playing && <span ref={played} style={{ clipPath: 'inset(0 100% 0 0)' }} className="absolute inset-x-2.5 top-7 bottom-3"><Waveform bars={bars} className="text-neutral-900" /></span>}
+        <Icon size={12} className="absolute top-2.5 left-2.5 fill-current text-neutral-600" />
       </span>
       <span className="mt-1 block truncate text-xs text-neutral-600">{asset.name}</span>
     </button>
