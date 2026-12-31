@@ -198,6 +198,7 @@ export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps &
       <Freeze frame={pose}>
         <Cursors {...props} />
         <Guides
+          preview={preview}
           settings={props.guides}
           ellipseHandles={ellipseProperties.ellipseHandles}
           orbit={props.orbit}

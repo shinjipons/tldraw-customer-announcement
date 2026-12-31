@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AbsoluteFill, getRemotionEnvironment, useCurrentFrame, useCurrentScale, useVideoConfig } from 'remotion'
+import { AbsoluteFill, useCurrentFrame, useCurrentScale, useRemotionEnvironment, useVideoConfig } from 'remotion'
 import { EllipseHandles, type EllipseValues } from './EllipseHandles'
 import { onRing, type Orbit } from './layout'
 import type { Shot } from './shots'
@@ -19,7 +19,9 @@ const VIOLET = '#8b5cf6'
 const ORANGE = '#ff7556'
 
 /** Lines to compose the shot with. They only ever show in the preview, in Studio or in the app, and never in a render, whatever the settings. */
-export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
+export function Guides({ preview, settings, ellipseHandles, orbit, onDrag, onDrop }: {
+  /** Whether this is a preview in the app. Remotion can tell too, but it forgets after the first export. */
+  preview?: boolean
   settings: GuideSettings
   /** Handles to drag the ellipse with. They show with or without the lines. */
   ellipseHandles: boolean
@@ -28,8 +30,8 @@ export function Guides({ settings, ellipseHandles, orbit, onDrag, onDrop }: {
   onDrop: (values: Partial<EllipseValues>) => void
 }) {
   const { w: W, h: H } = orbit.shot
-  const { isStudio, isPlayer, isRendering } = getRemotionEnvironment()
-  if ((!isStudio && !isPlayer) || isRendering || (!settings.enabled && !ellipseHandles)) return null
+  const { isStudio, isRendering } = useRemotionEnvironment()
+  if ((!isStudio && !preview) || isRendering || (!settings.enabled && !ellipseHandles)) return null
 
   return (
     <AbsoluteFill style={{ zIndex: 2000, pointerEvents: 'none' }}>
