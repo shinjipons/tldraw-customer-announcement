@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AbsoluteFill, useCurrentFrame, useCurrentScale, useRemotionEnvironment, useVideoConfig } from 'remotion'
 import { EllipseHandles, type EllipseValues } from './EllipseHandles'
+import { InstagramZones } from './InstagramZones'
 import { onRing, type Orbit } from './layout'
 import type { Shot } from './shots'
 
@@ -11,6 +12,7 @@ export interface GuideSettings {
   margins: boolean
   crops: boolean
   ring: boolean
+  instagram: boolean
 }
 
 const PINK = '#ff2d87'
@@ -35,6 +37,7 @@ export function Guides({ preview, settings, ellipseHandles, orbit, onDrag, onDro
 
   return (
     <AbsoluteFill style={{ zIndex: 2000, pointerEvents: 'none' }}>
+      {settings.enabled && settings.instagram && W * 16 === H * 9 && <InstagramZones />}
       <svg width={W} height={H} fill="none" style={{ position: 'absolute' }}>
         {settings.enabled && <Lines settings={settings} orbit={orbit} />}
         {ellipseHandles && <EllipseHandles orbit={orbit} onDrag={onDrag} onDrop={onDrop} />}

@@ -130,7 +130,7 @@ export function Canvas() {
   )
 }
 
-const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false })
+const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabled ? { ...guides, ring: true } : { enabled: true, ring: true, centre: false, thirds: false, margins: false, crops: false, instagram: false })
 
 function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
   const { w, h } = SHOTS[shape]

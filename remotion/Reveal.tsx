@@ -130,6 +130,8 @@ export const revealSchema = z.object({
     crops: z.boolean(),
     /** The path of the images. */
     ring: z.boolean(),
+    /** What Instagram covers of the video. Only shows in 9:16. */
+    instagram: z.boolean(),
   }),
   /** Low-pass filter on the three marker strokes: the lower the number, the less hiss. */
   markerFilter: z.enum(['off', '7 kHz', '4 kHz', '2.5 kHz']),
