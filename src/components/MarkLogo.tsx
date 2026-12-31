@@ -1,7 +1,7 @@
 import { Thumbnail } from '@remotion/player'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Reveal } from '../../remotion/Reveal'
-import { SHOTS } from '../../remotion/shots'
+import { SHOTS, type Shape } from '../../remotion/shots'
 import { fileUrl } from '../../remotion/customers'
 import { cleanPart, customerFor, SMALLEST_PART, WHOLE, type Part } from '../lib/customer'
 import { FPS, FRAMES } from '../lib/exportClip'
@@ -10,8 +10,10 @@ import { useStore } from '../lib/store'
 
 /** The largest that the logo shows here, in pixels. */
 const STAGE = { w: 560, h: 280 }
-/** The customer logo on its own, and next to tldraw. */
-const MOMENTS = [{ label: 'On its own', frame: 340 }, { label: 'With tldraw', frame: 420 }]
+/** The two ways that the clip puts the logos together. Each shows in the open shape when that has it, and otherwise in this one. */
+const LOCKUPS: { label: string; stacked: boolean; shape: Shape }[] = [{ label: 'Next to tldraw', stacked: false, shape: '16:9' }, { label: 'Below tldraw', stacked: true, shape: '1:1' }]
+/** When both logos are in place. */
+const TOGETHER = 420
 /** The largest that a preview shows. Two of them, their borders and the gap are as wide as the box with the logo. */
 const PREVIEW = { w: 302, h: 170 }
 /** For each handle, the edges that it moves: -1 is left or top, and 1 is right or bottom. */
@@ -44,7 +46,7 @@ function Dialog() {
   const stage = useRef<HTMLDivElement>(null)
   const clip = useStore((s) => s.clip)
   const customer = useStore((s) => s.customer)
-  const shape = useStore((s) => s.solo ?? '16:9')
+  const solo = useStore((s) => s.solo)
   const [part, setPart] = useState<Part>(clip.logoPart ?? WHOLE)
   const { logo } = customer
   const { art } = logo
@@ -104,19 +106,23 @@ function Dialog() {
 
   const scale = Math.min(STAGE.w / art.w, STAGE.h / art.h)
   const place = { left: `${part.x * 100}%`, top: `${part.y * 100}%`, width: `${part.w * 100}%`, height: `${part.h * 100}%` }
-  const props = useMemo(() => {
-    const settings = settingsFor(clip.options, shape)
-    return {
-      ...settings,
-      motionBlur: { ...settings.motionBlur, enabled: false },
-      guides: { ...settings.guides, enabled: false },
-      ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: false },
-      preview: true,
-      uploaded: customerFor(customer, { logoSize: clip.logoSize, logoPart: cleanPart(part) }),
-    }
-  }, [clip.options, clip.logoSize, customer, shape, part])
-  const { w, h } = SHOTS[shape]
-  const small = Math.min(PREVIEW.w / w, PREVIEW.h / h)
+  const previews = useMemo(() => {
+    const uploaded = customerFor(customer, { logoSize: clip.logoSize, logoPart: cleanPart(part) })
+    return LOCKUPS.map(({ label, stacked, shape: usual }) => {
+      const shape = solo && SHOTS[solo].lockup.stacked === stacked ? solo : usual
+      const settings = settingsFor(clip.options, shape)
+      const { w, h } = SHOTS[shape]
+      const props = {
+        ...settings,
+        motionBlur: { ...settings.motionBlur, enabled: false },
+        guides: { ...settings.guides, enabled: false },
+        ellipseProperties: { ...settings.ellipseProperties, ellipseHandles: false },
+        preview: true,
+        uploaded,
+      }
+      return { label, props, w, h, small: Math.min(PREVIEW.w / w, PREVIEW.h / h) }
+    })
+  }, [clip.options, clip.logoSize, customer, solo, part])
 
   return (
     <dialog
@@ -169,12 +175,12 @@ function Dialog() {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">
-          {MOMENTS.map(({ label, frame }) => (
-            <figure key={frame} className="flex flex-col gap-1.5">
+          {previews.map(({ label, props, w, h, small }) => (
+            <figure key={label} className="flex flex-col gap-1.5">
               <figcaption className="text-neutral-600">{label}</figcaption>
-              {/* Shapes that are less wide sit in the middle. */}
-              <div className="grid place-items-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100">
-                <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * small, height: h * small }} />
+              {/* Shapes that are less wide or less tall sit in the middle. The 2 px are for the border. */}
+              <div className="grid place-items-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100" style={{ height: PREVIEW.h + 2 }}>
+                <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={TOGETHER} style={{ width: w * small, height: h * small }} />
               </div>
             </figure>
           ))}
