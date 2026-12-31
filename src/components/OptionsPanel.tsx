@@ -70,7 +70,7 @@ function Fields() {
         {beside && <LogoShift />}
         <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> Change logo bounds</button>
       </Section>
-      <Section title="Animation" open>
+      <Section title="Effects" open>
         <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           {check('showFrameCursors', 'Show frame cursors')}
           {check('turnTogether', 'Turn photos together')}

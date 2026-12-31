@@ -7,7 +7,7 @@ import { SHOTS } from './shots'
 import { DURATION } from './timeline'
 
 /**
- * The small clips in the app that show what each checkbox under Animation does. `npm run option-clips` renders them
+ * The small clips in the app that show what each checkbox under Effects does. `npm run option-clips` renders them
  * into remotion/public/options. Run it again after changing how the clip looks.
  */
 
