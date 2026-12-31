@@ -122,11 +122,12 @@ server.registerTool('set_logo_part', {
 }, async (input) => text(await ask('set_logo_part', input)))
 
 server.registerTool('update_clip', {
-  description: 'Changes the project name, the customer name, the logo size, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipses": {"1:1": {"rotation": 5}}}. 16:9, 1:1 and 9:16 each have their own ellipse, and the other shapes blend between them.',
+  description: 'Changes the project name, the customer name, the logo size, how far the logo is moved down, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipses": {"1:1": {"rotation": 5}}}. 16:9, 1:1 and 9:16 each have their own ellipse, and the other shapes blend between them.',
   inputSchema: {
     projectName: z.string().min(1).max(80).optional().describe('Only for the list of projects'),
     customerName: z.string().max(80).optional().describe('Names the folder, the exported files, and cursors without a name of their own'),
     logoSize: z.number().min(0.6).max(1.1).optional().describe('1 fills the space that a logo gets'),
+    logoShiftY: z.number().min(-0.5).max(0.5).optional().describe('Moves the customer logo down where it is beside tldraw (16:9, 1.91:1 and 4:3), or up when negative, as a share of the height of the tldraw logo. The other shapes stack the logos and ignore it. Choosing another logo sets it back to 0'),
     options: z.record(z.string(), z.unknown()).optional(),
   },
 }, async (input) => text(await ask('update_clip', input)))

@@ -18,7 +18,7 @@ const EXAMPLE_NAME = 'Walter P Moore'
 /** Projects from before they had folders get one. The one for the sample customer keeps the sample folder, because no two projects share one. */
 function withFolders(clips: Clip[]) {
   const example = clips.find((clip) => clip.folder === EXAMPLE) ?? clips.find((clip) => !clip.folder && (clip.logo === 'walter-p-moore/logo' || clip.name === EXAMPLE_NAME))
-  return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, logoPart: clip.logoPart ?? null, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
+  return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, logoPart: clip.logoPart ?? null, logoShiftY: clip.logoShiftY ?? 0, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
 }
 
 /** The Trash is shown as a folder. Nothing moves on disk, because everything is saved in the browser: what is in it only has a `deletedAt`. */
@@ -27,6 +27,7 @@ export const TRASH = 'trash'
 const SAMPLE_GONE = 'sample-customer-deleted'
 
 export const LOGO_SIZE = { min: 0.6, max: 1.1, step: 0.05 }
+export const LOGO_SHIFT = { min: -0.5, max: 0.5, step: 0.01 }
 
 /** Stands in until there is a logo. */
 const NO_LOGO: Customer['logo'] = {
@@ -70,7 +71,7 @@ interface State {
   ellipseShape: MainShape
 
   load: () => Promise<void>
-  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'photos' | 'options'>>) => Promise<void>
+  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'logoShiftY' | 'photos' | 'options'>>) => Promise<void>
   undo: () => void
   redo: () => void
   setOptions: (changes: Changes) => void
@@ -97,7 +98,7 @@ interface State {
 const emptyPhotos = () => Array<string | null>(MIN_PHOTOS).fill(null)
 const blankClip = (customer: string): Clip => {
   const id = crypto.randomUUID()
-  return { id, name: customer, customer, folder: id, logo: null, logoSize: 1, logoPart: null, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() }
+  return { id, name: customer, customer, folder: id, logo: null, logoSize: 1, logoPart: null, logoShiftY: 0, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() }
 }
 
 /** Shows what a finished announcement looks like the first time someone opens the app. */
@@ -175,7 +176,7 @@ export const useStore = create<State>()((set, get) => {
     const gone = new Set(assets.map((asset) => asset.id))
     const has = (id: string | null) => id !== null && gone.has(id)
     const uses = (clip: Step) => has(clip.logo) || clip.photos.some(has)
-    const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, ...(has(clip.logo) && { logo: null, logoPart: null }), photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
+    const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, ...(has(clip.logo) && { logo: null, logoPart: null, logoShiftY: 0 }), photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
     for (const clip of [...get().clips, ...get().trash].filter(uses)) await db.saveClip(without(clip))
     // Undo must not bring back a file that is gone.
     const history = Object.fromEntries([...get().clips, ...get().trash].flatMap((clip) => (get().history[clip.id] ? [[clip.id, rewrite(get().history[clip.id], stepOf(clip), without)]] : [])))
@@ -241,9 +242,9 @@ export const useStore = create<State>()((set, get) => {
     },
 
     edit: async (changes) => {
-      // The box belongs to the logo it was drawn on.
+      // The box and the shift belong to the logo they were made for.
       const otherLogo = changes.logo !== undefined && changes.logo !== get().clip.logo
-      change(otherLogo ? { logoPart: null, ...changes } : changes)
+      change(otherLogo ? { logoPart: null, logoShiftY: 0, ...changes } : changes)
       // The cursors carry it when they have no name of their own.
       if (changes.customer !== undefined) set({ customer: { ...get().customer, name: changes.customer } })
       if ('logo' in changes || 'photos' in changes) await showFiles()
@@ -251,7 +252,7 @@ export const useStore = create<State>()((set, get) => {
     undo: () => goTo(get().history[get().clip.id]?.past.at(-1), (now, { past, future }) => ({ past: past.slice(0, -1), future: [now, ...future] })),
     redo: () => goTo(get().history[get().clip.id]?.future[0], (now, { past, future }) => ({ past: [...past, now], future: future.slice(1) })),
     setOptions: (changes) => change({ options: changeOptions(get().clip.options, changes) }),
-    resetOptions: () => change({ options: DEFAULT_OPTIONS, logoSize: 1 }),
+    resetOptions: () => change({ options: DEFAULT_OPTIONS, logoSize: 1, logoShiftY: 0 }),
 
     addFiles: async (files, kind) => {
       const { folder } = get().clip

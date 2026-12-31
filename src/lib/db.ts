@@ -14,6 +14,8 @@ export interface Clip {
   logoSize: number
   /** The part of the logo that the clip centres and sizes it by, or null for all of it. */
   logoPart: Part | null
+  /** Moves the logo down where it is beside tldraw, or up when negative, as a share of the height of the tldraw logo. */
+  logoShiftY: number
   /** Asset ids, one for each place in the row. */
   photos: (string | null)[]
   options: unknown

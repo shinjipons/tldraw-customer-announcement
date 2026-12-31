@@ -8,7 +8,7 @@ import { cleanPart, customerFor, SMALLEST_PART, WHOLE, type Part } from '../lib/
 import { FPS, FRAMES } from '../lib/exportClip'
 import { settingsFor } from '../lib/options'
 import { useStore } from '../lib/store'
-import { LogoSize } from './LogoSize'
+import { LogoShift, LogoSize } from './LogoSliders'
 
 /** The two ways that the clip puts the logos together. Each shows in the open shape when that has it, and otherwise in this one. */
 const LOCKUPS: { label: string; stacked: boolean; shape: Shape }[] = [{ label: 'Next to tldraw', stacked: false, shape: '16:9' }, { label: 'Below tldraw', stacked: true, shape: '1:1' }]
@@ -91,7 +91,7 @@ function Dialog() {
   const customer = useStore((s) => s.customer)
   const solo = useStore((s) => s.solo)
   const [part, setPart] = useState<Part>(clip.logoPart ?? WHOLE)
-  const [sizeBefore] = useState(clip.logoSize)
+  const [before] = useState({ logoSize: clip.logoSize, logoShiftY: clip.logoShiftY })
   const { logo } = customer
   const { art } = logo
   const isWhole = cleanPart(part) === null
@@ -100,14 +100,14 @@ function Dialog() {
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
-    // Not the slider, which comes first. The arrow keys move the box.
+    // Not the sliders, which come first. The arrow keys move the box.
     box.current!.focus()
     return () => element.close()
   }, [])
 
-  /** The slider changes the clip right away, like the one in the Options panel, so this puts the size back. */
+  /** The sliders change the clip right away, like those in the Options panel, so this puts them back. */
   const cancel = () => {
-    if (clip.logoSize !== sizeBefore) void useStore.getState().edit({ logoSize: sizeBefore })
+    if (clip.logoSize !== before.logoSize || clip.logoShiftY !== before.logoShiftY) void useStore.getState().edit(before)
     close()
   }
 
@@ -160,7 +160,7 @@ function Dialog() {
   const scale = Math.min((sizes.logo.w - 2 * AROUND) / art.w, (sizes.logo.h - 2 * AROUND) / art.h)
   const place = { left: `${part.x * 100}%`, top: `${part.y * 100}%`, width: `${part.w * 100}%`, height: `${part.h * 100}%` }
   const previews = useMemo(() => {
-    const uploaded = customerFor(customer, { logoSize: clip.logoSize, logoPart: cleanPart(part) })
+    const uploaded = customerFor(customer, { logoSize: clip.logoSize, logoPart: cleanPart(part), logoShiftY: clip.logoShiftY })
     return LOCKUPS.map(({ label, stacked, shape: usual }) => {
       const shape = solo && SHOTS[solo].lockup.stacked === stacked ? solo : usual
       const settings = settingsFor(clip.options, shape)
@@ -175,7 +175,7 @@ function Dialog() {
       }
       return { label, props, w, h }
     })
-  }, [clip.options, clip.logoSize, customer, solo, part])
+  }, [clip.options, clip.logoSize, clip.logoShiftY, customer, solo, part])
 
   return (
     <dialog
@@ -193,7 +193,10 @@ function Dialog() {
             <h2 id="mark-logo" className="text-base font-semibold">Mark the main part of the logo</h2>
             <p className="text-neutral-600">Draw a box around the part to centre and size the logo by, such as the name without its tagline.</p>
           </div>
-          <div className="shrink-0" style={{ width: sizes.preview.w }}><LogoSize /></div>
+          <div className="grid shrink-0 grid-cols-2 gap-4" style={{ width: sizes.preview.w }}>
+            <LogoSize />
+            <LogoShift />
+          </div>
         </div>
         <div className="flex" style={{ gap: GAP }}>
           <div onPointerDown={draw} className="grid cursor-crosshair touch-none place-items-center rounded-lg border border-neutral-200 select-none" style={{ ...CHECKERBOARD, width: sizes.logo.w, height: sizes.logo.h }}>

@@ -8,7 +8,7 @@ import { MAIN_SHAPES, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, show, useStore } from '../lib/store'
 import { ask } from './Ask'
-import { LogoSize } from './LogoSize'
+import { LogoShift, LogoSize } from './LogoSliders'
 import { Check, IconButton, Section, Segments, Select, Slider, TextField } from './ui'
 
 export function OptionsPanel() {
@@ -51,6 +51,8 @@ function Fields() {
   const ellipseShape = useStore((s) => s.ellipseShape)
   const ellipse = o.ellipses[ellipseShape]
   const { ink } = o
+  /** Whether a shape on the canvas has the two logos side by side. */
+  const beside = useStore((s) => !s.solo || !SHOTS[s.solo].lockup.stacked)
   type Key = keyof Options
   const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, hint?: string) => (
     <Check label={label} hint={hint} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
@@ -69,6 +71,7 @@ function Fields() {
         <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.customer} onChange={(username1) => setOptions({ username1 })} />
         <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.customer} onChange={(username2) => setOptions({ username2 })} />
         <LogoSize />
+        {beside && <LogoShift />}
         <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> {clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'}</button>
       </Section>
       <Section title="Animation" open>

@@ -7,7 +7,7 @@ import { FPS, stillOf } from './exportClip'
 import { endStep } from './history'
 import { pictureOf } from './logoPicture'
 import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
-import { clampFrame, LOGO_SIZE, missing, notInTrash, useStore } from './store'
+import { clampFrame, LOGO_SHIFT, LOGO_SIZE, missing, notInTrash, useStore } from './store'
 
 /** The MCP server in mcp/server.mjs listens here, on this computer only. */
 const ADDRESS = 'ws://127.0.0.1:4177'
@@ -33,6 +33,7 @@ const requests = {
     projectName: z.string().min(1).max(80).optional(),
     customerName: z.string().max(80).optional(),
     logoSize: z.number().min(LOGO_SIZE.min).max(LOGO_SIZE.max).optional(),
+    logoShiftY: z.number().min(LOGO_SHIFT.min).max(LOGO_SHIFT.max).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
   }),
   preview: z.object({ seconds: z.number().min(0).max(DURATION), shape: z.enum(SHAPES).default('16:9') }),
@@ -40,8 +41,8 @@ const requests = {
 
 const describe = () => {
   const { clip, notes } = useStore.getState()
-  const { name, customer, folder, logo, logoSize, logoPart, photos, options } = clip
-  return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, logoPart, photos, options, readyToExport: missing(clip) ?? true }
+  const { name, customer, folder, logo, logoSize, logoPart, logoShiftY, photos, options } = clip
+  return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, logoPart, logoShiftY, photos, options, readyToExport: missing(clip) ?? true }
 }
 
 function assetOf(assetId: string, kind: 'photo' | 'logo') {
@@ -59,7 +60,7 @@ async function base64(file: Blob) {
 
 /** Everything an agent can do. It can never delete or export anything. */
 const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests)[K]>) => unknown } = {
-  get_clip: () => ({ ...describe(), logoSizeRange: LOGO_SIZE, optionsSchema: z.toJSONSchema(optionsSchema) }),
+  get_clip: () => ({ ...describe(), logoSizeRange: LOGO_SIZE, logoShiftYRange: LOGO_SHIFT, optionsSchema: z.toJSONSchema(optionsSchema) }),
   list_assets: ({ folder }) =>
     notInTrash(useStore.getState()).filter((asset) => asset.kind !== 'sound' && (!folder || asset.folder === folder)).map(({ id: assetId, kind, folder: place, name }) => ({ id: assetId, kind, folder: place, name })),
   add_files: async ({ files }) => {
@@ -90,7 +91,7 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     await useStore.getState().edit({ logoPart: part && cleanPart(part) })
     return describe()
   },
-  update_clip: ({ projectName, customerName, logoSize, options }) => {
+  update_clip: ({ projectName, customerName, logoSize, logoShiftY, options }) => {
     const { clip, edit } = useStore.getState()
     // All at once, so it is one step to undo.
     void edit({
@@ -98,6 +99,7 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
       ...(projectName !== undefined && { name: projectName }),
       ...(customerName !== undefined && { customer: customerName }),
       ...(logoSize !== undefined && { logoSize }),
+      ...(logoShiftY !== undefined && { logoShiftY }),
     })
     return describe()
   },

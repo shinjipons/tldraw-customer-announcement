@@ -1,7 +1,7 @@
 import type { Clip } from './store'
 
 /** The parts of a project that undo brings back. */
-export type Step = Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'photos' | 'options'>
+export type Step = Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'logoShiftY' | 'photos' | 'options'>
 /** Earlier versions of a project, oldest first, and the undone ones, next first. */
 export interface History {
   past: Step[]
@@ -13,7 +13,7 @@ const MOST_STEPS = 100
 /** Typing, or moving a slider with the keyboard, is one step until a pause this long. */
 const PAUSE = 1000
 
-export const stepOf = ({ name, customer, logo, logoSize, logoPart, photos, options }: Clip): Step => ({ name, customer, logo, logoSize, logoPart, photos, options })
+export const stepOf = ({ name, customer, logo, logoSize, logoPart, logoShiftY, photos, options }: Clip): Step => ({ name, customer, logo, logoSize, logoPart, logoShiftY, photos, options })
 
 /** The settings that differ, however deep they are, such as "options.ellipses.1:1.rotation". */
 function changed(a: unknown, b: unknown, path = ''): string[] {

@@ -13,6 +13,8 @@ export interface Logo {
   inBlack?: boolean
   /** Makes the logo larger or smaller than the space it normally fills, where 1 fills it exactly. */
   size?: number
+  /** Moves the logo down where it is beside tldraw, or up when negative, as a share of the height of the tldraw logo. It does nothing where the two are stacked. */
+  shiftY?: number
 }
 
 export interface Customer {

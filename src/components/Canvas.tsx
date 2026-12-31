@@ -81,6 +81,7 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   const options = useStore((s) => s.clip.options)
   const logoSize = useStore((s) => s.clip.logoSize)
   const logoPart = useStore((s) => s.clip.logoPart)
+  const logoShiftY = useStore((s) => s.clip.logoShiftY)
   const customer = useStore((s) => s.customer)
   const solo = useStore((s) => s.solo === shape)
   // Only on a still picture, so they never cover the clip while it plays.
@@ -100,9 +101,9 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
         useStore.setState({ ellipseShape: shape })
         useStore.getState().setOptions({ ellipses: { [shape]: ellipse } })
       },
-      uploaded: customerFor(customer, { logoSize, logoPart }),
+      uploaded: customerFor(customer, { logoSize, logoPart, logoShiftY }),
     }),
-    [settings, logoSize, logoPart, customer, shape, handles],
+    [settings, logoSize, logoPart, logoShiftY, customer, shape, handles],
   )
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>

@@ -30,10 +30,10 @@ export function cleanPart(part: Part): Part | null {
 }
 
 /** The customer as a project shows it. */
-export function customerFor(customer: Customer, { logoSize, logoPart }: { logoSize: number; logoPart: Part | null }): Customer {
+export function customerFor(customer: Customer, { logoSize, logoPart, logoShiftY }: { logoSize: number; logoPart: Part | null; logoShiftY: number }): Customer {
   const { art } = customer.logo
   const part = logoPart ? { x: art.x + logoPart.x * art.w, y: art.y + logoPart.y * art.h, w: logoPart.w * art.w, h: logoPart.h * art.h } : undefined
-  return { ...customer, logo: { ...customer.logo, size: logoSize, part } }
+  return { ...customer, logo: { ...customer.logo, size: logoSize, part, shiftY: logoShiftY } }
 }
 
 /** Things about a logo that the person should know, because the clip cannot fix them by itself. */

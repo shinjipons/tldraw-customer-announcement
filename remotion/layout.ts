@@ -98,12 +98,12 @@ export function logoAlone(logo: Logo, shot: Shot) {
   return placeLogo(logo, shot.customer, shot, FILL * Math.min(shot.w / w, shot.rowHeight / h))
 }
 
-/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. The main parts of both are equally far from it. */
+/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. The main parts of both are equally far from it. Side by side, `shiftY` moves the customer off the line through the cross. */
 export function lockup(logo: Logo, shot: Shot) {
   const { stacked, tldraw: width, customer: space, gap, cross } = shot.lockup
   const fromCentre = gap + cross / 2
   const tldraw = { w: width, h: (width * TLDRAW.h) / TLDRAW.w }
-  const { art, part = art } = logo
+  const { art, part = art, shiftY = 0 } = logo
   const whole = around(logo)
   /** From the far side of the gap to the edge of the shot. */
   const room = (length: number) => (FILL * length) / 2 - fromCentre
@@ -119,9 +119,12 @@ export function lockup(logo: Logo, shot: Shot) {
       customer: { ...placed, y: placed.y + clear(part.y - art.y) + (part.h * scale) / 2 },
     }
   }
+  // A tall logo stops at the edge of the shot.
+  const most = Math.max(0, (shot.h - whole.h * scale) / 2)
+  const down = Math.min(most, Math.max(-most, shiftY * tldraw.h))
   return {
     tldraw: { ...tldraw, x: shot.w / 2 - fromCentre - tldraw.w, y: centred.y },
-    customer: { ...placed, x: placed.x + clear(part.x - art.x) + (part.w * scale) / 2 },
+    customer: { ...placed, x: placed.x + clear(part.x - art.x) + (part.w * scale) / 2, y: placed.y + down },
   }
 }
 
