@@ -3,8 +3,8 @@ import { DURATION, T } from '../../remotion/timeline'
 import { turnTimes } from '../../remotion/layout'
 import type { Options } from './options'
 
-/** The options under Effects, by the names of their clips. */
-export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands'
+/** What the timeline can show the moments of: the options under Effects, by the names of their clips, and the sliders under Photos. */
+export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage'
 
 /** Opening.tsx has the last letter of tldraw in place on this frame, at 60 a second. */
 const LOGO_BUILT = 52 / 60
@@ -31,5 +31,11 @@ export function timesOf(effect: Effect, { turnTogether }: Options): [from: numbe
     // Until the ring is let go, the hand does the same without it.
     case 'hands':
       return [[T.handRelease, T.throwCover + T.cursorsOut]]
+    // The photos are square before they start to move, and again in the row.
+    case 'imageRounding':
+      return [[T.orbitStart, T.gatherStart + T.gatherLength]]
+    // While the large photo is in front.
+    case 'blurBehindLargeImage':
+      return [[T.coverIn, T.coverOut]]
   }
 }

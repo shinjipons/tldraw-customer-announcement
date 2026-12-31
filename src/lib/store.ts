@@ -65,7 +65,7 @@ interface State {
   zoom: 'fit' | 'full'
   /** Shows the ellipse, with the handles to drag it with. */
   handles: boolean
-  /** The effect that is pointed at, which the timeline shows the moments of. */
+  /** The option that is pointed at, which the timeline shows the moments of. */
   pointed: Effect | null
   /** Shows the dialog to mark the main part of the logo. */
   marking: boolean

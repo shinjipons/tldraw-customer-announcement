@@ -87,8 +87,8 @@ function Fields() {
         <input type="checkbox" className="ml-auto" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
       </label>
       <Section title="Photos">
-        <Slider label="Border radius" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
-        <Slider label="Blur radius" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
+        <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
+        <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
       </Section>
       <Section title="Ink">
         <Slider label="Thinnest ink" value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />

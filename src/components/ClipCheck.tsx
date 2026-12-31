@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { staticFile } from 'remotion'
 import type { Effect } from '../lib/effects'
 import { useStore } from '../lib/store'
+import { lightsUp } from './lightsUp'
 
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -46,17 +47,11 @@ export function ClipCheck({ label, clip, checked, needs, onChange }: { label: st
   }, [playing, needs])
 
   const on = checked && !needs
-  const lightUp = () => useStore.setState({ pointed: clip })
-  const leave = () => useStore.setState({ pointed: null })
 
   return (
     <label
       title={needs}
-      onPointerEnter={lightUp}
-      onPointerLeave={leave}
-      // A click also gives it the focus, but should not keep the timeline lit up.
-      onFocus={(event) => event.target.matches(':focus-visible') && lightUp()}
-      onBlur={leave}
+      {...lightsUp(clip)}
       className={`group/clip relative block ${needs ? 'opacity-50' : 'cursor-pointer'}`}
     >
       <span className={`block aspect-[4/3] overflow-hidden rounded-md border bg-neutral-50 ${on ? 'border-blue-500 ring-1 ring-blue-500' : `border-neutral-200 ${needs ? '' : 'group-hover/clip:border-neutral-400'}`}`}>

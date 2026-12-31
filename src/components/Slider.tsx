@@ -1,14 +1,17 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import type { Effect } from '../lib/effects'
 import { endStep } from '../lib/history'
+import { lightsUp } from './lightsUp'
 
 /** A pointer that moves less than this many pixels clicks, and doesn't drag. */
 const CLICK = 3
 
 /**
  * A bar with its name and value inside, like the ones in Blender and DialKit. Drag it from anywhere, with Shift for
- * small changes, or click it to type a number. Below it is a real range input, for the keyboard and screen readers.
+ * small changes, or click it to type a number. Below it is a real range input, for the keyboard and
+ * screen readers. Pointing at one with an `effect` shows on the timeline when it happens.
  */
-export function Slider({ label, hint, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
+export function Slider({ label, hint, effect, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; effect?: Effect; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
   const range = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const drag = useRef<{ x: number; raw: number; sent: number; moved: boolean } | null>(null)
@@ -78,6 +81,7 @@ export function Slider({ label, hint, value, min, max, step, unit = '', onChange
 
   const bar = (
     <div
+      {...(effect && lightsUp(effect))}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={() => stop(true)}

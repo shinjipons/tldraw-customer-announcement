@@ -286,7 +286,7 @@ const Ticks = memo(() => (
   </>
 ))
 
-/** Lights up when the effect happens that is pointed at under Effects. */
+/** Lights up when the option that is pointed at shows in the clip. */
 function Moments() {
   const effect = useStore((s) => s.pointed)
   const options = useStore((s) => s.clip.options)
