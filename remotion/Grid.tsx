@@ -22,7 +22,7 @@ const LEVELS = [
   { step: 1, from: 0.7, to: 2.5 },
 ]
 
-/** One wave that runs from the centre of the shot to this far beyond its corners. Sizes in pixels, and length in seconds. `grow` is how much wider a dot gets on the crest. */
+/** One wave that runs from the customer logo, in the centre of the shot or above it by `lift`, to this far beyond its corners. Sizes in pixels, and length in seconds. `grow` is how much wider a dot gets on the crest. */
 export const RIPPLE = { length: 1.3, push: 11, grow: 1.5, width: 130, beyond: 260 }
 
 /**
@@ -35,9 +35,12 @@ const CHANNELS = [
   { color: '#ffff6e', push: 1.25 },
 ]
 
-/** Gives how strongly the wave pushes a dot away from the centre, at a distance from it: 1 at most, and below 0 it pulls. */
-function waveAt(since: number, { w, h }: Size) {
-  const reach = Math.hypot(w, h) / 2 + RIPPLE.beyond
+/** The shot, and how far above its centre the wave starts. */
+type Area = Size & { lift: number }
+
+/** Gives how strongly the wave pushes a dot away from where it started, at a distance from there: 1 at most, and below 0 it pulls. */
+function waveAt(since: number, { w, h, lift }: Area) {
+  const reach = Math.hypot(w / 2, h / 2 + lift) + RIPPLE.beyond
   const front = reach * ramp(since, 0, RIPPLE.length, Easing.out(Easing.quad)) - RIPPLE.width
   const fade = ramp(since, 0, 0.15, Easing.linear) * (1 - ramp(since, 0.4, RIPPLE.length, Easing.linear))
   return (distance: number) => {
@@ -47,23 +50,23 @@ function waveAt(since: number, { w, h }: Size) {
 }
 
 /** Calls `draw` with the centre and radius of every dot of one spacing. Leave out `since` for a grid at rest. */
-function eachDot(shot: Size, gap: number, since: number | undefined, push: number, draw: (x: number, y: number, radius: number) => void) {
+function eachDot(shot: Area, gap: number, since: number | undefined, push: number, draw: (x: number, y: number, radius: number) => void) {
   const { w: W, h: H } = shot
   const pushAt = since === undefined ? () => 0 : waveAt(since, shot)
   const [columns, rows] = [Math.ceil(W / 2 / gap), Math.ceil(H / 2 / gap)]
   for (let row = -rows; row <= rows; row++) {
     for (let column = -columns; column <= columns; column++) {
       const [x, y] = [column * gap, row * gap]
-      const distance = Math.hypot(x, y)
+      const distance = Math.hypot(x, y + shot.lift)
       const wave = pushAt(distance)
-      const stretch = distance === 0 ? 1 : 1 + (RIPPLE.push * push * wave) / distance
-      draw(W / 2 + x * stretch, H / 2 + y * stretch, 1 + RIPPLE.grow * Math.abs(wave))
+      const stretch = distance === 0 ? 0 : (RIPPLE.push * push * wave) / distance
+      draw(W / 2 + x + x * stretch, H / 2 + y + (y + shot.lift) * stretch, 1 + RIPPLE.grow * Math.abs(wave))
     }
   }
 }
 
 /** Every dot of one spacing as one path, which is much faster than an element for each. */
-function dots(shot: Size, gap: number, since?: number, push = 0) {
+function dots(shot: Area, gap: number, since?: number, push = 0) {
   let path = ''
   eachDot(shot, gap, since, push, (x, y, radius) => {
     const r = radius.toFixed(2)
@@ -74,7 +77,7 @@ function dots(shot: Size, gap: number, since?: number, push = 0) {
 
 /** The dots at rest, which every copy of the grid shares. */
 const atRest = new Map<string, string>()
-function restingDots(shot: Size, gap: number) {
+function restingDots(shot: Area, gap: number) {
   const key = `${shot.w} ${shot.h} ${gap}`
   // Dragging the zoom slider would fill it up.
   if (!atRest.has(key) && atRest.size > 50) atRest.clear()
@@ -86,10 +89,10 @@ function restingDots(shot: Size, gap: number) {
 const waves = new Map<string, { moment: string; canvas: HTMLCanvasElement }>()
 
 /** Draws the wave at one moment, at the size it shows on screen. */
-function waveOn(shot: Size, zoom: number, since: number, scale: number) {
+function waveOn(shot: Area, zoom: number, since: number, scale: number) {
   const [w, h] = [Math.ceil(shot.w * scale), Math.ceil(shot.h * scale)]
   const size = `${w} ${h}`
-  const moment = `${zoom} ${since}`
+  const moment = `${zoom} ${since} ${shot.lift}`
   const last = waves.get(size)
   if (last?.moment === moment) return last.canvas
   // Resizing the window would fill it up.
@@ -126,7 +129,7 @@ function waveOn(shot: Size, zoom: number, since: number, scale: number) {
 }
 
 /** The same wave for the app's small previews. It has only the pixels that show, so that it plays smoothly. */
-function PreviewRipple({ shot, zoom, since }: { shot: Size; zoom: number; since: number }) {
+function PreviewRipple({ shot, zoom, since }: { shot: Area; zoom: number; since: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scale = useCurrentScale() * window.devicePixelRatio
   useLayoutEffect(() => {
@@ -137,16 +140,16 @@ function PreviewRipple({ shot, zoom, since }: { shot: Size; zoom: number; since:
 
 const opacityOf = ({ from, to }: (typeof LEVELS)[number], zoom: number) => Math.min(1, Math.max(0, (zoom - from) / (to - from)))
 
-/** The dotted grid of the tldraw canvas, spreading out from the centre of the shot. `ripple` is the time since the wave began, in seconds, and negative before it. Leave it out for no wave. */
-export function Grid({ zoom, ripple, preview }: { zoom: number; ripple?: number; preview?: boolean }) {
+/** The dotted grid of the tldraw canvas, spreading out from the centre of the shot. `ripple` is the time since the wave began, in seconds, and negative before it. Leave it out for no wave. It starts above the centre by `lift`. */
+export function Grid({ zoom, ripple, lift = 0, preview }: { zoom: number; ripple?: number; lift?: number; preview?: boolean }) {
   // Nothing changes before and after the wave, so then it is only drawn once.
-  return <Dots zoom={zoom} ripple={ripple === undefined ? undefined : Math.min(RIPPLE.length, Math.max(0, ripple))} preview={preview} />
+  return <Dots zoom={zoom} ripple={ripple === undefined ? undefined : Math.min(RIPPLE.length, Math.max(0, ripple))} lift={lift} preview={preview} />
 }
 
-const Dots = memo(({ zoom, ripple, preview }: { zoom: number; ripple?: number; preview?: boolean }) => {
+const Dots = memo(({ zoom, ripple, lift, preview }: { zoom: number; ripple?: number; lift: number; preview?: boolean }) => {
   const id = useId()
   const { width: W, height: H } = useVideoConfig()
-  const shot = { w: W, h: H }
+  const shot = { w: W, h: H, lift }
   const visible = LEVELS.filter((level) => opacityOf(level, zoom) > 0)
   const rippling = ripple !== undefined && ripple > 0 && ripple < RIPPLE.length
   // Drawn the same way before and after the wave, so the dots don't change at all as it starts and ends.

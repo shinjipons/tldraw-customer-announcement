@@ -24,8 +24,8 @@ const mixRect = (a: Rect, b: Rect, p: number): Rect => ({ x: mix(a.x, b.x, p), y
  * whole logo, so tldraw keeps its letters and moves to the centre as it is.
  */
 export function Finale({ t, logo, buildLogo, shot }: { t: number; logo: Logo; buildLogo: boolean; shot: Shot }) {
-  const { w: W, h: H } = shot
-  const { stacked, gap, cross, lift = 0 } = shot.lockup
+  const { w: W, h: H, lift = 0 } = shot
+  const { stacked, gap, cross } = shot.lockup
   const end = lockup(logo, shot)
   /** Moves a logo along the line through both of them. */
   const along = (shift: number) => (stacked ? { x: 0, y: shift } : { x: shift, y: 0 })

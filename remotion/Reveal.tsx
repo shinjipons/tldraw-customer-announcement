@@ -302,7 +302,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: LABEL }}
     >
-      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
+      {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} lift={shot.lift} preview={preview} />}
       {showInkAndPen && <InkPath t={poseTime} orbit={orbit} ink={ink} />}
       {/* Opening is written for 16:9. Here it is centred in the shot, and scaled to fit. */}
       <div style={{ position: 'absolute', zIndex: 10, left: (shot.w - OPENING.w) / 2, top: (shot.h - OPENING.h) / 2, width: OPENING.w, height: OPENING.h, scale: shot.tldraw === 1 ? undefined : shot.tldraw }}>
@@ -314,12 +314,13 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {turning && (
         <LogoBoxes
           cameraDistance={logoFlip.cameraDistance}
+          lift={shot.lift}
           boxes={frames.filter((frame) => frame.landed).map((frame) => ({ k: frame.k, rect: frame.rect, turn: frame.turn, image: pictureIn(frame), edges: [pictureIn(frame, -OVERLAP), pictureIn(frame, OVERLAP)] }))}
           logos={[
             (box: number) => <CustomerLogo logo={customer.logo} shot={shot} listed={box === 0} />,
           ].map((logo) => (box: number) => (
             <AbsoluteFill style={{ backgroundColor: '#fff' }}>
-              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} preview={preview} />}
+              {grid.enabled && <Grid zoom={grid.zoom} ripple={ripple} lift={shot.lift} preview={preview} />}
               {logo(box)}
             </AbsoluteFill>
           ))}
