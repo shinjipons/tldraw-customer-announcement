@@ -1,16 +1,21 @@
 import { RIPPLE } from '../../remotion/Grid'
 import { DURATION, T } from '../../remotion/timeline'
 import { turnTimes } from '../../remotion/layout'
+import { SHOTS, type Shape } from '../../remotion/shots'
 import type { Options } from './options'
 
-/** What the timeline can show the moments of: the options under Effects, by the names of their clips, and the sliders under Photos and Ink. */
-export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink'
+/** What the timeline can show the moments of: the options under Effects, by the names of their clips, and what is under Photos, Ink and Sounds. */
+export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink' | 'markerFilter' | 'stackClicks'
 
 /** Opening.tsx has the last letter of tldraw in place on this frame, at 60 a second. */
 const LOGO_BUILT = 52 / 60
 
-/** When an effect shows in the clip, from and to in seconds. For an effect that is off, when it would. */
-export function timesOf(effect: Effect, { turnTogether }: Options): [from: number, to: number][] {
+/** The frames in which Reveal.tsx plays the three marker strokes, and the four clicks of the photos. */
+const MARKERS = { from: 59, to: 112 }
+const CLICKS = { from: 235, to: 265 }
+
+/** When an effect shows in the clip, or is heard, from and to in seconds. For an effect that is off, when it would. The sounds are those of `shape`. */
+export function timesOf(effect: Effect, { turnTogether }: Options, shape: Shape): [from: number, to: number][] {
   switch (effect) {
     // From the first cursor coming in, 0.42 seconds before it draws, to the last one leaving, 0.06 seconds after it is done.
     case 'showFrameCursors':
@@ -40,5 +45,11 @@ export function timesOf(effect: Effect, { turnTogether }: Options): [from: numbe
     // The line itself, without the pen coming in.
     case 'ink':
       return [[T.pathStart, T.eraseStart + T.eraseLength]]
+    case 'markerFilter':
+      return [[MARKERS.from / 60, MARKERS.to / 60]]
+    case 'stackClicks': {
+      const { landsLater } = SHOTS[shape]
+      return [[(CLICKS.from + landsLater[0]) / 60, (CLICKS.to + landsLater[3]) / 60]]
+    }
   }
 }

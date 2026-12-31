@@ -10,8 +10,9 @@ const CLICK = 3
  * A bar with its name and value inside, like the ones in Blender and DialKit. Drag it from anywhere, with Shift for
  * small changes, or click it to type a number. Below it is a real range input, for the keyboard and
  * screen readers. Pointing at one with an `effect` shows on the timeline when it happens.
+ * With `names`, its values are the places in that list. It shows a mark for each, and a click goes to the closest one.
  */
-export function Slider({ label, hint, effect, disabled, value, min, max, step, unit = '', onChange }: { label: string; hint?: string; effect?: Effect; disabled?: boolean; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
+export function Slider({ label, hint, effect, disabled, value, min, max, step, unit = '', names, onChange }: { label: string; hint?: string; effect?: Effect; disabled?: boolean; value: number; min: number; max: number; step: number; unit?: string; names?: readonly string[]; onChange: (value: number) => void }) {
   const range = useRef<HTMLInputElement>(null)
   const hintId = useId()
   const drag = useRef<{ x: number; raw: number; sent: number; moved: boolean } | null>(null)
@@ -22,6 +23,7 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
   const [pointed, setPointed] = useState(false)
 
   const shown = Number(value.toFixed(3))
+  const text = names?.[shown] ?? `${shown}${unit}`
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
   /** The closest value that the slider can have. */
   const snap = (n: number) => Number(clamp(Math.round(n / step) * step).toFixed(4))
@@ -52,8 +54,14 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
     now.sent = next
     onChange(next)
   }
-  const stop = (clicked: boolean) => {
-    if (clicked && drag.current && !drag.current.moved) startTyping()
+  const stop = (click?: PointerEvent<HTMLDivElement>) => {
+    if (click && drag.current && !drag.current.moved) {
+      if (names) {
+        const { left, width } = click.currentTarget.getBoundingClientRect()
+        const next = snap(min + ((click.clientX - left) / width) * (max - min))
+        if (next !== value) onChange(next)
+      } else startTyping()
+    }
     drag.current = null
     setDragging(false)
   }
@@ -84,11 +92,11 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
       {...(effect && lightsUp(effect))}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={() => stop(true)}
-      onPointerCancel={() => stop(false)}
+      onPointerUp={stop}
+      onPointerCancel={() => stop()}
       // Keeps the focus on the range input.
       onMouseDown={(event) => !typing && event.preventDefault()}
-      title={typing || disabled ? undefined : 'Drag, or click to type. Shift for small changes.'}
+      title={typing || disabled ? undefined : names ? 'Drag, or click a step.' : 'Drag, or click to type. Shift for small changes.'}
       className={`slider group/slider relative flex h-8 touch-pan-y items-center justify-between gap-2 overflow-hidden rounded-md px-2.5 outline-offset-1 outline-blue-500 forced-colors:border [details_.slider+&]:-mt-1.5 ${pointed ? '' : 'has-[[type=range]:focus-visible]:outline-2'} ${typing ? 'bg-white ring-1 ring-blue-500 ring-inset' : disabled ? 'bg-neutral-100' : `cursor-ew-resize ${dragging ? 'bg-neutral-200' : 'bg-neutral-100 hover:bg-neutral-200/70'}`}`}
     >
       <input
@@ -97,7 +105,7 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
         disabled={disabled}
         aria-label={label}
         aria-describedby={hint && hintId}
-        aria-valuetext={`${shown}${unit}`}
+        aria-valuetext={text}
         min={min}
         max={max}
         step={step}
@@ -106,7 +114,7 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
         onBlur={() => setPointed(false)}
         onKeyDown={(event) => {
           setPointed(false)
-          if (event.key !== 'Enter') return
+          if (event.key !== 'Enter' || names) return
           event.preventDefault()
           startTyping()
         }}
@@ -115,6 +123,7 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
       {!typing && (
         <>
           <span aria-hidden className={`absolute inset-y-0 forced-colors:bg-[Highlight] ${dragging ? 'bg-neutral-400/70' : `bg-neutral-300/70 ${disabled ? '' : 'group-hover/slider:bg-neutral-300'}`}`} style={{ left: `${Math.min(from, at)}%`, width: `${Math.abs(at - from)}%` }} />
+          {names?.slice(1, -1).map((name, i) => <span key={name} aria-hidden className="absolute inset-y-2.5 w-px bg-neutral-400/60" style={{ left: `${place(i + 1)}%` }} />)}
           {/* The end that moves, kept inside the bar. */}
           {!disabled && <span aria-hidden className={`absolute inset-y-1.5 w-0.5 rounded-full bg-neutral-900 transition-opacity duration-150 ease-out ${dragging ? '' : 'opacity-0 group-hover/slider:opacity-50 group-has-[[type=range]:focus-visible]/slider:opacity-50'}`} style={{ left: `clamp(3px, calc(${at}% - 1px), calc(100% - 5px))` }} />}
         </>
@@ -132,7 +141,7 @@ export function Slider({ label, hint, effect, disabled, value, min, max, step, u
           className="relative w-14 bg-transparent text-right tabular-nums outline-none"
         />
       ) : (
-        <span aria-hidden className="pointer-events-none relative shrink-0 tabular-nums">{shown}{unit}</span>
+        <span aria-hidden className="pointer-events-none relative shrink-0 tabular-nums">{text}</span>
       )}
     </div>
   )

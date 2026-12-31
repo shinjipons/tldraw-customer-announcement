@@ -44,6 +44,14 @@ function UndoRedo() {
   )
 }
 
+/** From the least to the most hiss. */
+const MARKERS = [
+  { filter: '2.5 kHz', name: 'Muffled' },
+  { filter: '4 kHz', name: 'Soft' },
+  { filter: '7 kHz', name: 'Bright' },
+  { filter: 'off', name: 'Unfiltered' },
+] as const
+
 function Fields() {
   const clip = useStore((s) => s.clip)
   const handles = useStore((s) => s.handles)
@@ -95,8 +103,8 @@ function Fields() {
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
       <Section title="Sounds">
-        <Select label="Marker" value={o.markerFilter} options={[{ value: 'off', label: 'Unfiltered' }, { value: '7 kHz', label: 'Bright' }, { value: '4 kHz', label: 'Soft' }, { value: '2.5 kHz', label: 'Muffled' }]} onChange={(markerFilter) => setOptions({ markerFilter })} />
-        <Select label="Photos landing" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
+        <Slider label="Marker" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => setOptions({ markerFilter: MARKERS[place].filter })} />
+        <Select label="Photos landing" effect="stackClicks" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
       </Section>
       <Section title="Guides" toggle={{ label: 'Show guides', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
         {guide('centre', 'Centre')}

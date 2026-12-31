@@ -1,5 +1,7 @@
 import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import type { Effect } from '../lib/effects'
+import { lightsUp } from './lightsUp'
 
 export const INPUT = 'h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-neutral-900 hover:border-neutral-300'
 
@@ -144,9 +146,9 @@ export function Check({ label, hint, checked, disabled, onChange }: { label: str
   )
 }
 
-export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
+export function Select<T extends string>({ label, effect, value, options, onChange }: { label: string; effect?: Effect; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
   return (
-    <label className="flex flex-col gap-1">
+    <label {...(effect && lightsUp(effect))} className="flex flex-col gap-1">
       <span className="text-neutral-600">{label}</span>
       <select className={INPUT} value={value} onChange={(event) => onChange(event.target.value as T)}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

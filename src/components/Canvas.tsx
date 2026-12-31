@@ -290,7 +290,9 @@ const Ticks = memo(() => (
 function Moments() {
   const effect = useStore((s) => s.pointed)
   const options = useStore((s) => s.clip.options)
-  return effect && timesOf(effect, options).map(([from, to]) => (
+  // The one that is heard.
+  const shape = useStore((s) => s.solo ?? '16:9')
+  return effect && timesOf(effect, options, shape).map(([from, to]) => (
     <div key={`${effect} ${from}`} className="absolute bottom-0 h-5 rounded-[3px] bg-[#fcb24a] transition-opacity duration-150 starting:opacity-0 forced-colors:bg-[Highlight]" style={{ left: `${(from / DURATION) * 100}%`, width: `${((to - from) / DURATION) * 100}%` }}>
       {/* Above the ticks. */}
       <div className="absolute inset-y-0.5 left-0.5 z-1 w-0.5 rounded-full bg-white" />
