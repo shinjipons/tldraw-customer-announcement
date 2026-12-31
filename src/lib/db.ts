@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
+import type { Part } from './customer'
 
 export interface Clip {
   id: string
@@ -11,6 +12,8 @@ export interface Clip {
   logo: string | null
   /** 1 fills the space that a logo gets. */
   logoSize: number
+  /** The part of the logo that the clip centres and sizes it by, or null for all of it. */
+  logoPart: Part | null
   /** Asset ids, one for each place in the row. */
   photos: (string | null)[]
   options: unknown

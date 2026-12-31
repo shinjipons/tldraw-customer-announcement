@@ -107,6 +107,20 @@ server.registerTool('set_logo', {
   inputSchema: { logo: z.string() },
 }, async (input) => text(await ask('set_logo', input)))
 
+server.registerTool('view_logo', {
+  description: 'A picture of the clip\'s customer logo, with a scale from 0 to 1 across and down it. A blue box shows its main part, if that was marked. Look at it before set_logo_part.',
+  inputSchema: {},
+  annotations: { readOnlyHint: true },
+}, async () => {
+  const { png, part } = await ask('view_logo')
+  return { content: [{ type: 'image', data: png, mimeType: 'image/png' }, { type: 'text', text: part ? `Main part: ${JSON.stringify(part)}` : 'No main part is marked, so the clip uses the whole logo.' }] }
+})
+
+server.registerTool('set_logo_part', {
+  description: 'Marks the main part of the customer logo with a box. The clip centres and sizes the logo by that part, and the whole logo still shows. Use it when a logo looks off-centre next to tldraw, for example because of a tagline, a flourish or a small symbol to one side: put the box around the name. x and y are the left top corner. All values go from 0 to 1 across and down the logo, as in view_logo. null uses the whole logo again. Check the result with preview at 5.6 and 7 seconds. Choosing another logo removes the box.',
+  inputSchema: { part: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0.03).max(1), h: z.number().min(0.03).max(1) }).nullable() },
+}, async (input) => text(await ask('set_logo_part', input)))
+
 server.registerTool('update_clip', {
   description: 'Changes the project name, the customer name, the logo size, or any options from get_clip, such as checkboxes, cursor names, the message and the ellipse. Send only what changes. Nested options can be partial too: {"ellipses": {"1:1": {"rotation": 5}}}. 16:9, 1:1 and 9:16 each have their own ellipse, and the other shapes blend between them.',
   inputSchema: {

@@ -2,8 +2,10 @@ import { z } from 'zod'
 import { create } from 'zustand'
 import { SHAPES, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
+import { cleanPart, customerFor, SMALLEST_PART } from './customer'
 import { FPS, stillOf } from './exportClip'
 import { endStep } from './history'
+import { pictureOf } from './logoPicture'
 import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
 import { clampFrame, LOGO_SIZE, missing, useStore } from './store'
 
@@ -20,6 +22,13 @@ const requests = {
   add_files: z.object({ files: z.array(z.object({ name: z.string(), type: z.string(), data: z.string() })).min(1).max(12) }),
   set_photos: z.object({ photos: z.array(id.nullable()).length(4) }),
   set_logo: z.object({ logo: id }),
+  view_logo: z.object({}),
+  set_logo_part: z.object({
+    part: z
+      .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(SMALLEST_PART).max(1), h: z.number().min(SMALLEST_PART).max(1) })
+      .refine(({ x, y, w, h }) => x + w <= 1.001 && y + h <= 1.001, 'The box reaches past the logo: x + w and y + h can be 1 at most.')
+      .nullable(),
+  }),
   update_clip: z.object({
     projectName: z.string().min(1).max(80).optional(),
     customerName: z.string().max(80).optional(),
@@ -31,14 +40,21 @@ const requests = {
 
 const describe = () => {
   const { clip, notes } = useStore.getState()
-  const { name, customer, folder, logo, logoSize, photos, options } = clip
-  return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, photos, options, readyToExport: missing(clip) ?? true }
+  const { name, customer, folder, logo, logoSize, logoPart, photos, options } = clip
+  return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, logoPart, photos, options, readyToExport: missing(clip) ?? true }
 }
 
 function assetOf(assetId: string, kind: 'photo' | 'logo') {
   const asset = useStore.getState().assets.find((other) => other.id === assetId)
   if (!asset) throw new Error(`There is no asset with the id "${assetId}". Use list_assets to see them.`)
   if (asset.kind !== kind) throw new Error(`"${assetId}" is a ${asset.kind}, not a ${kind}.`)
+}
+
+async function base64(file: Blob) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(text)
 }
 
 /** Everything an agent can do. It can never delete or export anything. */
@@ -64,6 +80,16 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     await useStore.getState().edit({ logo })
     return describe()
   },
+  view_logo: async () => {
+    const { clip, customer } = useStore.getState()
+    if (!clip.logo) throw new Error('The clip has no logo yet. Use set_logo first.')
+    return { png: await base64(await pictureOf(customer.logo, clip.logoPart)), part: clip.logoPart }
+  },
+  set_logo_part: async ({ part }) => {
+    if (!useStore.getState().clip.logo) throw new Error('The clip has no logo yet. Use set_logo first.')
+    await useStore.getState().edit({ logoPart: part && cleanPart(part) })
+    return describe()
+  },
   update_clip: ({ projectName, customerName, logoSize, options }) => {
     const { clip, edit } = useStore.getState()
     // All at once, so it is one step to undo.
@@ -80,11 +106,8 @@ const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests
     const frame = clampFrame(seconds * FPS)
     useStore.setState({ playing: false, frame })
     const settings = { ...settingsFor(clip.options, shape as Shape), motionBlur: { ...clip.options.motionBlur, enabled: false } }
-    const png = await stillOf(settings, { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, frame, 0.5)
-    const bytes = new Uint8Array(await png.arrayBuffer())
-    let text = ''
-    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
-    return { png: btoa(text) }
+    const png = await stillOf(settings, customerFor(customer, clip), frame, 0.5)
+    return { png: await base64(png) }
   },
 }
 

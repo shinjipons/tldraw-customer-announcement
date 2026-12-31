@@ -18,7 +18,7 @@ const EXAMPLE_NAME = 'Walter P Moore'
 /** Projects from before they had folders get one. The one for the sample customer keeps the sample folder, because no two projects share one. */
 function withFolders(clips: Clip[]) {
   const example = clips.find((clip) => clip.folder === EXAMPLE) ?? clips.find((clip) => !clip.folder && (clip.logo === 'walter-p-moore/logo' || clip.name === EXAMPLE_NAME))
-  return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
+  return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, logoPart: clip.logoPart ?? null, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
 }
 
 export const LOGO_SIZE = { min: 0.6, max: 1.1, step: 0.05 }
@@ -56,11 +56,13 @@ interface State {
   zoom: 'fit' | 'full'
   /** Shows the handles to drag the ellipse with. */
   handles: boolean
+  /** Shows the dialog to mark the main part of the logo. */
+  marking: boolean
   /** The shape whose ellipse the sliders change. */
   ellipseShape: MainShape
 
   load: () => Promise<void>
-  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'photos' | 'options'>>) => Promise<void>
+  edit: (changes: Partial<Pick<Clip, 'name' | 'customer' | 'logo' | 'logoSize' | 'logoPart' | 'photos' | 'options'>>) => Promise<void>
   undo: () => void
   redo: () => void
   setOptions: (changes: Changes) => void
@@ -81,7 +83,7 @@ interface State {
 const emptyPhotos = () => Array<string | null>(MIN_PHOTOS).fill(null)
 const blankClip = (customer: string): Clip => {
   const id = crypto.randomUUID()
-  return { id, name: customer, customer, folder: id, logo: null, logoSize: 1, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() }
+  return { id, name: customer, customer, folder: id, logo: null, logoSize: 1, logoPart: null, photos: emptyPhotos(), options: DEFAULT_OPTIONS, updatedAt: Date.now() }
 }
 
 /** Shows what a finished announcement looks like the first time someone opens the app. */
@@ -115,7 +117,7 @@ export const useStore = create<State>()((set, get) => {
     if (step.logo !== clip.logo || step.photos !== clip.photos) void showFiles()
   }
   const open = (clip: Clip) => {
-    set({ clip, folder: clip.folder, swapping: null })
+    set({ clip, folder: clip.folder, swapping: null, marking: false })
     void showFiles()
   }
   const add = (clip: Clip) => {
@@ -151,7 +153,7 @@ export const useStore = create<State>()((set, get) => {
     const gone = new Set(assets.map((asset) => asset.id))
     const has = (id: string | null) => id !== null && gone.has(id)
     const uses = (clip: Step) => has(clip.logo) || clip.photos.some(has)
-    const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, logo: has(clip.logo) ? null : clip.logo, photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
+    const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, ...(has(clip.logo) && { logo: null, logoPart: null }), photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
     for (const { id } of assets) await db.removeFile(id)
     for (const clip of get().clips.filter(uses)) await db.saveClip(without(clip))
     // Undo must not bring back a file that is gone.
@@ -179,6 +181,7 @@ export const useStore = create<State>()((set, get) => {
     solo: null,
     zoom: 'fit',
     handles: true,
+    marking: false,
     ellipseShape: '16:9',
 
     load: async () => {
@@ -202,7 +205,9 @@ export const useStore = create<State>()((set, get) => {
     },
 
     edit: async (changes) => {
-      change(changes)
+      // The box belongs to the logo it was drawn on.
+      const otherLogo = changes.logo !== undefined && changes.logo !== get().clip.logo
+      change(otherLogo ? { logoPart: null, ...changes } : changes)
       // The cursors carry it when they have no name of their own.
       if (changes.customer !== undefined) set({ customer: { ...get().customer, name: changes.customer } })
       if ('logo' in changes || 'photos' in changes) await showFiles()

@@ -70,39 +70,63 @@ export const tldrawAlone = ({ w, h, tldraw }: Shot): Rect => ({
   h: TLDRAW.h * tldraw,
 })
 
-/** Places a logo file so that its artwork is centred on the shot and fits the space: wide logos fill the width, and compact ones the height. */
-function placeLogo({ w, h, art, size = 1 }: Logo, space: Size, shot: Shot): Rect {
-  const scale = Math.min(space.w / art.w, space.h / art.h) * size
-  const top = (shot.h - art.h * scale) / 2
-  return { x: shot.w / 2 - (art.x + art.w / 2) * scale, y: top - art.y * scale, w: w * scale, h: h * scale }
+/** How much of the shot a logo may fill when its artwork reaches past its main part. */
+const FILL = 0.92
+
+/** Space around the centre of a logo's main part that holds all of its artwork. */
+function around({ art, part = art }: Logo): Size {
+  const reach = (start: number, size: number, centre: number) => 2 * Math.max(centre - start, start + size - centre)
+  return { w: reach(art.x, art.w, part.x + part.w / 2), h: reach(art.y, art.h, part.y + part.h / 2) }
+}
+
+/**
+ * Places a logo file so that its main part is centred on the shot and fits the space: wide logos fill the width, and
+ * compact ones the height. `largest` keeps the artwork outside of that part on the canvas.
+ */
+function placeLogo({ w, h, art, part, size = 1 }: Logo, space: Size, shot: Shot, largest: number): Rect {
+  const main = part ?? art
+  const fits = Math.min(space.w / main.w, space.h / main.h) * size
+  const scale = part ? Math.min(fits, largest) : fits
+  const top = (shot.h - main.h * scale) / 2
+  return { x: shot.w / 2 - (main.x + main.w / 2) * scale, y: top - main.y * scale, w: w * scale, h: h * scale }
 }
 
 /** The customer on its own, as the images reveal it. */
-export const logoAlone = (logo: Logo, shot: Shot) => placeLogo(logo, shot.customer, shot)
+export function logoAlone(logo: Logo, shot: Shot) {
+  const { w, h } = around(logo)
+  // The row of images reveals it, so it can't be taller than the row.
+  return placeLogo(logo, shot.customer, shot, FILL * Math.min(shot.w / w, shot.rowHeight / h))
+}
 
-/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. Both are equally far from it. */
+/** A cross in the exact centre of the shot, with tldraw on its left and the customer on its right, or above and below it. The main parts of both are equally far from it. */
 export function lockup(logo: Logo, shot: Shot) {
   const { stacked, tldraw: width, customer: space, gap, cross } = shot.lockup
   const fromCentre = gap + cross / 2
   const tldraw = { w: width, h: (width * TLDRAW.h) / TLDRAW.w }
-  const placed = placeLogo(logo, space, shot)
+  const { art, part = art } = logo
+  const whole = around(logo)
+  /** From the far side of the gap to the edge of the shot. */
+  const room = (length: number) => (FILL * length) / 2 - fromCentre
+  const placed = placeLogo(logo, space, shot, stacked ? Math.min(room(shot.h) / art.h, (FILL * shot.w) / whole.w) : Math.min(room(shot.w) / art.w, (FILL * shot.h) / whole.h))
   const scale = placed.w / logo.w
+  /** Artwork before the main part may reach a little into the gap. Any more moves the logo away, so that it never touches the cross, also as it leaves. */
+  const clear = (before: number) => fromCentre + Math.max(0, before * scale - 0.3 * gap)
   const centred = { x: (shot.w - tldraw.w) / 2, y: (shot.h - tldraw.h) / 2 }
   // Both start centred on the shot, and move away from the cross.
   if (stacked) {
     return {
       tldraw: { ...tldraw, x: centred.x, y: shot.h / 2 - fromCentre - tldraw.h },
-      customer: { ...placed, y: placed.y + fromCentre + (logo.art.h * scale) / 2 },
+      customer: { ...placed, y: placed.y + clear(part.y - art.y) + (part.h * scale) / 2 },
     }
   }
   return {
     tldraw: { ...tldraw, x: shot.w / 2 - fromCentre - tldraw.w, y: centred.y },
-    customer: { ...placed, x: placed.x + fromCentre + (logo.art.w * scale) / 2 },
+    customer: { ...placed, x: placed.x + clear(part.x - art.x) + (part.w * scale) / 2 },
   }
 }
 
 /** The bars share one row, just wider than whichever logo is wider. */
-export const rowWidthFor = (logo: Logo, shot: Shot) => Math.max((logoAlone(logo, shot).w * logo.art.w) / logo.w, tldrawAlone(shot).w) + 24
+export const rowWidthFor = (logo: Logo, shot: Shot) => Math.max((logoAlone(logo, shot).w * around(logo).w) / logo.w, tldrawAlone(shot).w) + 24
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 export const ramp = (t: number, from: number, to: number, easing: (n: number) => number) =>

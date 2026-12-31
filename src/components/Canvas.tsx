@@ -4,6 +4,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type Point
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
+import { customerFor } from '../lib/customer'
 import { FPS, FRAMES, type ClipSettings } from '../lib/exportClip'
 import { blendText, isMain, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Options } from '../lib/options'
@@ -78,6 +79,7 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
   const { w, h } = SHOTS[shape]
   const options = useStore((s) => s.clip.options)
   const logoSize = useStore((s) => s.clip.logoSize)
+  const logoPart = useStore((s) => s.clip.logoPart)
   const customer = useStore((s) => s.customer)
   const solo = useStore((s) => s.solo === shape)
   // Only on a still picture, so they never cover the clip while it plays.
@@ -97,9 +99,9 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
         useStore.setState({ ellipseShape: shape })
         useStore.getState().setOptions({ ellipses: { [shape]: ellipse } })
       },
-      uploaded: { ...customer, logo: { ...customer.logo, size: logoSize } },
+      uploaded: customerFor(customer, { logoSize, logoPart }),
     }),
-    [settings, logoSize, customer, shape, handles],
+    [settings, logoSize, logoPart, customer, shape, handles],
   )
   return (
     <figure className="shrink-0" style={{ width: w * scale }}>

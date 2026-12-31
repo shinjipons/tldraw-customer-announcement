@@ -1,4 +1,4 @@
-import type { Logo } from '../../remotion/customers'
+import type { Customer, Logo } from '../../remotion/customers'
 import { contrastRatio, saturation, type RGB } from './color'
 import { isSvg, loadImage, makeCanvas, normalizeSvg } from './logo'
 
@@ -10,6 +10,31 @@ const WHITE: RGB = [255, 255, 255]
 
 /** The row that turns into the customer logo has four photos, and with fewer the same one would show twice. */
 export const MIN_PHOTOS = 4
+
+/** The main part of a logo, from 0 to 1 across and down its artwork. The empty space around the artwork doesn't count. */
+export interface Part {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export const WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 }
+/** The shortest side of a part. */
+export const SMALLEST_PART = 0.03
+
+/** Rounds a part, and gives null when it is all of the logo. */
+export function cleanPart(part: Part): Part | null {
+  const round = (n: number) => Math.round(n * 1000) / 1000
+  const { x, y, w, h } = { x: round(part.x), y: round(part.y), w: round(part.w), h: round(part.h) }
+  return w > 0.995 && h > 0.995 ? null : { x, y, w, h }
+}
+
+/** The customer as a project shows it. */
+export function customerFor(customer: Customer, { logoSize, logoPart }: { logoSize: number; logoPart: Part | null }): Customer {
+  const { art } = customer.logo
+  const part = logoPart ? { x: art.x + logoPart.x * art.w, y: art.y + logoPart.y * art.h, w: logoPart.w * art.w, h: logoPart.h * art.h } : undefined
+  return { ...customer, logo: { ...customer.logo, size: logoSize, part } }
+}
 
 /** Things about a logo that the person should know, because the clip cannot fix them by itself. */
 export type LogoNote =

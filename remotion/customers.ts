@@ -7,6 +7,8 @@ export interface Logo {
   w: number
   h: number
   art: { x: number; y: number; w: number; h: number }
+  /** The part that the clip centres and sizes the logo by, in the same units. Without it, that is all of the artwork. */
+  part?: { x: number; y: number; w: number; h: number }
   /** Shows the whole logo in black. For white logos, which would vanish on the white canvas. */
   inBlack?: boolean
   /** Makes the logo larger or smaller than the space it normally fills, where 1 fills it exactly. */

@@ -1,7 +1,8 @@
-import { Bot, Download, ListRestart, Redo2, Undo2 } from 'lucide-react'
+import { Bot, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { SHOTS, type Shape } from '../../remotion/shots'
 import { connectAgent, disconnectAgent, useAgent } from '../lib/agent'
+import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
 import { MAIN_SHAPES, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Changes, type Options } from '../lib/options'
@@ -67,6 +68,7 @@ function Fields() {
         <TextField label="Name on the green cursor" value={o.username1} placeholder={clip.customer} onChange={(username1) => setOptions({ username1 })} />
         <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.customer} onChange={(username2) => setOptions({ username2 })} />
         <Slider label="Logo size" value={clip.logoSize * 100} min={LOGO_SIZE.min * 100} max={LOGO_SIZE.max * 100} step={LOGO_SIZE.step * 100} unit="%" onChange={(size) => edit({ logoSize: size / 100 })} />
+        <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> {clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'}</button>
       </Section>
       <Section title="Animation" open>
         {check('showFrameCursors', 'Show frame cursors')}
@@ -167,7 +169,7 @@ function Export() {
         const name = `${shape}, ${width} × ${height}`
         setBusy({ name, progress: 0 })
         const settings = settingsFor(clip.options, shape)
-        const blob = await exportClip({ settings, customer: { ...customer, logo: { ...customer.logo, size: clip.logoSize } }, scale: width / SHOTS[shape].w, sound, signal, onProgress: (progress) => setBusy({ name, progress }) })
+        const blob = await exportClip({ settings, customer: customerFor(customer, clip), scale: width / SHOTS[shape].w, sound, signal, onProgress: (progress) => setBusy({ name, progress }) })
         save(blob, `tldraw-${fileName(clip.customer || clip.name)}-${id}.mp4`)
       }
     } catch (error) {
