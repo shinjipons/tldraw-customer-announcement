@@ -10,6 +10,7 @@
     "typecheck": "tsc -b",
     "studio": "remotion studio",
     "render": "remotion render Reveal out/reveal-16x9.mp4",
+    "option-clips": "node remotion/renderOptionClips.mjs",
     "mcp": "node mcp/server.mjs"
   },
   "dependencies": {

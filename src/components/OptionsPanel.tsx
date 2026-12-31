@@ -7,6 +7,7 @@ import { exportClip } from '../lib/exportClip'
 import { settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { ask } from './Ask'
+import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
 import { Check, IconButton, Section, Select, TextField } from './ui'
@@ -52,8 +53,8 @@ function Fields() {
   /** Whether a shape on the canvas has the two logos side by side. */
   const beside = useStore((s) => !s.solo || !SHOTS[s.solo].lockup.stacked)
   type Key = keyof Options
-  const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, hint?: string) => (
-    <Check label={label} hint={hint} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
+  const check = (key: { [K in Key]: Options[K] extends boolean ? K : never }[Key], label: string, needs?: string) => (
+    <ClipCheck label={label} clip={key} needs={needs} checked={o[key]} onChange={(checked) => setOptions({ [key]: checked } as Changes)} />
   )
   const guide = (key: 'centre' | 'thirds' | 'margins' | 'ring', label: string) => (
     <Check label={label} disabled={!o.guides.enabled} checked={o.guides[key]} onChange={(checked) => setOptions({ guides: { [key]: checked } })} />
@@ -70,13 +71,15 @@ function Fields() {
         <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> Change logo bounds</button>
       </Section>
       <Section title="Animation" open>
-        {check('showFrameCursors', 'Show frame cursors')}
-        {check('turnTogether', 'Turn photos together')}
-        {check('gridRipple', 'Grid ripple')}
-        {check('showInkAndPen', 'Show ink and pen')}
-        {check('buildLogo', 'Build the tldraw logo')}
-        <Check label="Dotted grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
-        <Check label="Hand throws the photo" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
+        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+          {check('showFrameCursors', 'Show frame cursors')}
+          {check('turnTogether', 'Turn photos together')}
+          <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
+          {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}
+          {check('showInkAndPen', 'Show ink and pen')}
+          {check('buildLogo', 'Build the tldraw logo')}
+          <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
+        </div>
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
       <label className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">

@@ -29,7 +29,7 @@ Open the address it prints. Changes to the code show up straight away.
 - **Trash.** Point at a customer's folder and open the menu that takes the place of its number to delete it. The folder, its files and its project move to the Trash, below the other folders, and so do photos and logos that you delete one by one. Restore them there, or delete them for good. The Trash never empties itself.
 - **A logo that looks off-centre.** Point at the logo at the bottom of the Assets panel and press **Change bounds**, or use **Change logo bounds** under Options, Customer. Then draw a box around the part that matters, such as the name without its tagline. The clip then centres and sizes the logo by that box. **Shift Y** moves the logo up or down next to tldraw. It only applies to the shapes with the logos side by side: 16:9, 1.91:1 and 4:3.
 - **Canvas, in the middle.** The clip in 16:9, with 1:1 and 9:16 below it at the same scale, or any one shape at a time. Each of the three has its own ellipse: drag its orange handles to change it, or hide them with **Show ellipse** under Options. The other shapes blend between them. Drag the red playhead to scrub. The menu at the left of the timeline fits the canvas in the window, or shows a single shape at 100%, the size of its video.
-- **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the rounded corners of the photos. Drag a slider from anywhere on it, with Shift for small changes, or click it to type a number. Choose the sizes and press Export for the MP4s.
+- **Options, on the right.** The customer's name, checkboxes with small clips that show what they do, and sliders for details such as the rounded corners of the photos. Drag a slider from anywhere on it, with Shift for small changes, or click it to type a number. Choose the sizes and press Export for the MP4s.
 
 | Key | What it does |
 | --- | --- |
@@ -65,7 +65,7 @@ A hosted app may only connect if you allow its address. Set `ANNOUNCEMENTS_ORIGI
 
 ## The clip
 
-The clip is made with [Remotion](https://remotion.dev) and lives in `remotion/`. `npm run studio` opens it in Remotion Studio, where the timing and keyframes can be edited. The settings that Studio saves are where every new project starts.
+The clip is made with [Remotion](https://remotion.dev) and lives in `remotion/`. `npm run studio` opens it in Remotion Studio, where the timing and keyframes can be edited. The settings that Studio saves are where every new project starts. `npm run option-clips` makes the small clips in the Options panel again, after a change to how the clip looks.
 
 - `shots.ts` holds the layout of every shape, `timeline.ts` the timing, and `customers.ts` the sample customers.
 - `public/` holds the photos and sounds. See the CREDITS files there for licences.
