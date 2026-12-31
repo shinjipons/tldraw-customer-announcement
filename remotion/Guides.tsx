@@ -57,8 +57,9 @@ function Lines({ settings, orbit }: { settings: GuideSettings; orbit: Orbit }) {
       {/* The usual broadcast margins: keep movement within 5% of the edges, and text within 10%. */}
       {settings.margins && (
         <g stroke={BLUE}>
+          {/* In opposite corners, and the outer one last, so that both names stay clear in a small preview. */}
+          <Frame shot={shot} pixel={pixel} w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed right />
           <Frame shot={shot} pixel={pixel} w={W * 0.9} h={H * 0.9} label="Action safe" color={BLUE} />
-          <Frame shot={shot} pixel={pixel} w={W * 0.8} h={H * 0.8} label="Title safe" color={BLUE} dashed />
         </g>
       )}
       {settings.crops && (
@@ -77,13 +78,13 @@ function Lines({ settings, orbit }: { settings: GuideSettings; orbit: Orbit }) {
   )
 }
 
-/** A rectangle centred in the shot, named in its top left corner. */
-function Frame({ shot, pixel, w, h, label, color, dashed }: { shot: Shot; pixel: number; w: number; h: number; label: ReactNode; color: string; dashed?: boolean }) {
+/** A rectangle centred in the shot, named in one of its top corners. The name is equally large on screen in every preview. */
+function Frame({ shot, pixel, w, h, label, color, dashed, right }: { shot: Shot; pixel: number; w: number; h: number; label: ReactNode; color: string; dashed?: boolean; right?: boolean }) {
   const [x, y] = [(shot.w - w) / 2, (shot.h - h) / 2]
   return (
     <>
       <rect x={x} y={y} width={w} height={h} strokeDasharray={dashed ? `${5 * pixel} ${4 * pixel}` : undefined} />
-      <text x={x + 10} y={y + 26} fill={color} stroke="none" fontSize={20} fontFamily="Inter, 'Segoe UI', system-ui, sans-serif">
+      <text x={right ? x + w - 6 * pixel : x + 6 * pixel} y={y + 15 * pixel} textAnchor={right ? 'end' : 'start'} fill={color} stroke="#fff" strokeWidth={3 * pixel} paintOrder="stroke" fontSize={11 * pixel} fontWeight={500} fontFamily="Inter, 'Segoe UI', system-ui, sans-serif">
         {label}
       </text>
     </>
