@@ -83,7 +83,7 @@ function Fields() {
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
       <label className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
-        Show ellipse
+        Ellipse controls
         <input type="checkbox" className="ml-auto" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
       </label>
       <Section title="Photos and ink">
