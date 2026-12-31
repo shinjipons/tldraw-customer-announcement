@@ -29,7 +29,7 @@ import { useEllipseEditor } from './useEllipseEditor'
 import { T } from './timeline'
 
 /** The same recording through each filter, all cut at the same points. */
-const MARKER_SOUNDS = {
+export const MARKER_SOUNDS = {
   off: 'sounds/marker-strokes.mp3',
   '7 kHz': 'sounds/marker-strokes-7khz.mp3',
   '4 kHz': 'sounds/marker-strokes-4khz.mp3',

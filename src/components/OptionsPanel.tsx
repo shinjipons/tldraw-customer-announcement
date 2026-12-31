@@ -6,6 +6,7 @@ import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
 import { settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
+import { tryMarker } from '../lib/tryMarker'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
@@ -103,7 +104,10 @@ function Fields() {
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
       <Section title="Sounds">
-        <Slider label="Marker muffliness" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => setOptions({ markerFilter: MARKERS[place].filter })} />
+        <Slider label="Marker muffliness" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => {
+          setOptions({ markerFilter: MARKERS[place].filter })
+          void tryMarker(MARKERS[place].filter)
+        }} />
         <Select label="Photos landing" effect="stackClicks" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
       </Section>
       <Section title="Guides" toggle={{ label: 'Show guides (G)', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
