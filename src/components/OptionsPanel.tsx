@@ -9,7 +9,8 @@ import { settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, show, useStore } from '../lib/store'
 import { ask } from './Ask'
 import { LogoShift, LogoSize } from './LogoSliders'
-import { Check, IconButton, Section, Segments, Select, Slider, TextField } from './ui'
+import { Slider } from './Slider'
+import { Check, IconButton, Section, Segments, Select, TextField } from './ui'
 
 export function OptionsPanel() {
   return (

@@ -139,18 +139,6 @@ export function Check({ label, hint, checked, disabled, onChange }: { label: str
   )
 }
 
-export function Slider({ label, value, min, max, step, unit = '', onChange }: { label: string; value: number; min: number; max: number; step: number; unit?: string; onChange: (value: number) => void }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-neutral-600">
-        {label}
-        <span className="text-neutral-900 tabular-nums">{Number(value.toFixed(3))}{unit}</span>
-      </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-    </label>
-  )
-}
-
 export function Select<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
   return (
     <label className="flex flex-col gap-1">
