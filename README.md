@@ -41,6 +41,7 @@ Open the address it prints. Changes to the code show up straight away.
 | M | Sound on or off |
 | L | Loop on or off |
 | G | Guides on or off |
+| E | Ellipse controls on or off |
 
 Everything is saved in the browser you use, and nothing is uploaded. The menu at the top left switches between projects.
 

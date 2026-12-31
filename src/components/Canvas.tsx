@@ -217,7 +217,7 @@ function Transport({ fit }: { fit: number }) {
     const onKey = (event: KeyboardEvent) => {
       if (undoWith(event)) return
       if (event.ctrlKey || event.metaKey || event.altKey || typing(event.target) || document.querySelector('dialog[open]')) return
-      const { playing: on, muted: mutedNow, loop: loopNow, clip, setOptions } = useStore.getState()
+      const { playing: on, muted: mutedNow, loop: loopNow, handles, clip, setOptions } = useStore.getState()
       const key = event.repeat ? '' : event.key.toLowerCase()
       // The arrows keep moving a slider that has the focus.
       const slider = event.target instanceof HTMLInputElement && event.target.type === 'range'
@@ -227,6 +227,7 @@ function Transport({ fit }: { fit: number }) {
       else if (key === 'm') useStore.setState({ muted: !mutedNow })
       else if (key === 'l') useStore.setState({ loop: !loopNow })
       else if (key === 'g') setOptions({ guides: { enabled: !clip.options.guides.enabled } })
+      else if (key === 'e') useStore.setState({ handles: !handles })
       else if (event.key === 'ArrowLeft' && !slider) goBack()
       else if (event.key === 'ArrowRight' && !slider) goOn()
       else return
