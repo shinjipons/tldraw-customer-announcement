@@ -538,7 +538,7 @@ function PhotoSlot({ index, place, photo, moving, onMove, onOver, onEnd }: { ind
     else if (swapping !== null && !active) usePhoto(photo.id)
     else toggleSwap()
   }
-  const small = 'absolute -top-1.5 grid size-5 place-items-center rounded-full bg-neutral-900 text-white opacity-0 group-hover:opacity-100 hover:bg-neutral-600 focus-visible:opacity-100'
+  const small = 'grid h-5 w-[18px] place-items-center hover:bg-neutral-600'
   return (
     <div
       style={{ order: place }}
@@ -577,14 +577,14 @@ function PhotoSlot({ index, place, photo, moving, onMove, onOver, onEnd }: { ind
         {photo ? <img src={photo.url} alt="" draggable={false} className="size-full object-cover" /> : <ImageIcon size={16} className="text-neutral-400" />}
       </button>
       {photo && (
-        <>
-          <button type="button" aria-label={`Swap photo ${index + 1}`} title="Swap with another photo" aria-pressed={active} onClick={toggleSwap} className={`${small} -left-1.5 aria-pressed:bg-blue-600 aria-pressed:opacity-100`}>
-            <ArrowUpDown size={11} />
+        <div className={`absolute -top-1.5 -right-1.5 flex rounded-full bg-neutral-900 text-white group-hover:opacity-100 has-focus-visible:opacity-100 ${active ? '' : 'opacity-0'}`}>
+          <button type="button" aria-label={`Swap photo ${index + 1}`} title="Swap with another photo" aria-pressed={active} onClick={toggleSwap} className={`${small} rounded-l-full pl-0.5 aria-pressed:bg-blue-600`}>
+            <ArrowUpDown size={12} />
           </button>
-          <button type="button" aria-label={`Remove photo ${index + 1}`} title="Remove" onClick={() => clearPhoto(index)} className={`${small} -right-1.5`}>
+          <button type="button" aria-label={`Remove photo ${index + 1}`} title="Remove" onClick={() => clearPhoto(index)} className={`${small} rounded-r-full pr-0.5`}>
             <X size={12} />
           </button>
-        </>
+        </div>
       )}
       <FileInput ref={input} kind="photo" slot={index} />
     </div>
