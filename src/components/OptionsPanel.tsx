@@ -80,17 +80,19 @@ function Fields() {
           {check('buildLogo', 'Build the tldraw logo')}
           <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
+        {o.grid.enabled && <Slider label="Grid zoom" value={o.grid.zoom} min={0.1} max={8} step={0.05} unit="×" onChange={(zoom) => setOptions({ grid: { zoom } })} />}
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
       <label className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
         Ellipse controls
         <input type="checkbox" className="ml-auto" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
       </label>
-      <Section title="Photos and ink">
+      <Section title="Photos">
         <Slider label="Rounded corners" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur behind the large photo" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
         <Slider label="Photo changes per second" value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
-        <Slider label="Grid zoom" value={o.grid.zoom} min={0.1} max={8} step={0.05} unit="×" onChange={(zoom) => setOptions({ grid: { zoom } })} />
+      </Section>
+      <Section title="Ink">
         <Slider label="Thinnest ink" value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
         <Slider label="Thickest ink" value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
