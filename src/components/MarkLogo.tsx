@@ -74,7 +74,7 @@ function moveEdge(start: number, size: number, side: -1 | 0 | 1, by: number): [n
   return [from, start + size - from]
 }
 
-/** A dialog to draw a box around the main part of the logo, which the clip then centres and sizes it by. */
+/** A dialog to change the logo bounds: a box around the main part of the logo, which the clip then centres and sizes it by. */
 export function MarkLogo() {
   const open = useStore((s) => s.marking && s.clip.logo !== null)
   const key = useStore((s) => `${s.clip.id} ${s.clip.logo}`)
@@ -190,7 +190,7 @@ function Dialog() {
       <div className="flex flex-col gap-5 p-6">
         <div className="flex items-end justify-between" style={{ gap: GAP }}>
           <div className="flex flex-col gap-1" style={{ width: sizes.logo.w }}>
-            <h2 id="mark-logo" className="text-base font-semibold">Mark the main part of the logo</h2>
+            <h2 id="mark-logo" className="text-base font-semibold">Change logo bounds</h2>
             <p className="text-neutral-600">Draw a box around the part to centre and size the logo by, such as the name without its tagline.</p>
           </div>
           <div className="grid shrink-0 grid-cols-2 gap-4" style={{ width: sizes.preview.w }}>
@@ -216,7 +216,7 @@ function Dialog() {
                 ref={box}
                 role="group"
                 tabIndex={0}
-                aria-label="Box around the main part. The arrow keys move it, and with Shift they resize it."
+                aria-label="Logo bounds. The arrow keys move it, and with Shift they resize it."
                 onKeyDown={onKey}
                 // While it covers the whole logo there is nowhere to move it, so a drag draws a new one.
                 onPointerDown={(event) => (isWhole ? draw(event) : drag(event, (dx, dy) => shift(part, dx, dy)))}

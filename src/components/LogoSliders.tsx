@@ -1,7 +1,7 @@
 import { LOGO_SHIFT, LOGO_SIZE, useStore } from '../lib/store'
 import { Slider } from './Slider'
 
-// The Options panel and the dialog to mark the main part of the logo share these.
+// The Options panel and the dialog to change the logo bounds share these.
 
 /** The size of the customer logo. */
 export function LogoSize() {

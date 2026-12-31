@@ -477,7 +477,7 @@ function InThisClip() {
           {/* Together the two buttons cover the logo. The white behind them keeps it from showing in the gaps. */}
           <div className="absolute inset-0 grid grid-cols-2 gap-1 p-1 bg-white opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 has-focus-visible:opacity-100">
             <button type="button" title="Replace it with a logo from your computer" onClick={() => logoInput.current?.click()} className={LOGO_BUTTON}><Upload size={16} /> Upload logo</button>
-            <button type="button" title={clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'} onClick={() => useStore.setState({ marking: true, playing: false })} className={LOGO_BUTTON}><Scan size={16} /> {clip.logoPart ? 'Change main part' : 'Mark main part'}</button>
+            <button type="button" title="Change logo bounds" onClick={() => useStore.setState({ marking: true, playing: false })} className={LOGO_BUTTON}><Scan size={16} /> Change bounds</button>
           </div>
         </div>
       ) : (

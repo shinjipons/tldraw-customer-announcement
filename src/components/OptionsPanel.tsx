@@ -73,7 +73,7 @@ function Fields() {
         <TextField label="Name on the purple cursor" value={o.username2} placeholder={clip.customer} onChange={(username2) => setOptions({ username2 })} />
         <LogoSize />
         {beside && <LogoShift />}
-        <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> {clip.logoPart ? 'Change the main part of the logo' : 'Mark the main part of the logo'}</button>
+        <button type="button" disabled={!clip.logo} onClick={() => useStore.setState({ marking: true, playing: false })} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50 disabled:opacity-40"><Scan size={14} /> Change logo bounds</button>
       </Section>
       <Section title="Animation" open>
         {check('showFrameCursors', 'Show frame cursors')}
