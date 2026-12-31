@@ -11,6 +11,8 @@ export interface Asset {
   kind: 'photo' | 'logo' | 'sound'
   folder: string
   name: string
+  /** The type of the file, such as "SVG". Empty when it is not known. */
+  type: string
   url: string
   /** Uploaded here, so it can be deleted. */
   uploaded: boolean
@@ -19,6 +21,8 @@ export interface Asset {
   /** Only for long recordings: the seconds that the clip uses. See trimBefore in Reveal.tsx. */
   part?: [number, number]
 }
+
+const typeOf = (path: string) => path.slice(path.lastIndexOf('.') + 1).toUpperCase()
 
 const titled = (path: string) => {
   const words = path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, '').replaceAll('-', ' ')
@@ -32,10 +36,10 @@ const PARTS: Record<string, Asset['part']> = { 'pad-lightwaves.mp3': [44, 52], '
 
 /** The files that come with the app. */
 export const sampleAssets = (): Asset[] => [
-  { id: 'walter-p-moore/logo', kind: 'logo', folder: EXAMPLE, name: 'Logo', url: staticFile(walter.logo.src), uploaded: false },
-  ...walter.images.map((path): Asset => ({ id: `walter-p-moore/${titled(path)}`, kind: 'photo', folder: EXAMPLE, name: titled(path), url: staticFile(path), uploaded: false })),
-  ...Object.entries(logoFiles).map(([path, url]): Asset => ({ id: `sample-logos/${titled(path)}`, kind: 'logo', folder: 'sample-logos', name: titled(path), url, uploaded: false })),
-  ...SOUNDS.map((file): Asset => ({ id: `sounds/${titled(file)}`, kind: 'sound', folder: 'sounds', name: titled(file), url: staticFile(`sounds/${file}`), uploaded: false, part: PARTS[file] })),
+  { id: 'walter-p-moore/logo', kind: 'logo', folder: EXAMPLE, name: 'Logo', type: typeOf(walter.logo.src), url: staticFile(walter.logo.src), uploaded: false },
+  ...walter.images.map((path): Asset => ({ id: `walter-p-moore/${titled(path)}`, kind: 'photo', folder: EXAMPLE, name: titled(path), type: typeOf(path), url: staticFile(path), uploaded: false })),
+  ...Object.entries(logoFiles).map(([path, url]): Asset => ({ id: `sample-logos/${titled(path)}`, kind: 'logo', folder: 'sample-logos', name: titled(path), type: typeOf(path), url, uploaded: false })),
+  ...SOUNDS.map((file): Asset => ({ id: `sounds/${titled(file)}`, kind: 'sound', folder: 'sounds', name: titled(file), type: typeOf(file), url: staticFile(`sounds/${file}`), uploaded: false, part: PARTS[file] })),
 ]
 
 export const uploadedAsset = ({ id, folder, kind, name, blob, deletedAt }: StoredFile): Asset => ({
@@ -43,6 +47,8 @@ export const uploadedAsset = ({ id, folder, kind, name, blob, deletedAt }: Store
   kind,
   folder,
   name,
+  // From a type like "image/svg+xml".
+  type: blob.type.replace(/^.*\/|\+.*$/g, '').toUpperCase(),
   url: URL.createObjectURL(blob),
   uploaded: true,
   deletedAt,

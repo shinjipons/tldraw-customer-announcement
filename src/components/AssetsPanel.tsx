@@ -425,7 +425,10 @@ function Tile({ asset }: { asset: Asset }) {
           {/* On grey, so that white logos can be seen too. */}
           {asset.kind === 'logo' && <span className="grid size-full place-items-center bg-neutral-300 p-3"><img src={asset.url} alt="" draggable={false} loading="lazy" className="max-h-full max-w-full object-contain" /></span>}
         </span>
-        <span className="mt-1 block truncate text-xs text-neutral-600">{asset.name}</span>
+        <span className="mt-1 flex items-center gap-1.5 text-xs text-neutral-600">
+          <span className="min-w-0 flex-1 truncate">{asset.name}</span>
+          {asset.kind === 'logo' && asset.type && <span className="shrink-0 rounded bg-neutral-200 px-1 text-[10px] leading-4 font-medium text-neutral-600">{asset.type}</span>}
+        </span>
       </button>
       {used && <span className="pointer-events-none absolute top-1.5 left-1.5 rounded bg-blue-600 px-1.5 text-[11px] leading-5 font-medium text-white">{isLogo ? 'Logo' : place + 1}</span>}
       {asset.uploaded && (
