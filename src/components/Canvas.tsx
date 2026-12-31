@@ -23,8 +23,13 @@ const LABEL = 32
 /** The scale at which a shape is as large as its video. Only 1.91:1 is exported at another size than it is arranged in. */
 const fullScale = (shape: Shape) => (shape === '1.91:1' ? 1200 / SHOTS[shape].w : 1)
 
+/** How far this tab was scrolled before a reload, as "left,top". */
+const SCROLL = 'scroll'
+
 export function Canvas() {
   const area = useRef<HTMLDivElement>(null)
+  const [saved] = useState(() => sessionStorage.getItem(SCROLL)?.split(',').map(Number))
+  const scrollTo = useRef(saved)
   const [size, setSize] = useState({ w: 0, h: 0 })
   const solo = useStore((s) => s.solo)
   const full = useStore((s) => s.zoom === 'full' && s.solo !== null)
@@ -41,11 +46,27 @@ export function Canvas() {
   const fit = Math.max(0, Math.min(...wide, (size.h - 2 * PADDING - LABEL * rows.length - GAP * (rows.length - 1)) / height))
   const scale = full && solo ? fullScale(solo) : fit
 
-  // Starts in the middle when it is larger than the space for it.
+  // Nothing shows until the space is measured.
+  const shown = fit > 0
+  // Starts in the middle when it is larger than the space for it, or after a reload where it was.
   useLayoutEffect(() => {
     const { current } = area
-    if (full) current?.scrollTo((current.scrollWidth - current.clientWidth) / 2, (current.scrollHeight - current.clientHeight) / 2)
-  }, [full, solo])
+    if (!shown || !current) return
+    const [left, top] = scrollTo.current ?? [(current.scrollWidth - current.clientWidth) / 2, (current.scrollHeight - current.clientHeight) / 2]
+    scrollTo.current = undefined
+    if (full) current.scrollTo(left, top)
+  }, [full, solo, shown])
+  useEffect(() => {
+    const keep = () => {
+      const { current } = area
+      // While it still loads, what was kept before is still right.
+      if (!shown || !current) return
+      if (full) sessionStorage.setItem(SCROLL, `${current.scrollLeft},${current.scrollTop}`)
+      else sessionStorage.removeItem(SCROLL)
+    }
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [full, shown])
 
   return (
     // 80% black. A grey without any colour, so it does not change how the colours of the clip look.
@@ -63,7 +84,7 @@ export function Canvas() {
       <div ref={area} className={`mb-4 flex min-h-0 flex-1 ${full ? 'overflow-auto [scrollbar-color:var(--color-neutral-500)_transparent]' : 'overflow-hidden'}`}>
         {/* Automatic margins centre it, and unlike centring they keep every edge within reach when it scrolls. */}
         <div className="m-auto flex flex-col items-center" style={{ gap: GAP, padding: full ? `0 ${PADDING}px` : 0 }}>
-          {fit > 0 && rows.map((row) => (
+          {shown && rows.map((row) => (
             <div key={row[0]} className="flex items-start" style={{ gap: GAP }}>
               {row.map((shape) => <Preview key={shape} shape={shape} label={LABELS[shape]} scale={scale} />)}
             </div>
@@ -171,6 +192,8 @@ function Zoom({ fit }: { fit: number }) {
 
 function Transport({ fit }: { fit: number }) {
   const player = useRef<PlayerRef>(null)
+  /** Not 0 after a reload, which keeps the playhead where it was. */
+  const [start] = useState(() => useStore.getState().frame)
   const previous = useRef<HTMLButtonElement>(null)
   const next = useRef<HTMLButtonElement>(null)
   const goBack = () => (step(-1), blink(previous.current))
@@ -240,7 +263,7 @@ function Transport({ fit }: { fit: number }) {
   return (
     <div className="mx-auto mb-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl border border-neutral-200 bg-white px-4 pt-2 pb-3 shadow-sm">
       <div aria-hidden className="pointer-events-none fixed size-px opacity-0">
-        <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
+        <Player ref={player} component={Sounds} inputProps={sounds} compositionWidth={16} compositionHeight={16} durationInFrames={FRAMES} fps={FPS} initialFrame={start} loop={loop} acknowledgeRemotionLicense style={{ width: 1, height: 1 }} />
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <Zoom fit={fit} />

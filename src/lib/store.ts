@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Customer } from '../../remotion/customers'
-import type { Shape } from '../../remotion/shots'
+import { SHAPES, type Shape } from '../../remotion/shots'
 import { EXAMPLE, fileOf, forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset } from './assets'
 import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer'
 import * as db from './db'
@@ -25,6 +25,10 @@ function withFolders(clips: Clip[]) {
 export const TRASH = 'trash'
 /** Remembers that the sample customer was deleted for good, because its files come with the app. */
 const SAMPLE_GONE = 'sample-customer-deleted'
+/** Where this tab was before it was reloaded. A new tab starts fresh. */
+const PLACE = 'place'
+/** The undo history of this tab, for after a reload. */
+const UNDO = 'undo'
 
 export const LOGO_SIZE = { min: 0.6, max: 1.1, step: 0.05 }
 export const LOGO_SHIFT = { min: -0.5, max: 0.5, step: 0.01 }
@@ -105,6 +109,32 @@ const blankClip = (customer: string): Clip => {
 const exampleClip = (assets: Asset[]): Clip => {
   const photos = assets.filter((asset) => asset.folder === EXAMPLE && asset.kind === 'photo')
   return { ...blankClip(EXAMPLE_NAME), folder: EXAMPLE, logo: 'walter-p-moore/logo', photos: [0, 3, 6, 9].map((i) => photos[i].id) }
+}
+
+type Place = Pick<State, 'frame' | 'solo' | 'zoom' | 'handles'>
+
+/** What the tab showed before it was reloaded. */
+function savedPlace(): { view: Partial<Place>; project?: string } {
+  try {
+    const { project, frame, solo, zoom, handles } = JSON.parse(sessionStorage.getItem(PLACE) ?? '{}')
+    const shape = SHAPES.find((other) => other === solo) ?? null
+    return { project, view: { frame: clampFrame(Number(frame) || 0), solo: shape, zoom: shape && zoom === 'full' ? 'full' : 'fit', handles: handles !== false } }
+  } catch {
+    return { view: {} }
+  }
+}
+
+/** The undo history from before the reload, without files that are gone since, and with options that still work. */
+function savedHistory(clips: Clip[], assets: Asset[]): State['history'] {
+  try {
+    const saved: State['history'] = JSON.parse(sessionStorage.getItem(UNDO) ?? '{}')
+    const files = new Set(assets.map((asset) => asset.id))
+    const known = (id: string | null) => (id !== null && files.has(id) ? id : null)
+    const repair = (step: Step): Step => ({ ...step, logo: known(step.logo), photos: step.photos.map(known), options: restoreOptions(step.options) })
+    return Object.fromEntries(clips.flatMap((clip) => (saved[clip.id] ? [[clip.id, rewrite(saved[clip.id], stepOf(clip), repair)]] : [])))
+  } catch {
+    return {}
+  }
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -226,6 +256,7 @@ export const useStore = create<State>()((set, get) => {
     load: async () => {
       if (get().ready) return
       const assets = sampleAssets()
+      const { view, project } = savedPlace()
       try {
         const [clips, files] = await Promise.all([db.allClips(), db.allFiles()])
         // React runs this twice while developing.
@@ -233,12 +264,14 @@ export const useStore = create<State>()((set, get) => {
         const owned = withFolders(clips.map((clip) => ({ ...clip, options: restoreOptions(clip.options) })))
         const folderOf = (file: db.StoredFile) => file.folder ?? (owned.find((clip) => clip.logo === file.id || clip.photos.includes(file.id)) ?? owned[0])?.folder ?? EXAMPLE
         assets.push(...files.map((file) => uploadedAsset({ ...file, folder: folderOf(file) })))
-        set({ assets, clips: owned.filter((clip) => !clip.deletedAt), trash: owned.filter((clip) => clip.deletedAt).sort((a, b) => b.deletedAt! - a.deletedAt!), ready: true })
+        set({ assets, clips: owned.filter((clip) => !clip.deletedAt), trash: owned.filter((clip) => clip.deletedAt).sort((a, b) => b.deletedAt! - a.deletedAt!), history: savedHistory(owned, assets), ...view, ready: true })
       } catch (error) {
         if (get().ready) return
         set({ assets, ready: true, error: `Your saved work could not be opened, so changes may be lost. ${message(error)}` })
       }
-      openNext()
+      const last = get().clips.find((clip) => clip.id === project)
+      if (last) open(last)
+      else openNext()
     },
 
     edit: async (changes) => {
@@ -366,6 +399,20 @@ export const useStore = create<State>()((set, get) => {
       const clip = get().clips.find((other) => other.id === id)
       if (clip) open(clip)
     },
+  }
+})
+
+window.addEventListener('pagehide', () => {
+  const { ready, clip, history, frame, solo, zoom, handles } = useStore.getState()
+  // While it still loads, what was kept before is still right.
+  if (!ready) return
+  // An old history must not come back when there is no room for this one.
+  sessionStorage.removeItem(UNDO)
+  try {
+    sessionStorage.setItem(PLACE, JSON.stringify({ project: clip.id, frame, solo, zoom, handles }))
+    sessionStorage.setItem(UNDO, JSON.stringify(history))
+  } catch {
+    // The reload then starts without it.
   }
 })
 
