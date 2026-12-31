@@ -26,6 +26,7 @@ npm run dev
 Open the address it prints. Changes to the code show up straight away.
 
 - **Assets, on the left.** Every project is named after its customer and has a folder of its own, next to the samples. Upload an SVG logo and at least four photos to it, or drop them on the panel. Click a photo to use it, or drag it onto one of the four places at the bottom. Drag those to reorder them, or point at one to swap or remove it. The second photo is the large one with the message. Drag the line between the folders and the files to give either more room.
+- **Trash.** Point at a customer's folder and open the menu that takes the place of its number to delete it. The folder, its files and its project move to the Trash, below the other folders, and so do photos and logos that you delete one by one. Restore them there, or delete them for good. The Trash never empties itself.
 - **A logo that looks off-centre.** Point at the logo at the bottom of the Assets panel and press **Mark main part**, or use the same button under Options, Customer. Then draw a box around the part that matters, such as the name without its tagline. The clip then centres and sizes the logo by that box.
 - **Canvas, in the middle.** The clip in 16:9, with 1:1 and 9:16 below it at the same scale, or any one shape at a time. Each of the three has its own ellipse: drag its orange handles to change it. The other shapes blend between them. Drag the red playhead to scrub. The menu at the left of the timeline fits the canvas in the window, or shows a single shape at 100%, the size of its video.
 - **Options, on the right.** The customer's name, the checkboxes from Remotion Studio, and sliders for details such as the ellipse. Choose the sizes and press Export for the MP4s.
@@ -33,7 +34,7 @@ Open the address it prints. Changes to the code show up straight away.
 | Key | What it does |
 | --- | --- |
 | Space | Play or pause |
-| Ctrl+Z | Undo the last edit of the open project. Deletions cannot be undone. |
+| Ctrl+Z | Undo the last edit of the open project. To bring back something you deleted, open the Trash. |
 | Ctrl+Shift+Z or Ctrl+Y | Redo |
 | A or Home | Jump to the first frame |
 | Left and right arrow | Move one frame |

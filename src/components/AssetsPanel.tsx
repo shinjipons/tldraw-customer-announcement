@@ -1,11 +1,11 @@
-import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, Scan, Square, Trash2, Upload, Volume2, X } from 'lucide-react'
+import { ArrowLeftRight, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Plus, RotateCcw, Scan, Square, Trash2, Upload, Volume2, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
 import type { LogoNote } from '../lib/customer'
-import { foldersOf, useStore } from '../lib/store'
+import { foldersOf, inFolder, TRASH, trashOf, useStore } from '../lib/store'
 import { ask, askFor } from './Ask'
-import { INPUT, Menu } from './ui'
+import { IconButton, INPUT, Menu } from './ui'
 
 const NOTES: Record<LogoNote, string> = {
   'shown-in-black': 'This logo is white, so it is shown in black.',
@@ -106,10 +106,35 @@ async function upload(files: File[], kind?: 'photo' | 'logo', slot?: number) {
   })
 }
 
+const countOf = (count: number) => `${count} file${count === 1 ? '' : 's'}`
+
+/** Asks first, and then moves a customer's folder and its project to the Trash. */
+async function deleteFolder(folder: string, label: string) {
+  const { assets, clips } = useStore.getState()
+  const project = clips.find((clip) => clip.folder === folder)
+  const count = inFolder(assets, folder).length
+  const what = [count ? countOf(count) : '', project ? `the project “${project.name || 'Untitled'}”` : ''].filter(Boolean).join(' and ')
+  const sure = await ask({ title: `Delete “${label}”?`, text: `This moves the folder to the Trash${what ? `, along with ${what}` : ''}. You can restore it until the Trash is emptied.`, action: 'Delete folder', danger: true })
+  if (sure) void useStore.getState().trashFolder(folder)
+}
+
+function useFolders() {
+  const clips = useStore((s) => s.clips)
+  const trash = useStore((s) => s.trash)
+  const sampleGone = useStore((s) => s.sampleGone)
+  return foldersOf({ clips, trash, sampleGone })
+}
+
+function useTrash() {
+  const assets = useStore((s) => s.assets)
+  const trash = useStore((s) => s.trash)
+  return trashOf({ assets, trash })
+}
+
 function Projects() {
   const clips = useStore((s) => s.clips)
   const clip = useStore((s) => s.clip)
-  const { newClip, duplicateClip, openClip, deleteClip, edit } = useStore.getState()
+  const { newClip, duplicateClip, openClip, trashFolder, edit } = useStore.getState()
   const create = async () => {
     const customer = await askFor({ title: 'New project', text: 'The project starts with the name of the customer, and gets a folder of its own.', action: 'Create project', input: { label: 'Customer name', value: '' } })
     if (customer) newClip(customer)
@@ -119,8 +144,8 @@ function Projects() {
     if (name) void edit({ name })
   }
   const remove = async () => {
-    const sure = await ask({ title: `Delete “${clip.name}”?`, text: 'The project is deleted, along with every photo and logo that was uploaded to its folder. This cannot be undone.', action: 'Delete project', danger: true })
-    if (sure) void deleteClip()
+    const sure = await ask({ title: `Delete “${clip.name}”?`, text: 'This moves the project to the Trash, along with its folder and every file in it. You can restore it until the Trash is emptied.', action: 'Delete project', danger: true })
+    if (sure) void trashFolder(clip.folder)
   }
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 border-b border-neutral-200 px-2">
@@ -142,41 +167,113 @@ function Projects() {
 
 function Folders() {
   const assets = useStore((s) => s.assets)
-  const clips = useStore((s) => s.clips)
   const folder = useStore((s) => s.folder)
+  const trash = useTrash()
   return (
     <>
       <h2 className="px-2 py-1.5 text-xs font-medium text-neutral-500">Samples</h2>
-      {foldersOf(clips).map(({ id, label }) => {
-        const open = id === folder
-        const Icon = open ? FolderOpen : Folder
-        return (
-          <button
-            key={id}
-            type="button"
-            aria-current={open}
-            onClick={() => useStore.setState({ folder: id })}
-            className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-neutral-100 aria-current:bg-neutral-100 aria-current:font-medium"
-          >
-            <Icon size={16} className="shrink-0 text-neutral-500" />
-            <span className="flex-1 truncate">{label}</span>
-            <span className="text-xs text-neutral-400 tabular-nums">{assets.filter((asset) => asset.folder === id).length}</span>
-          </button>
-        )
-      })}
+      {useFolders().map(({ id, label, isCustomer }) => (
+        <FolderRow key={id} id={id} label={label} icon={id === folder ? FolderOpen : Folder} count={inFolder(assets, id).length} onDelete={isCustomer ? () => void deleteFolder(id, label) : undefined} />
+      ))}
+      <FolderRow id={TRASH} label="Trash" icon={Trash2} count={trash.folders.length + trash.files.length} />
     </>
+  )
+}
+
+function FolderRow({ id, label, icon: Icon, count, onDelete }: { id: string; label: string; icon: LucideIcon; count: number; onDelete?: () => void }) {
+  const open = useStore((s) => s.folder === id)
+  return (
+    <div className="group relative">
+      <button
+        type="button"
+        aria-current={open}
+        onClick={() => useStore.setState({ folder: id, ...(id === TRASH && { swapping: null }) })}
+        className={`flex h-8 w-full items-center gap-2 rounded-md pl-2 text-left group-hover:bg-neutral-100 aria-current:bg-neutral-100 aria-current:font-medium ${onDelete ? 'pr-9' : 'pr-2'}`}
+      >
+        <Icon size={16} className="shrink-0 text-neutral-500" />
+        <span className="flex-1 truncate">{label}</span>
+        <span className={`text-xs font-normal text-neutral-400 tabular-nums ${onDelete ? 'absolute right-2 group-hover:opacity-0 group-has-aria-expanded:opacity-0 group-has-[[aria-haspopup]:focus-visible]:opacity-0' : ''}`}>{count}</span>
+      </button>
+      {/* Takes the place of the number. */}
+      {onDelete && (
+        <div className="absolute top-0 right-0 opacity-0 group-hover:opacity-100 has-aria-expanded:opacity-100 has-focus-visible:opacity-100">
+          <Menu label={`Actions for ${label}`} items={[{ icon: Trash2, label: 'Delete folder', danger: true, onSelect: onDelete }]} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** What was deleted, to restore it or to delete it for good. */
+function Trash() {
+  const { folders, files } = useTrash()
+  const label = useFolders()
+  const { restoreFolder, restoreAsset, emptyTrash } = useStore.getState()
+  const empty = folders.length + files.length === 0
+  const forGood = async (title: string, text: string, action: string, only?: Parameters<typeof emptyTrash>[0]) => {
+    if (await ask({ title, text: `${text} This cannot be undone.`, action, danger: true })) void emptyTrash(only)
+  }
+  return (
+    <>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
+        <h2 className="truncate font-medium">Trash</h2>
+        {!empty && <button type="button" onClick={() => void forGood('Empty the Trash?', 'Everything in it is deleted for good, and removed from every project that uses it.', 'Empty Trash')} className="h-7 shrink-0 rounded-md border border-neutral-200 px-2 text-red-700 hover:bg-red-50">Empty Trash</button>}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        {empty && <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-neutral-500">The Trash is empty. Deleted folders and files come here first.</p>}
+        <ul className="-mx-2">
+          {folders.map(({ id, label: name, count }) => (
+            <TrashRow
+              key={id}
+              name={name}
+              detail={`Folder, ${countOf(count)}`}
+              picture={<Folder size={16} className="text-neutral-500" />}
+              onRestore={() => void restoreFolder(id)}
+              onDelete={() => void forGood(`Delete “${name}” for good?`, 'This deletes the project, its folder and every file in it. The files are also removed from other projects that use them.', 'Delete for good', { folder: id })}
+            />
+          ))}
+          {files.map((asset) => (
+            <TrashRow
+              key={asset.id}
+              name={asset.name}
+              detail={`${asset.kind === 'logo' ? 'Logo' : 'Photo'} from ${label.find(({ id }) => id === asset.folder)?.label ?? 'another folder'}`}
+              picture={<img src={asset.url} alt="" draggable={false} className={asset.kind === 'logo' ? 'max-h-full max-w-full object-contain p-1' : 'size-full object-cover'} />}
+              onRestore={() => void restoreAsset(asset)}
+              onDelete={() => void forGood(`Delete “${asset.name}” for good?`, `This deletes the ${asset.kind}.`, 'Delete for good', { asset })}
+            />
+          ))}
+        </ul>
+      </div>
+    </>
+  )
+}
+
+function TrashRow({ name, detail, picture, onRestore, onDelete }: { name: string; detail: string; picture: ReactNode; onRestore: () => void; onDelete: () => void }) {
+  return (
+    <li className="flex items-center gap-2 rounded-md py-1 pl-2 hover:bg-neutral-50">
+      <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded bg-neutral-200">{picture}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate" title={name}>{name}</span>
+        <span className="block truncate text-xs text-neutral-500">{detail}</span>
+      </span>
+      <span className="flex">
+        <IconButton icon={RotateCcw} label={`Restore ${name}`} onClick={onRestore} />
+        <IconButton icon={Trash2} label={`Delete ${name} for good`} className="hover:text-red-700!" onClick={onDelete} />
+      </span>
+    </li>
   )
 }
 
 function Grid() {
   const folder = useStore((s) => s.folder)
   const own = useStore((s) => s.clip.folder === s.folder)
-  const clips = useStore((s) => s.clips)
+  const folders = useFolders()
   const swapping = useStore((s) => s.swapping)
   const all = useStore((s) => s.assets)
-  const assets = all.filter((asset) => asset.folder === folder)
-  const label = foldersOf(clips).find(({ id }) => id === folder)?.label
+  const assets = inFolder(all, folder)
+  const label = folders.find(({ id }) => id === folder)?.label
   const input = useRef<HTMLInputElement>(null)
+  if (folder === TRASH) return <Trash />
   return (
     <>
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
@@ -278,12 +375,12 @@ function Tile({ asset }: { asset: Asset }) {
   const place = useStore((s) => (asset.kind === 'photo' ? s.clip.photos.indexOf(asset.id) : -1))
   const isLogo = useStore((s) => s.clip.logo === asset.id)
   const used = place >= 0 || isLogo
-  const { usePhoto, edit, deleteAsset } = useStore.getState()
+  const { usePhoto, edit, trashAsset } = useStore.getState()
   const swapping = useStore((s) => s.swapping !== null)
   const use = () => (asset.kind === 'photo' ? usePhoto(asset.id) : void edit({ logo: asset.id }))
   const remove = async () => {
-    const sure = await ask({ title: `Delete “${asset.name}”?`, text: 'It is also removed from every project that uses it. This cannot be undone.', action: `Delete ${asset.kind}`, danger: true })
-    if (sure) void deleteAsset(asset)
+    const sure = await ask({ title: `Delete “${asset.name}”?`, text: `This moves the ${asset.kind} to the Trash, and takes it out of every project that uses it. You can restore it until the Trash is emptied.`, action: `Delete ${asset.kind}`, danger: true })
+    if (sure) void trashAsset(asset)
   }
   return (
     <div className="group relative">
@@ -406,7 +503,7 @@ function PhotoSlot({ index, place, photo, moving, onMove, onOver, onEnd }: { ind
   const active = swapping === index
   /** Also opens the project's folder, where its other photos are, or the folder of this photo while that one has none. */
   const toggleSwap = () => {
-    const hasPhotos = useStore.getState().assets.some((asset) => asset.kind === 'photo' && asset.folder === clip.folder)
+    const hasPhotos = inFolder(useStore.getState().assets, clip.folder).some((asset) => asset.kind === 'photo')
     useStore.setState(active ? { swapping: null } : { swapping: index, folder: hasPhotos ? clip.folder : (photo?.folder ?? clip.folder) })
   }
   const click = () => {

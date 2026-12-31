@@ -21,6 +21,11 @@ function withFolders(clips: Clip[]) {
   return clips.map((clip) => ({ ...clip, customer: clip.customer ?? clip.name, logoPart: clip.logoPart ?? null, folder: clip.folder ?? (clip === example ? EXAMPLE : clip.id) }))
 }
 
+/** The Trash is shown as a folder. Nothing moves on disk, because everything is saved in the browser: what is in it only has a `deletedAt`. */
+export const TRASH = 'trash'
+/** Remembers that the sample customer was deleted for good, because its files come with the app. */
+const SAMPLE_GONE = 'sample-customer-deleted'
+
 export const LOGO_SIZE = { min: 0.6, max: 1.1, step: 0.05 }
 
 /** Stands in until there is a logo. */
@@ -36,6 +41,9 @@ interface State {
   error: string | null
   clips: Clip[]
   clip: Clip
+  /** Deleted projects, latest first. Their folders are in the Trash with them. */
+  trash: Clip[]
+  sampleGone: boolean
   /** For each project, by id. It lasts until the page is closed. */
   history: Record<string, History>
   assets: Asset[]
@@ -68,7 +76,14 @@ interface State {
   setOptions: (changes: Changes) => void
   resetOptions: () => void
   addFiles: (files: File[], kind?: 'photo' | 'logo') => Promise<Asset[]>
-  deleteAsset: (asset: Asset) => Promise<void>
+  /** Moves an upload to the Trash, and empties its places in every project. */
+  trashAsset: (asset: Asset) => Promise<void>
+  restoreAsset: (asset: Asset) => Promise<void>
+  /** Moves a customer's folder to the Trash, with its files and its project. */
+  trashFolder: (folder: string) => Promise<void>
+  restoreFolder: (folder: string) => Promise<void>
+  /** Deletes these for good, or everything in the Trash. */
+  emptyTrash: (only?: { folder?: string; asset?: Asset }) => Promise<void>
   usePhoto: (id: string, slot?: number) => void
   /** Moves a photo to another place, and the ones in between shift along. */
   movePhoto: (from: number, to: number) => void
@@ -77,7 +92,6 @@ interface State {
   newClip: (customer: string) => void
   duplicateClip: () => Promise<void>
   openClip: (id: string) => void
-  deleteClip: () => Promise<void>
 }
 
 const emptyPhotos = () => Array<string | null>(MIN_PHOTOS).fill(null)
@@ -148,19 +162,41 @@ export const useStore = create<State>()((set, get) => {
     }
   }
 
-  /** Deletes files, and empties their places in every project. */
-  const dropAssets = async (assets: Asset[]) => {
+  /** Opens another project after the open one was deleted. */
+  const openNext = () => {
+    const { clips, trash, sampleGone, assets } = get()
+    if (clips[0]) open(clips[0])
+    // The example has to stay away when it was deleted.
+    else add(sampleGone || trash.some((clip) => clip.folder === EXAMPLE) ? blankClip('New customer') : exampleClip(assets))
+  }
+
+  /** Empties the places of these files in every project, also in deleted ones. */
+  const clearPlaces = async (assets: Asset[]) => {
     const gone = new Set(assets.map((asset) => asset.id))
     const has = (id: string | null) => id !== null && gone.has(id)
     const uses = (clip: Step) => has(clip.logo) || clip.photos.some(has)
     const without = <T extends Step>(clip: T): T => (uses(clip) ? { ...clip, ...(has(clip.logo) && { logo: null, logoPart: null }), photos: clip.photos.map((id) => (has(id) ? null : id)) } : clip)
-    for (const { id } of assets) await db.removeFile(id)
-    for (const clip of get().clips.filter(uses)) await db.saveClip(without(clip))
+    for (const clip of [...get().clips, ...get().trash].filter(uses)) await db.saveClip(without(clip))
     // Undo must not bring back a file that is gone.
-    const history = Object.fromEntries(get().clips.flatMap((clip) => (get().history[clip.id] ? [[clip.id, rewrite(get().history[clip.id], stepOf(clip), without)]] : [])))
+    const history = Object.fromEntries([...get().clips, ...get().trash].flatMap((clip) => (get().history[clip.id] ? [[clip.id, rewrite(get().history[clip.id], stepOf(clip), without)]] : [])))
     endStep()
-    set({ history, assets: get().assets.filter((asset) => !gone.has(asset.id)), clips: get().clips.map(without), clip: without(get().clip) })
+    set({ history, clips: get().clips.map(without), trash: get().trash.map(without), clip: without(get().clip) })
+  }
+  /** Deletes files for good. */
+  const dropAssets = async (assets: Asset[]) => {
+    const gone = new Set(assets.map((asset) => asset.id))
+    await clearPlaces(assets)
+    for (const id of gone) await db.removeFile(id)
+    set({ assets: get().assets.filter((asset) => !gone.has(asset.id)) })
     assets.forEach(forget)
+  }
+  /** Runs a change to the Trash, and says so when it could not be saved. */
+  const safely = async (change: () => Promise<void>) => {
+    try {
+      await change()
+    } catch (error) {
+      set({ error: `This could not be saved. ${message(error)}` })
+    }
   }
 
   return {
@@ -168,6 +204,8 @@ export const useStore = create<State>()((set, get) => {
     error: null,
     clips: [],
     clip: blankClip(''),
+    trash: [],
+    sampleGone: localStorage.getItem(SAMPLE_GONE) !== null,
     history: {},
     assets: [],
     folder: EXAMPLE,
@@ -194,14 +232,12 @@ export const useStore = create<State>()((set, get) => {
         const owned = withFolders(clips.map((clip) => ({ ...clip, options: restoreOptions(clip.options) })))
         const folderOf = (file: db.StoredFile) => file.folder ?? (owned.find((clip) => clip.logo === file.id || clip.photos.includes(file.id)) ?? owned[0])?.folder ?? EXAMPLE
         assets.push(...files.map((file) => uploadedAsset({ ...file, folder: folderOf(file) })))
-        set({ assets, clips: owned, ready: true })
+        set({ assets, clips: owned.filter((clip) => !clip.deletedAt), trash: owned.filter((clip) => clip.deletedAt).sort((a, b) => b.deletedAt! - a.deletedAt!), ready: true })
       } catch (error) {
         if (get().ready) return
         set({ assets, ready: true, error: `Your saved work could not be opened, so changes may be lost. ${message(error)}` })
       }
-      const [first] = get().clips
-      if (first) open(first)
-      else add(exampleClip(assets))
+      openNext()
     },
 
     edit: async (changes) => {
@@ -241,10 +277,47 @@ export const useStore = create<State>()((set, get) => {
       return added
     },
 
-    deleteAsset: async (asset) => {
-      await dropAssets([asset])
+    trashAsset: (asset) => safely(async () => {
+      const deletedAt = Date.now()
+      await db.markFile(asset.id, deletedAt)
+      set({ assets: get().assets.map((other) => (other.id === asset.id ? { ...other, deletedAt } : other)) })
+      await clearPlaces([asset])
       await showFiles()
-    },
+    }),
+    restoreAsset: (asset) => safely(async () => {
+      await db.markFile(asset.id)
+      set({ assets: get().assets.map((other) => (other.id === asset.id ? { ...other, deletedAt: undefined } : other)) })
+    }),
+    trashFolder: (folder) => safely(async () => {
+      // The sample customer has no project when nobody made one. It gets one, so that it can be restored like the others.
+      const clip = get().clips.find((other) => other.folder === folder) ?? (folder === EXAMPLE ? exampleClip(get().assets) : undefined)
+      if (!clip) return
+      const deleted = { ...clip, deletedAt: Date.now() }
+      await db.saveClip(deleted)
+      set({ clips: get().clips.filter((other) => other.id !== clip.id), trash: [deleted, ...get().trash] })
+      if (get().clip.id === clip.id) openNext()
+      else if (get().folder === folder) set({ folder: get().clip.folder })
+    }),
+    restoreFolder: (folder) => safely(async () => {
+      const deleted = get().trash.find((clip) => clip.folder === folder)
+      if (!deleted) return
+      const clip = { ...deleted, deletedAt: undefined, updatedAt: Date.now() }
+      await db.saveClip(clip)
+      set({ clips: [clip, ...get().clips], trash: get().trash.filter((other) => other.id !== clip.id) })
+    }),
+    emptyTrash: (only) => safely(async () => {
+      const folders = get().trash.filter((clip) => !only || clip.folder === only.folder)
+      const inFolders = (asset: Asset) => folders.some((clip) => clip.folder === asset.folder)
+      const files = get().assets.filter((asset) => asset.uploaded && (inFolders(asset) || (only ? asset.id === only.asset?.id : asset.deletedAt)))
+      if (folders.some((clip) => clip.folder === EXAMPLE)) {
+        localStorage.setItem(SAMPLE_GONE, 'yes')
+        set({ sampleGone: true })
+      }
+      for (const { id } of folders) await db.removeClip(id)
+      set({ trash: get().trash.filter((clip) => !folders.includes(clip)) })
+      await dropAssets(files)
+      await showFiles()
+    }),
 
     usePhoto: (id, slot) => {
       const photos = [...get().clip.photos]
@@ -276,7 +349,7 @@ export const useStore = create<State>()((set, get) => {
       const copies = new Map<string, string>()
       try {
         // Each project owns its folder, so the copy gets copies of the files too.
-        for (const asset of assets.filter((other) => other.folder === clip.folder && other.kind !== 'sound')) {
+        for (const asset of inFolder(assets, clip.folder).filter((other) => other.kind !== 'sound')) {
           const stored: db.StoredFile = { id: crypto.randomUUID(), folder: id, kind: asset.kind as 'photo' | 'logo', name: asset.name, blob: await fileOf(asset), addedAt: Date.now() + copies.size }
           await db.saveFile(stored)
           copies.set(asset.id, stored.id)
@@ -291,17 +364,6 @@ export const useStore = create<State>()((set, get) => {
     openClip: (id) => {
       const clip = get().clips.find((other) => other.id === id)
       if (clip) open(clip)
-    },
-    deleteClip: async () => {
-      const { id } = get().clip
-      await db.removeClip(id)
-      const { folder } = get().clip
-      const clips = get().clips.filter((clip) => clip.id !== id)
-      set({ clips })
-      await dropAssets(get().assets.filter((asset) => asset.uploaded && asset.folder === folder))
-      const [next] = get().clips
-      if (next) open(next)
-      else add(exampleClip(get().assets))
     },
   }
 })
@@ -318,14 +380,30 @@ export function missing({ logo, photos }: Clip): string | null {
 
 export const clampFrame = (frame: number) => Math.min(FRAMES - 1, Math.max(0, Math.round(frame)))
 
+/** The files of a folder, without those that were moved to the Trash on their own. */
+export const inFolder = (assets: Asset[], folder: string) => assets.filter((asset) => asset.folder === folder && !asset.deletedAt)
+
+/** Everything that was deleted: folders with their files, and files on their own. A file that was deleted before its folder is only seen again when the folder is back. */
+export function trashOf({ assets, trash }: Pick<State, 'assets' | 'trash'>) {
+  const folders = trash.map((clip) => ({ id: clip.folder, label: clip.name || clip.customer || 'Untitled', count: inFolder(assets, clip.folder).length }))
+  const files = assets.filter((asset) => asset.deletedAt && !folders.some(({ id }) => id === asset.folder)).sort((a, b) => b.deletedAt! - a.deletedAt!)
+  return { folders, files }
+}
+
+/** The files that can be found in a folder of the left panel. */
+export function notInTrash(state: State) {
+  const folders = new Set(foldersOf(state).map(({ id }) => id))
+  return state.assets.filter((asset) => !asset.deletedAt && folders.has(asset.folder))
+}
+
 /** The folders of the left panel: one for each project, and the samples. */
-export function foldersOf(clips: Clip[]) {
+export function foldersOf({ clips, trash, sampleGone }: Pick<State, 'clips' | 'trash' | 'sampleGone'>) {
   const projects = clips.map(({ folder, name, customer }) => ({ id: folder, name, customer }))
   const isTwice = (customer: string) => projects.filter((other) => other.customer === customer).length > 1
   return [
-    ...projects.map(({ id, name, customer }) => ({ id, label: (isTwice(customer) ? name : customer) || name || 'Untitled' })),
-    ...(projects.some(({ id }) => id === EXAMPLE) ? [] : [{ id: EXAMPLE, label: EXAMPLE_NAME }]),
-    { id: 'sample-logos', label: 'Customer logos' },
-    { id: 'sounds', label: 'Sounds' },
+    ...projects.map(({ id, name, customer }) => ({ id, label: (isTwice(customer) ? name : customer) || name || 'Untitled', isCustomer: true })),
+    ...(sampleGone || [...clips, ...trash].some(({ folder }) => folder === EXAMPLE) ? [] : [{ id: EXAMPLE, label: EXAMPLE_NAME, isCustomer: true }]),
+    { id: 'sample-logos', label: 'Customer logos', isCustomer: false },
+    { id: 'sounds', label: 'Sounds', isCustomer: false },
   ]
 }

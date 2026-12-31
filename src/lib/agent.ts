@@ -7,7 +7,7 @@ import { FPS, stillOf } from './exportClip'
 import { endStep } from './history'
 import { pictureOf } from './logoPicture'
 import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
-import { clampFrame, LOGO_SIZE, missing, useStore } from './store'
+import { clampFrame, LOGO_SIZE, missing, notInTrash, useStore } from './store'
 
 /** The MCP server in mcp/server.mjs listens here, on this computer only. */
 const ADDRESS = 'ws://127.0.0.1:4177'
@@ -61,7 +61,7 @@ async function base64(file: Blob) {
 const actions: { [K in keyof typeof requests]: (input: z.output<(typeof requests)[K]>) => unknown } = {
   get_clip: () => ({ ...describe(), logoSizeRange: LOGO_SIZE, optionsSchema: z.toJSONSchema(optionsSchema) }),
   list_assets: ({ folder }) =>
-    useStore.getState().assets.filter((asset) => asset.kind !== 'sound' && (!folder || asset.folder === folder)).map(({ id: assetId, kind, folder: place, name }) => ({ id: assetId, kind, folder: place, name })),
+    notInTrash(useStore.getState()).filter((asset) => asset.kind !== 'sound' && (!folder || asset.folder === folder)).map(({ id: assetId, kind, folder: place, name }) => ({ id: assetId, kind, folder: place, name })),
   add_files: async ({ files }) => {
     const blobs = files.map(({ name, type, data }) => new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name, { type }))
     useStore.setState({ error: null })

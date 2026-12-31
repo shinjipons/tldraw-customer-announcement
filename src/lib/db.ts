@@ -18,6 +18,8 @@ export interface Clip {
   photos: (string | null)[]
   options: unknown
   updatedAt: number
+  /** When it was moved to the Trash, along with its folder. */
+  deletedAt?: number
 }
 
 export interface StoredFile {
@@ -27,6 +29,8 @@ export interface StoredFile {
   name: string
   blob: Blob
   addedAt: number
+  /** When it was moved to the Trash on its own. */
+  deletedAt?: number
 }
 
 interface Schema extends DBSchema {
@@ -46,4 +50,11 @@ export const saveClip = async (clip: Clip) => void (await (await db).put('clips'
 export const removeClip = async (id: string) => (await db).delete('clips', id)
 export const allFiles = async () => (await (await db).getAll('files')).sort((a, b) => a.addedAt - b.addedAt)
 export const saveFile = async (file: StoredFile) => void (await (await db).put('files', file))
+/** Moves a file to the Trash, or back when there is no time. */
+export async function markFile(id: string, deletedAt?: number) {
+  const change = (await db).transaction('files', 'readwrite')
+  const file = await change.store.get(id)
+  if (file) await change.store.put({ ...file, deletedAt })
+  await change.done
+}
 export const removeFile = async (id: string) => (await db).delete('files', id)

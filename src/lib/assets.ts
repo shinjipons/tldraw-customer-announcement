@@ -14,6 +14,8 @@ export interface Asset {
   url: string
   /** Uploaded here, so it can be deleted. */
   uploaded: boolean
+  /** When it was moved to the Trash on its own. Files in a deleted folder don't have it. */
+  deletedAt?: number
   /** Only for long recordings: the seconds that the clip uses. See trimBefore in Reveal.tsx. */
   part?: [number, number]
 }
@@ -36,13 +38,14 @@ export const sampleAssets = (): Asset[] => [
   ...SOUNDS.map((file): Asset => ({ id: `sounds/${titled(file)}`, kind: 'sound', folder: 'sounds', name: titled(file), url: staticFile(`sounds/${file}`), uploaded: false, part: PARTS[file] })),
 ]
 
-export const uploadedAsset = ({ id, folder, kind, name, blob }: StoredFile): Asset => ({
+export const uploadedAsset = ({ id, folder, kind, name, blob, deletedAt }: StoredFile): Asset => ({
   id,
   kind,
   folder,
   name,
   url: URL.createObjectURL(blob),
   uploaded: true,
+  deletedAt,
 })
 
 export interface ReadyLogo {

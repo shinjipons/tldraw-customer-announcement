@@ -1,5 +1,5 @@
 import { ChevronRight, Ellipsis, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 
 export const INPUT = 'h-8 w-full rounded-md border border-neutral-200 bg-white px-2 text-neutral-900 hover:border-neutral-300'
 
@@ -20,18 +20,34 @@ export function IconButton({ icon: Icon, label, pressed, className = '', ...prop
 
 /** A button with three dots that opens a list of actions below it. */
 export function Menu({ label, items }: { label: string; items: { icon: LucideIcon; label: string; danger?: boolean; onSelect: () => void }[] }) {
-  const [open, setOpen] = useState(false)
+  /** Where the list goes in the window. Lists inside something that scrolls would be cut off otherwise. */
+  const [place, setPlace] = useState<CSSProperties | null>(null)
+  const open = place !== null
   const box = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     list.current?.querySelector('button')?.focus()
-    const onPress = (event: PointerEvent) => !box.current?.contains(event.target as Node) && setOpen(false)
+    const shut = () => setPlace(null)
+    const onPress = (event: PointerEvent) => !box.current?.contains(event.target as Node) && shut()
     window.addEventListener('pointerdown', onPress, true)
-    return () => window.removeEventListener('pointerdown', onPress, true)
+    window.addEventListener('scroll', shut, true)
+    window.addEventListener('resize', shut)
+    return () => {
+      window.removeEventListener('pointerdown', onPress, true)
+      window.removeEventListener('scroll', shut, true)
+      window.removeEventListener('resize', shut)
+    }
   }, [open])
+  const toggle = () => {
+    if (open) return setPlace(null)
+    const { top, bottom, right } = box.current!.getBoundingClientRect()
+    // Above the button when there is no space below it. The rows are 32 px, and the border and padding 10 px.
+    const below = bottom + 4 + items.length * 32 + 10 < window.innerHeight
+    setPlace({ right: document.documentElement.clientWidth - right, ...(below ? { top: bottom + 4 } : { bottom: window.innerHeight - top + 4 }) })
+  }
   const close = () => {
-    setOpen(false)
+    setPlace(null)
     box.current?.querySelector('button')?.focus()
   }
   const onKey = (event: KeyboardEvent) => {
@@ -44,10 +60,10 @@ export function Menu({ label, items }: { label: string; items: { icon: LucideIco
     buttons.at((now + (event.key === 'ArrowDown' ? 1 : -1)) % buttons.length)?.focus()
   }
   return (
-    <div ref={box} className="relative" onKeyDown={onKey} onBlur={(event) => event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}>
-      <IconButton icon={Ellipsis} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className="aria-expanded:bg-neutral-100 aria-expanded:text-neutral-900" />
+    <div ref={box} className="relative" onKeyDown={onKey} onBlur={(event) => event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && setPlace(null)}>
+      <IconButton icon={Ellipsis} label={label} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className="aria-expanded:bg-neutral-100 aria-expanded:text-neutral-900" />
       {open && (
-        <div ref={list} role="menu" aria-label={label} className="absolute top-full right-0 z-20 mt-1 w-48 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg">
+        <div ref={list} role="menu" aria-label={label} style={place} className="fixed z-20 w-48 rounded-lg border border-neutral-200 bg-white p-1 shadow-lg">
           {items.map(({ icon: Icon, label: name, danger, onSelect }) => (
             <button
               key={name}
