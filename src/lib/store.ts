@@ -4,6 +4,7 @@ import type { Shape } from '../../remotion/shots'
 import { EXAMPLE, fileOf, forget, readyLogo, readyPhoto, sampleAssets, uploadedAsset, type Asset } from './assets'
 import { MIN_PHOTOS, prepareLogo, preparePhoto, type LogoNote } from './customer'
 import * as db from './db'
+import type { Effect } from './effects'
 import { FRAMES } from './exportClip'
 import { endStep, NO_HISTORY, record, rewrite, stepOf, type History, type Step } from './history'
 import { isSvg } from './logo'
@@ -64,6 +65,8 @@ interface State {
   zoom: 'fit' | 'full'
   /** Shows the ellipse, with the handles to drag it with. */
   handles: boolean
+  /** The effect that is pointed at, which the timeline shows the moments of. */
+  pointed: Effect | null
   /** Shows the dialog to mark the main part of the logo. */
   marking: boolean
 
@@ -217,7 +220,8 @@ export const useStore = create<State>()((set, get) => {
     solo: null,
     zoom: 'fit',
     handles: true,
-    marking: false,
+    pointed: null,
+  marking: false,
 
     load: async () => {
       if (get().ready) return

@@ -23,7 +23,7 @@ const LEVELS = [
 ]
 
 /** One wave that runs from the centre of the shot to this far beyond its corners. Sizes in pixels, and length in seconds. `grow` is how much wider a dot gets on the crest. */
-const RIPPLE = { length: 1.3, push: 11, grow: 1.5, width: 130, beyond: 260 }
+export const RIPPLE = { length: 1.3, push: 11, grow: 1.5, width: 130, beyond: 260 }
 
 /**
  * The red, green and blue of every dot, each pushed a little further by the wave than the last. Each colour only

@@ -349,7 +349,7 @@ function hop(k: number, bar: Rect, t: number, o: Orbit, { leaves, lands, curve, 
 }
 
 /** When the first box starts to turn, how much later the last one starts, and when the whole customer logo has been revealed. */
-export function turnTimes({ turnTogether }: Orbit) {
+export function turnTimes({ turnTogether }: Pick<Orbit, 'turnTogether'>) {
   const start = turnTogether ? T.turnTogetherStart : T.turnStart
   const spread = turnTogether ? 0 : T.turnSpread
   return { start, spread, done: start + spread + T.turnLength }

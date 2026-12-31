@@ -5,6 +5,7 @@ import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
 import { customerFor } from '../lib/customer'
+import { timesOf } from '../lib/effects'
 import { FPS, FRAMES, type ClipSettings } from '../lib/exportClip'
 import { blendText, isMain, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Options } from '../lib/options'
@@ -275,15 +276,28 @@ function Time() {
 /** The seconds below the playhead. They never change. */
 const Ticks = memo(() => (
   <>
-    <div className="absolute inset-x-0 bottom-0 h-5 rounded bg-neutral-100" />
     {Array.from({ length: DURATION * 4 + 1 }, (_, i) => (
       <div key={i} className="absolute bottom-0" style={{ left: `${(i / (DURATION * 4)) * 100}%` }}>
-        <div className={`w-px ${i % 4 === 0 ? 'h-5 bg-neutral-400' : 'h-2 bg-neutral-300'}`} />
+        {/* Blends in, so that it also shows on the orange of an effect. */}
+        <div className={`w-px mix-blend-multiply ${i % 4 === 0 ? 'h-5 bg-neutral-400' : 'h-2 bg-neutral-300'}`} />
         {i % 4 === 0 && <span className={`absolute bottom-5.5 text-[11px] leading-4 text-neutral-500 ${i === 0 ? 'left-0' : i === DURATION * 4 ? 'right-0' : '-translate-x-1/2'}`}>{i / 4}s</span>}
       </div>
     ))}
   </>
 ))
+
+/** Lights up when the effect happens that is pointed at under Effects. */
+function Moments() {
+  const effect = useStore((s) => s.pointed)
+  const options = useStore((s) => s.clip.options)
+  return effect && timesOf(effect, options).map(([from, to]) => (
+    <div key={`${effect} ${from}`} className="absolute bottom-0 h-5 rounded-[3px] bg-[#fcb24a] transition-opacity duration-150 starting:opacity-0 forced-colors:bg-[Highlight]" style={{ left: `${(from / DURATION) * 100}%`, width: `${((to - from) / DURATION) * 100}%` }}>
+      {/* Above the ticks. */}
+      <div className="absolute inset-y-0.5 left-0.5 z-1 w-0.5 rounded-full bg-white" />
+      <div className="absolute inset-y-0.5 right-0.5 z-1 w-0.5 rounded-full bg-white" />
+    </div>
+  ))
+}
 
 function Timeline() {
   const frame = useStore((s) => s.frame)
@@ -320,6 +334,8 @@ function Timeline() {
       onPointerUp={release}
       onPointerCancel={release}
     >
+      <div className="absolute inset-x-0 bottom-0 h-5 rounded bg-neutral-100" />
+      <Moments />
       <Ticks />
       <div className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-red-500" style={{ left: `${(frame / FRAMES) * 100}%` }}>
         <div className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-red-500 group-focus-visible/track:ring-3 group-focus-visible/track:ring-red-500/25" />
