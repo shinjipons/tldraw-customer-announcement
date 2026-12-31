@@ -80,7 +80,6 @@ function Fields() {
           {check('buildLogo', 'Build the tldraw logo')}
           <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
-        {o.grid.enabled && <Slider label="Grid zoom" value={o.grid.zoom} min={0.1} max={8} step={0.05} unit="×" onChange={(zoom) => setOptions({ grid: { zoom } })} />}
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
       <label className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
