@@ -172,7 +172,7 @@ function Folders() {
   const trash = useTrash()
   return (
     <>
-      <h2 className="px-2 py-1.5 text-xs font-medium text-neutral-500">Samples</h2>
+      <h2 className="px-2 py-1.5 text-xs font-medium text-neutral-500">Assets</h2>
       {useFolders().map(({ id, label, isCustomer }) => (
         <FolderRow key={id} id={id} label={label} icon={id === folder ? FolderOpen : Folder} count={inFolder(assets, id).length} onDelete={isCustomer ? () => void deleteFolder(id, label) : undefined} />
       ))}
