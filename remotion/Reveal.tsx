@@ -8,6 +8,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion'
+import { useMemo } from 'react'
 import { z } from 'zod'
 import { DRAWN, HAND, OPENING, cursorAt, drawn, handAt, layoutFrames, penAt, rowWidthFor, throwingHandAt, turnTimes, type Orbit, type Rect } from './layout'
 import { LABEL } from './fonts'
@@ -162,13 +163,18 @@ export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps &
   const ellipse = useEllipseEditor('Reveal', saved)
   // Studio lets people type any number, so keep it whole and in range.
   const images = Math.min(10, Math.max(DRAWN, Math.round(imageCount)))
-  const path = { ...ellipseProperties, ...ellipse.values }
+  const { values } = ellipse
+  // The same object for every frame, because layout.ts keeps what it worked out for each orbit.
+  const orbit = useMemo<Orbit>(() => {
+    const path = { ...ellipseProperties, ...values }
+    return { ...path, radiusX: path.radiusX * shot.ring.x, radiusY: path.radiusY * shot.ring.y, shot, images, rowWidth: rowWidthFor(customer.logo, shot), turnTogether }
+  }, [ellipseProperties, values, shot, images, customer.logo, turnTogether])
   const props: SceneProps = {
     ...settings,
     customer,
     username1: settings.username1 || customer.name,
     username2: settings.username2 || customer.name,
-    orbit: { ...path, radiusX: path.radiusX * shot.ring.x, radiusY: path.radiusY * shot.ring.y, shot, images, rowWidth: rowWidthFor(customer.logo, shot), turnTogether },
+    orbit,
   }
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
@@ -204,6 +210,9 @@ export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps &
   )
 }
 
+/** Loads each sound this many frames before it starts. Otherwise the preview pauses until it is ready. */
+const AHEAD = 60
+
 /** Every sound in the clip. The app also plays these on their own, once for all the shapes on its canvas. */
 export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' | 'shape'>) {
   const frame = useCurrentFrame()
@@ -222,14 +231,15 @@ export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' |
         })}
       />
       {/* One marker stroke as each of the three frames is drawn, all cut from the same recording. The starts match drawStarts in timeline.ts. */}
-      <Audio name="Marker 1" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={59} trimBefore={82} durationInFrames={22} volume={0.4} />
-      <Audio name="Marker 2" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={80} trimBefore={114} durationInFrames={19} volume={0.4} />
-      <Audio name="Marker 3" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={97} trimBefore={247} durationInFrames={15} volume={0.4} />
+      <Audio name="Marker 1" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={59} premountFor={AHEAD} trimBefore={82} durationInFrames={22} volume={0.4} />
+      <Audio name="Marker 2" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={80} premountFor={AHEAD} trimBefore={114} durationInFrames={19} volume={0.4} />
+      <Audio name="Marker 3" src={staticFile(MARKER_SOUNDS[saved.markerFilter])} from={97} premountFor={AHEAD} trimBefore={247} durationInFrames={15} volume={0.4} />
       {/* A second, slightly brighter layer over the pad: it swells and fades under the large welcomes image. */}
       <Audio
         name="Bright pad"
         src={staticFile('sounds/pad-glass.mp3')}
         from={131}
+        premountFor={AHEAD}
         trimBefore={42}
         durationInFrames={104}
         volume={interpolate(frame, [131, 173, 189, 235], [0, 0.2, 0.15, 0], {
@@ -239,19 +249,19 @@ export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' |
       />
       {/* A muffled click as each of the four images lands in the row, the last one the heaviest. */}
       <Sequence from={shot.landsLater[0]} layout="none" showInTimeline={false}>
-        <Audio name="Stack click 1" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-1.wav`)} from={235} durationInFrames={6} volume={0.25} />
+        <Audio name="Stack click 1" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-1.wav`)} from={235} premountFor={AHEAD} durationInFrames={6} volume={0.25} />
       </Sequence>
       <Sequence from={shot.landsLater[1]} layout="none" showInTimeline={false}>
-        <Audio name="Stack click 2" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-2.wav`)} from={245} durationInFrames={6} volume={0.25} />
+        <Audio name="Stack click 2" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-2.wav`)} from={245} premountFor={AHEAD} durationInFrames={6} volume={0.25} />
       </Sequence>
       <Sequence from={shot.landsLater[2]} layout="none" showInTimeline={false}>
-        <Audio name="Stack click 3" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-3.wav`)} from={252} durationInFrames={6} volume={0.25} />
+        <Audio name="Stack click 3" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-3.wav`)} from={252} premountFor={AHEAD} durationInFrames={6} volume={0.25} />
       </Sequence>
       <Sequence from={shot.landsLater[3]} layout="none" showInTimeline={false}>
-        <Audio name="Stack click 4" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-4.wav`)} from={259} durationInFrames={6} volume={0.25} />
+        <Audio name="Stack click 4" src={staticFile(`sounds/stack-${STACK_CLICKS[saved.stackClicks]}-4.wav`)} from={259} premountFor={AHEAD} durationInFrames={6} volume={0.25} />
       </Sequence>
       {/* A soft click as tldraw appears beside the customer logo. */}
-      <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} durationInFrames={5} volume={0.32} />
+      <Audio name="tldraw click" src={staticFile('sounds/click.wav')} from={387} premountFor={AHEAD} durationInFrames={5} volume={0.32} />
     </>
   )
 }

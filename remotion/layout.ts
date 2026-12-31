@@ -121,11 +121,24 @@ const EXIT = 48
 /** Left edge of a place in the row, which is also the right edge of the one before. Whole pixels, so nothing shows through between neighbours. */
 const barLeft = (slot: number, o: Orbit) => Math.round((o.shot.w - o.rowWidth) / 2 + (slot * o.rowWidth) / o.images)
 
+/** Keeps the answers for each orbit. Every frame asks for the same few, and they take long to work out. */
+function remember<Places extends number[], Answer>(workOut: (...args: [...Places, Orbit]) => Answer) {
+  const known = new WeakMap<Orbit, Map<string, Answer>>()
+  return (...args: [...Places, Orbit]): Answer => {
+    const o = args[args.length - 1] as Orbit
+    const key = args.slice(0, -1).join()
+    let answers = known.get(o)
+    if (!answers) known.set(o, (answers = new Map()))
+    if (!answers.has(key)) answers.set(key, workOut(...args))
+    return answers.get(key)!
+  }
+}
+
 /** Centre of a bar in the row. */
 const barCentre = (slot: number, o: Orbit) => (barLeft(slot, o) + barLeft(slot + 1, o)) / 2
 
 /** Degrees the ring turns, from the moment it speeds up, until the frame for this slot is just short of its bar. */
-function runUp(slot: number, o: Orbit) {
+const runUp = remember((slot: number, o: Orbit) => {
   const x = barCentre(slot, o) + o.shot.dropAhead
   // Over the top, from its rightmost to its leftmost point, x only ever falls as the angle grows, so halving the range finds the angle.
   let [low, high] = sidesOf(T.gatherStart, o)
@@ -135,7 +148,7 @@ function runUp(slot: number, o: Orbit) {
     else high = middle
   }
   return low - EXIT + stepOf(o.images) * slot
-}
+})
 
 /** How fast the ring gains speed while it empties, in degrees per second squared, so that the last frame drops on time. */
 const whip = (o: Orbit) =>
@@ -257,10 +270,10 @@ function frameAt(k: number, degrees: number, t: number, o: Orbit) {
  * Place in the row, from the left. Frames stack in the order they are travelling: the first to reach the exit
  * lands on the far left, and each one behind it lands to the right of the last.
  */
-function barSlot(k: number, o: Orbit) {
+const barSlot = remember((k: number, o: Orbit) => {
   const angle = place(k, T.gatherStart, o) + travelled(T.gatherStart, o)
   return Math.round(wrap(EXIT - angle, 360) / stepOf(o.images)) % o.images
-}
+})
 
 /** A frame drops in this share of the time it would need at the speed it leaves the ring with. Below 1, it lands faster than it left. */
 const DROP_TIME = 0.8
@@ -268,7 +281,7 @@ const DROP_TIME = 0.8
 const centreOf = ({ x, y, w, h }: Rect) => ({ x: x + w / 2, y: y + h / 2 })
 
 /** The last stretch of a frame's way into the row. It carries on in the direction of the ellipse, then bends straight down into its bar. */
-function dropOf(k: number, slot: number, o: Orbit) {
+const dropOf = remember((k: number, slot: number, o: Orbit) => {
   const leaves = leavesAt(slot, o)
   const start = centreOf(onOrbit(k, leaves, o).rect)
   const before = centreOf(onOrbit(k, leaves - 0.002, o).rect)
@@ -285,7 +298,7 @@ function dropOf(k: number, slot: number, o: Orbit) {
   points.slice(1).forEach((p, i) => lengths.push(lengths[i] + Math.hypot(p.x - points[i].x, p.y - points[i].y)))
   const speed = Math.hypot(start.x - before.x, start.y - before.y) / 0.002
   return { leaves, lands: leaves + (DROP_TIME * lengths[40]) / speed, curve, lengths }
-}
+})
 
 /**
  * A frame on its way into the row. It races along the ellipse with the ring, which keeps speeding up, then drops
@@ -537,15 +550,18 @@ const gripOn = (k: number, o: Orbit) => (t: number): Point => {
   return { x: rect.x + rect.w * 0.6, y: rect.y + rect.h * 0.6 }
 }
 
+/** Where the hand lets go of the large frame, and how fast it moves then. */
+const throwOf = remember((o: Orbit) => ({ from: gripOn(HAND, o)(T.throwCover), speed: speedOf(gripOn(HAND, o), T.throwCover) }))
+
 /**
  * The customer's hand when it throws the large frame over the tldraw logo. It leaves to the right and stays away:
  * the images go into the row by themselves. Returns null when it has nothing to throw yet.
  */
 export function throwingHandAt(t: number, o: Orbit): ReturnType<typeof cursorAt> | null {
   if (t < T.handGrab) return null
-  const grip = gripOn(HAND, o)
-  if (t < T.throwCover) return { ...grip(t), tool: 'hand' }
+  if (t < T.throwCover) return { ...gripOn(HAND, o)(t), tool: 'hand' }
+  const { from, speed } = throwOf(o)
   const since = t - T.throwCover
-  const out = glide(grip(T.throwCover), speedOf(grip, T.throwCover), { x: o.shot.w + 200, y: (o.shot.h * 700) / 1080 }, STILL, T.cursorsOut, since)
+  const out = glide(from, speed, { x: o.shot.w + 200, y: (o.shot.h * 700) / 1080 }, STILL, T.cursorsOut, since)
   return { ...out, tool: since < 0.1 ? 'hand' : 'pointer' }
 }

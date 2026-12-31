@@ -25,6 +25,18 @@ function offline(): Plugin {
   }
 }
 
+/**
+ * While developing, React times every component for the Performance panel, which makes the clip stutter.
+ * It skips that when the browser doesn't have these. The finished app never does it.
+ */
+function smoothPlayback(): Plugin {
+  return {
+    name: 'smooth-playback',
+    apply: 'serve',
+    transformIndexHtml: () => [{ tag: 'script', children: 'console.timeStamp = console.createTask = undefined', injectTo: 'head-prepend' }],
+  }
+}
+
 export default defineConfig({
   // Relative addresses, so the app can be hosted anywhere, even in a subfolder.
   base: './',
@@ -32,5 +44,5 @@ export default defineConfig({
   publicDir: 'remotion/public',
   // Only Remotion Studio needs this, and it is large.
   resolve: { alias: { '@remotion/studio': join(import.meta.dirname, 'src/lib/noStudio.ts') } },
-  plugins: [react(), tailwindcss(), offline()],
+  plugins: [react(), tailwindcss(), offline(), smoothPlayback()],
 })

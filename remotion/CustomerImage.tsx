@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Img } from 'remotion'
 import { fileUrl } from './customers'
 import { PLACEHOLDER_COUNT, Placeholder } from './Placeholder'
@@ -12,6 +13,6 @@ export function CustomerImage({ images, index }: { images: string[]; index: numb
 }
 
 /** Keeps every image loaded but out of sight, so none of them flashes white the first time it shows in Studio. */
-export function PreloadImages({ images }: { images: string[] }) {
-  return images.filter(Boolean).map((src) => <Img key={src} src={fileUrl(src)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />)
-}
+export const PreloadImages = memo(({ images }: { images: string[] }) =>
+  images.filter(Boolean).map((src) => <Img key={src} src={fileUrl(src)} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />),
+)

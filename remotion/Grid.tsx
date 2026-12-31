@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useId, useLayoutEffect, useRef } from 'react'
 import { AbsoluteFill, Easing, useCurrentScale, useVideoConfig } from 'remotion'
 import { ramp, type Size } from './layout'
 
@@ -72,53 +72,85 @@ function dots(shot: Size, gap: number, since?: number, push = 0) {
   return path
 }
 
+/** The dots at rest, which every copy of the grid shares. */
+const atRest = new Map<string, string>()
+function restingDots(shot: Size, gap: number) {
+  const key = `${shot.w} ${shot.h} ${gap}`
+  // Dragging the zoom slider would fill it up.
+  if (!atRest.has(key) && atRest.size > 50) atRest.clear()
+  if (!atRest.has(key)) atRest.set(key, dots(shot, gap))
+  return atRest.get(key)!
+}
+
+/** The last wave of each shape. While the images turn, each of them shows a slice of the same one. */
+const waves = new Map<string, { moment: string; canvas: HTMLCanvasElement }>()
+
+/** Draws the wave at one moment, at the size it shows on screen. */
+function waveOn(shot: Size, zoom: number, since: number, scale: number) {
+  const [w, h] = [Math.ceil(shot.w * scale), Math.ceil(shot.h * scale)]
+  const size = `${w} ${h}`
+  const moment = `${zoom} ${since}`
+  const last = waves.get(size)
+  if (last?.moment === moment) return last.canvas
+  // Resizing the window would fill it up.
+  if (!last && waves.size > 10) waves.clear()
+  const canvas = last?.canvas ?? Object.assign(document.createElement('canvas'), { width: w, height: h })
+  const image = new ImageData(w, h)
+  const { data } = image
+  const blank = [1, 3, 5].map((at) => parseInt(CANVAS.slice(at, at + 2), 16))
+  // Fills one pixel, and copies it over all the others.
+  data.set([...blank, 255])
+  for (let done = 4; done < data.length; done *= 2) data.copyWithin(done, 0, done)
+  for (const level of LEVELS.filter((other) => opacityOf(other, zoom) > 0)) {
+    const opacity = opacityOf(level, zoom)
+    CHANNELS.forEach(({ push }, channel) => {
+      const darkest = (blank[channel] - DARK) * opacity
+      eachDot(shot, level.step * SIZE * zoom, since, push, (x, y, radius) => {
+        // A square with the area of the dot, which looks the same when it is about a pixel wide.
+        const half = (radius * scale * Math.sqrt(Math.PI)) / 2
+        const [left, right, top, bottom] = [x * scale - half, x * scale + half, y * scale - half, y * scale + half]
+        for (let row = Math.max(0, Math.floor(top)); row < Math.min(h, bottom); row++) {
+          const tall = Math.min(bottom, row + 1) - Math.max(top, row)
+          for (let column = Math.max(0, Math.floor(left)); column < Math.min(w, right); column++) {
+            const covered = tall * (Math.min(right, column + 1) - Math.max(left, column))
+            const at = (row * w + column) * 4 + channel
+            data[at] = Math.min(data[at], blank[channel] - darkest * covered)
+          }
+        }
+      })
+    })
+  }
+  canvas.getContext('2d')!.putImageData(image, 0, 0)
+  waves.set(size, { moment, canvas })
+  return canvas
+}
+
 /** The same wave for the app's small previews. It has only the pixels that show, so that it plays smoothly. */
 function PreviewRipple({ shot, zoom, since }: { shot: Size; zoom: number; since: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scale = useCurrentScale() * window.devicePixelRatio
-  const [w, h] = [Math.ceil(shot.w * scale), Math.ceil(shot.h * scale)]
   useLayoutEffect(() => {
-    const context = canvas.current!.getContext('2d', { willReadFrequently: true })!
-    context.fillStyle = CANVAS
-    context.fillRect(0, 0, w, h)
-    const image = context.getImageData(0, 0, w, h)
-    const { data } = image
-    const blank = data.slice(0, 3)
-    for (const level of LEVELS.filter((other) => opacityOf(other, zoom) > 0)) {
-      const opacity = opacityOf(level, zoom)
-      CHANNELS.forEach(({ push }, channel) => {
-        const darkest = (blank[channel] - DARK) * opacity
-        eachDot(shot, level.step * SIZE * zoom, since, push, (x, y, radius) => {
-          // A square with the area of the dot, which looks the same when it is about a pixel wide.
-          const half = (radius * scale * Math.sqrt(Math.PI)) / 2
-          const [left, right, top, bottom] = [x * scale - half, x * scale + half, y * scale - half, y * scale + half]
-          for (let row = Math.max(0, Math.floor(top)); row < Math.min(h, bottom); row++) {
-            const tall = Math.min(bottom, row + 1) - Math.max(top, row)
-            for (let column = Math.max(0, Math.floor(left)); column < Math.min(w, right); column++) {
-              const covered = tall * (Math.min(right, column + 1) - Math.max(left, column))
-              const at = (row * w + column) * 4 + channel
-              data[at] = Math.min(data[at], blank[channel] - darkest * covered)
-            }
-          }
-        })
-      })
-    }
-    context.putImageData(image, 0, 0)
+    canvas.current!.getContext('2d')!.drawImage(waveOn(shot, zoom, since, scale), 0, 0)
   })
-  return <canvas ref={canvas} width={w} height={h} style={{ width: shot.w, height: shot.h }} />
+  return <canvas ref={canvas} width={Math.ceil(shot.w * scale)} height={Math.ceil(shot.h * scale)} style={{ width: shot.w, height: shot.h }} />
 }
 
 const opacityOf = ({ from, to }: (typeof LEVELS)[number], zoom: number) => Math.min(1, Math.max(0, (zoom - from) / (to - from)))
 
 /** The dotted grid of the tldraw canvas, spreading out from the centre of the shot. `ripple` is the time since the wave began, in seconds, and negative before it. Leave it out for no wave. */
 export function Grid({ zoom, ripple, preview }: { zoom: number; ripple?: number; preview?: boolean }) {
+  // Nothing changes before and after the wave, so then it is only drawn once.
+  return <Dots zoom={zoom} ripple={ripple === undefined ? undefined : Math.min(RIPPLE.length, Math.max(0, ripple))} preview={preview} />
+}
+
+const Dots = memo(({ zoom, ripple, preview }: { zoom: number; ripple?: number; preview?: boolean }) => {
   const id = useId()
   const { width: W, height: H } = useVideoConfig()
   const shot = { w: W, h: H }
   const visible = LEVELS.filter((level) => opacityOf(level, zoom) > 0)
   const rippling = ripple !== undefined && ripple > 0 && ripple < RIPPLE.length
   // Drawn the same way before and after the wave, so the dots don't change at all as it starts and ends.
-  const resting = useMemo(() => (ripple === undefined ? [] : visible.map(({ step }) => dots(shot, step * SIZE * zoom))), [ripple === undefined, zoom, W, H])
+  const resting = ripple === undefined ? [] : visible.map(({ step }) => restingDots(shot, step * SIZE * zoom))
   if (preview && rippling) return <PreviewRipple shot={shot} zoom={zoom} since={ripple} />
   if (ripple !== undefined) {
     return (
@@ -162,4 +194,4 @@ export function Grid({ zoom, ripple, preview }: { zoom: number; ripple?: number;
       </svg>
     </AbsoluteFill>
   )
-}
+})

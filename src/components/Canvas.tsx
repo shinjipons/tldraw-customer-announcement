@@ -1,10 +1,10 @@
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
 import { Blend, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { DURATION } from '../../remotion/timeline'
-import { FPS, FRAMES } from '../lib/exportClip'
+import { FPS, FRAMES, type ClipSettings } from '../lib/exportClip'
 import { blendText, isMain, type Ellipse } from '../lib/ellipse'
 import { settingsFor, type Options } from '../lib/options'
 import { clampFrame, show, useStore } from '../lib/store'
@@ -76,7 +76,6 @@ const withRing = (guides: Options['guides']): Options['guides'] => (guides.enabl
 
 function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: number }) {
   const { w, h } = SHOTS[shape]
-  const frame = useStore((s) => s.frame)
   const options = useStore((s) => s.clip.options)
   const logoSize = useStore((s) => s.clip.logoSize)
   const customer = useStore((s) => s.customer)
@@ -110,10 +109,16 @@ function Preview({ shape, label, scale }: { shape: Shape; label: string; scale: 
         <IconButton icon={solo ? Minimize2 : Maximize2} label={solo ? 'Show all shapes' : `Show only ${shape}`} className="-mr-1 hover:bg-neutral-200" onClick={() => show(solo ? null : shape)} />
       </figcaption>
       <div className="overflow-hidden bg-white shadow-sm ring-1 ring-neutral-200" style={{ height: h * scale }}>
-        <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * scale, height: h * scale }} />
+        <Picture props={props} w={w} h={h} scale={scale} />
       </div>
     </figure>
   )
+}
+
+/** The only part of a preview that changes with every frame. */
+function Picture({ props, w, h, scale }: { props: ClipSettings; w: number; h: number; scale: number }) {
+  const frame = useStore((s) => s.frame)
+  return <Thumbnail component={Reveal} inputProps={props} compositionWidth={w} compositionHeight={h} durationInFrames={FRAMES} fps={FPS} frameToDisplay={frame} style={{ width: w * scale, height: h * scale }} />
 }
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && target.matches('input:not([type=checkbox]):not([type=range]), textarea, select')
@@ -156,7 +161,9 @@ function Zoom({ fit }: { fit: number }) {
 
 function Transport({ fit }: { fit: number }) {
   const player = useRef<PlayerRef>(null)
-  const { playing, loop, muted, frame } = useStore()
+  const playing = useStore((s) => s.playing)
+  const loop = useStore((s) => s.loop)
+  const muted = useStore((s) => s.muted)
   const { markerFilter, stackClicks } = useStore((s) => s.clip.options)
   const shape = useStore((s) => s.solo ?? '16:9')
   const sounds = useMemo(() => ({ markerFilter, stackClicks, shape }), [markerFilter, stackClicks, shape])
@@ -228,16 +235,37 @@ function Transport({ fit }: { fit: number }) {
           <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
           <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
         </div>
-        <span className="justify-self-end text-neutral-500 tabular-nums">
-          <span className="text-neutral-900">{(frame / FPS).toFixed(2)}</span> / {DURATION.toFixed(2)} s
-        </span>
+        <Time />
       </div>
-      <Timeline frame={frame} />
+      <Timeline />
     </div>
   )
 }
 
-function Timeline({ frame }: { frame: number }) {
+function Time() {
+  const frame = useStore((s) => s.frame)
+  return (
+    <span className="justify-self-end text-neutral-500 tabular-nums">
+      <span className="text-neutral-900">{(frame / FPS).toFixed(2)}</span> / {DURATION.toFixed(2)} s
+    </span>
+  )
+}
+
+/** The seconds below the playhead. They never change. */
+const Ticks = memo(() => (
+  <>
+    <div className="absolute inset-x-0 bottom-0 h-5 rounded bg-neutral-100" />
+    {Array.from({ length: DURATION * 4 + 1 }, (_, i) => (
+      <div key={i} className="absolute bottom-0" style={{ left: `${(i / (DURATION * 4)) * 100}%` }}>
+        <div className={`w-px ${i % 4 === 0 ? 'h-5 bg-neutral-400' : 'h-2 bg-neutral-300'}`} />
+        {i % 4 === 0 && <span className={`absolute bottom-5.5 text-[11px] leading-4 text-neutral-500 ${i === 0 ? 'left-0' : i === DURATION * 4 ? 'right-0' : '-translate-x-1/2'}`}>{i / 4}s</span>}
+      </div>
+    ))}
+  </>
+))
+
+function Timeline() {
+  const frame = useStore((s) => s.frame)
   const track = useRef<HTMLDivElement>(null)
   const wasPlaying = useRef(false)
   const scrub = (event: PointerEvent) => {
@@ -270,13 +298,7 @@ function Timeline({ frame }: { frame: number }) {
       onPointerUp={release}
       onPointerCancel={release}
     >
-      <div className="absolute inset-x-0 bottom-0 h-5 rounded bg-neutral-100" />
-      {Array.from({ length: DURATION * 4 + 1 }, (_, i) => (
-        <div key={i} className="absolute bottom-0" style={{ left: `${(i / (DURATION * 4)) * 100}%` }}>
-          <div className={`w-px ${i % 4 === 0 ? 'h-5 bg-neutral-400' : 'h-2 bg-neutral-300'}`} />
-          {i % 4 === 0 && <span className={`absolute bottom-5.5 text-[11px] leading-4 text-neutral-500 ${i === 0 ? 'left-0' : i === DURATION * 4 ? 'right-0' : '-translate-x-1/2'}`}>{i / 4}s</span>}
-        </div>
-      ))}
+      <Ticks />
       <div className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-red-500" style={{ left: `${(frame / FRAMES) * 100}%` }}>
         <div className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-red-500" />
       </div>
