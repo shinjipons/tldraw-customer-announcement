@@ -59,12 +59,12 @@ function ShapeBar() {
           options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.map(option)]}
           onChange={show}
         />
-        <div className="relative justify-self-center text-neutral-400 hover:text-white has-[option:checked:not([value=''])]:text-neutral-100 @min-[34rem]:justify-self-start">
+        <div className="relative justify-self-center text-neutral-400 hover:text-white has-[option:checked:not([value=''])]:text-white @min-[34rem]:justify-self-start">
           <Blend size={14} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2" />
           <select
             aria-label="Other shapes"
             title="Other shapes. They have no ellipse of their own: theirs is interpolated from 16:9, 1:1 and 9:16."
-            className="h-8 min-w-13 rounded-lg bg-transparent bg-none! pr-7! pl-7 font-medium tabular-nums hover:bg-white/10"
+            className="h-8 min-w-13 rounded-lg bg-transparent bg-none! pr-7! pl-7 font-medium tabular-nums hover:bg-white/10 has-[option:checked:not([value=''])]:bg-blue-600"
             value={other}
             onChange={(event) => {
               show(event.target.value as Shape)
