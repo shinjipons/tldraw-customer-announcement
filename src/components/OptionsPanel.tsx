@@ -112,7 +112,7 @@ function Fields() {
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
       </Section>
-      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink” under Effects to see these.'}>
+      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink” under Effects first.'}>
         <Slider label="Thinnest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
