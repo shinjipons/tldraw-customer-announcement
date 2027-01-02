@@ -4,13 +4,13 @@ import { ask } from './Ask'
 
 const TITLES = { busy: 'Exporting…', done: 'Downloaded', failed: 'The export stopped' }
 
-/** Slides down from the top of the window during an export, and stays until it is closed. */
 async function cancel() {
   const sure = await ask({ title: 'Cancel the export?', text: 'Nothing will be downloaded.', action: 'Cancel export', keep: 'Keep exporting', danger: true })
   // It can finish while the question is open. Then the tray stays, to say that it was downloaded.
   if (sure && useExport.getState().status === 'busy') closeExport()
 }
 
+/** Slides down from the top of the window during an export, and stays until it is closed. */
 export function ExportTray() {
   const { open, status, rows, error } = useExport()
   return (
