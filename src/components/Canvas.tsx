@@ -200,6 +200,28 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 /** Moves the playhead by this many frames, and stops there. */
 const step = (frames: number) => useStore.setState(({ frame }) => ({ playing: false, frame: clampFrame(frame + frames) }))
 
+/** Plays or pauses. Pressing the button for the other way turns around. */
+const play = (backwards: boolean) => useStore.setState((state) => ({ playing: !state.playing || state.backwards !== backwards, backwards }))
+
+/** Moves the playhead back in real time, without sound, until this is called again. */
+function playBackwards() {
+  const length = 1000 / FPS
+  let last = performance.now()
+  let request = requestAnimationFrame(function tick(now) {
+    request = requestAnimationFrame(tick)
+    // Carries on from where it was after the tab was hidden.
+    if (now - last > 250) last = now - length
+    const frames = Math.round((now - last) / length)
+    if (frames < 1) return
+    last += frames * length
+    const { frame, loop } = useStore.getState()
+    if (frame - frames >= 0) useStore.setState({ frame: frame - frames })
+    else if (loop) useStore.setState({ frame: frame - frames + FRAMES })
+    else useStore.setState({ frame: 0, playing: false })
+  })
+  return () => cancelAnimationFrame(request)
+}
+
 /** Darkens a button and its icon for a moment, also when its key was pressed instead. From here it fades to how the button looks already. */
 const blink = (button: HTMLButtonElement | null) => button?.animate([{ color: '#000', backgroundColor: 'rgb(0 0 0 / 0.3)' }, {}], { duration: 350, easing: 'ease-out' })
 
@@ -246,19 +268,21 @@ function Transport({ fit }: { fit: number | null }) {
   const next = useRef<HTMLButtonElement>(null)
   const goBack = () => (step(-1), blink(previous.current))
   const goOn = () => (step(1), blink(next.current))
-  const playing = useStore((s) => s.playing)
+  const forwards = useStore((s) => s.playing && !s.backwards)
+  const backwards = useStore((s) => s.playing && s.backwards)
   const loop = useStore((s) => s.loop)
   const muted = useStore((s) => s.muted)
   const { markerFilter, stackClicks } = useStore((s) => s.clip.options)
   const shape = useStore((s) => s.solo ?? '16:9')
   const sounds = useMemo(() => ({ markerFilter, stackClicks, shape }), [markerFilter, stackClicks, shape])
 
-  // An invisible player with only the sounds keeps the time for every preview.
+  // An invisible player with only the sounds keeps the time for every preview. It cannot play backwards, so then it waits.
   useEffect(() => {
     const current = player.current!
-    const onFrame = ({ detail }: { detail: { frame: number } }) => useStore.setState({ frame: detail.frame })
+    const waits = ({ playing, backwards } = useStore.getState()) => playing && backwards
+    const onFrame = ({ detail }: { detail: { frame: number } }) => !waits() && useStore.setState({ frame: detail.frame })
     const onPlay = () => useStore.setState({ playing: true })
-    const onPause = () => useStore.setState({ playing: false })
+    const onPause = () => !waits() && useStore.setState({ playing: false })
     current.addEventListener('frameupdate', onFrame)
     current.addEventListener('play', onPlay)
     current.addEventListener('pause', onPause)
@@ -266,9 +290,12 @@ function Transport({ fit }: { fit: number | null }) {
     // Other parts of the app move the playhead through the store.
     const stop = useStore.subscribe((state, before) => {
       // Pauses first: a player that is moved while it plays carries on afterwards.
-      if (!state.playing && before.playing && current.isPlaying()) current.pause()
-      if (state.frame !== before.frame && state.frame !== current.getCurrentFrame()) current.seekTo(state.frame)
-      if (state.playing && !before.playing && !current.isPlaying()) current.play()
+      const on = state.playing && !state.backwards
+      const wasOn = before.playing && !before.backwards
+      if (!on && wasOn && current.isPlaying()) current.pause()
+      if (waits(state)) return
+      if ((state.frame !== before.frame || waits(before)) && state.frame !== current.getCurrentFrame()) current.seekTo(state.frame)
+      if (on && !wasOn && !current.isPlaying()) current.play()
     })
     return () => {
       stop()
@@ -278,6 +305,13 @@ function Transport({ fit }: { fit: number | null }) {
       current.removeEventListener('ended', onPause)
     }
   }, [])
+
+  useEffect(() => {
+    if (!backwards) return
+    // Like playing from the end, which starts over.
+    if (useStore.getState().frame === 0) useStore.setState({ frame: FRAMES - 1 })
+    return playBackwards()
+  }, [backwards])
 
   useEffect(() => {
     if (muted) player.current?.mute()
@@ -293,7 +327,7 @@ function Transport({ fit }: { fit: number | null }) {
       // The arrows keep moving a slider that has the focus.
       const slider = event.target instanceof HTMLInputElement && event.target.type === 'range'
       const onControl = event.target instanceof HTMLElement && event.target.closest('button, summary, input')
-      if (event.key === ' ' && !onControl) useStore.setState({ playing: !on })
+      if (event.key === ' ' && !onControl) play(on && useStore.getState().backwards)
       else if (key === 'a' || (event.key === 'Home' && !slider)) useStore.setState({ frame: 0 })
       else if (key === 'm') useStore.setState({ muted: !mutedNow })
       else if (key === 'l') useStore.setState({ loop: !loopNow })
@@ -324,8 +358,10 @@ function Transport({ fit }: { fit: number | null }) {
           }}
         >
           <IconButton icon={SkipBack} label="Jump to the first frame (A)" onClick={() => useStore.setState({ frame: 0 })} />
+          {/* Lucide has no such icon, so it is the one for playing, mirrored. */}
+          <IconButton icon={backwards ? Pause : Play} label={backwards ? 'Pause (Space)' : 'Play in reverse, without sound'} className="[&>svg]:-scale-x-100" onClick={() => play(true)} />
           <IconButton ref={previous} icon={ChevronLeft} label="Previous frame (Left arrow)" onClick={goBack} />
-          <IconButton icon={playing ? Pause : Play} label={playing ? 'Pause (Space)' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => useStore.setState({ playing: !playing })} />
+          <IconButton icon={forwards ? Pause : Play} label={forwards ? 'Pause (Space)' : backwards ? 'Play' : 'Play (Space)'} className="bg-neutral-900 text-white hover:bg-neutral-700 hover:text-white" onClick={() => play(false)} />
           <IconButton ref={next} icon={ChevronRight} label="Next frame (Right arrow)" onClick={goOn} />
           <IconButton icon={Repeat} label="Loop (L)" pressed={loop} onClick={() => useStore.setState({ loop: !loop })} />
           <IconButton icon={muted ? VolumeX : Volume2} label={muted ? 'Turn sound on (M)' : 'Mute (M)'} pressed={muted} onClick={() => useStore.setState({ muted: !muted })} />
