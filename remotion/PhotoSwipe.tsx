@@ -110,9 +110,9 @@ function Blocks({ band: { top, height, cell, tail, middle, head, end, paint }, e
     const right = Math.min(head, to)
     return right > left && <rect key={key} x={left} y={y} width={right - left} height={h} fill={fill} />
   }
-  /** Two columns of squares just behind `x`, like a chessboard. What is below shows between them. */
+  /** Four squares around a gap, like the tile in the tldraw logo, just behind `x`. What is below shows in the gap and the corners. */
   const squares = (name: string, x: number, fill: string) =>
-    [1, 2].flatMap((column) => Array.from({ length: ROWS }, (_, row) => (row + column) % 2 === 0 && piece(`${name} ${column} ${row}`, x - column * cell, x - (column - 1) * cell, fill, top + row * cell, cell)))
+    [1, 2, 3].flatMap((column) => Array.from({ length: ROWS }, (_, row) => (row + column) % 2 === 0 && piece(`${name} ${column} ${row}`, x - column * cell, x - (column - 1) * cell, fill, top + row * cell, cell)))
 
   // Once the back has reached the edge of the frame, only stripes are left of what is past it.
   if (tail >= edge) {
