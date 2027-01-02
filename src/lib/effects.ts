@@ -8,8 +8,8 @@ import type { Options } from './options'
 /** What the timeline can show the moments of: the options under Effects, by the names of their clips, and what is under Photos, Ink and Sounds. */
 export type Effect = 'showFrameCursors' | 'swipePhotos' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink' | 'markerFilter' | 'stackClicks'
 
-/** Opening.tsx has the last letter of tldraw in place on this frame, at 60 a second. */
-const LOGO_BUILT = 52 / 60
+/** Opening.tsx has the whole tldraw logo in place on this frame, at 60 a second. */
+const LOGO_BUILT = 45 / 60
 
 /** The frames in which Reveal.tsx plays the three marker strokes, and the four clicks of the photos. */
 const MARKERS = { from: 59, to: 112 }

@@ -51,7 +51,7 @@ export const revealSchema = z.object({
   gridRipple: z.boolean(),
   /** Shows the drawn ellipse, and the pen that draws it with its name tag. The tldraw frame cursor still appears when its frame is drawn. */
   showInkAndPen: z.boolean(),
-  /** The clip opens on the semicolon tile and the letters rise next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
+  /** The clip opens on the semicolon tile and the letters snap into place next to it. Off, the whole tldraw logo is there from the start. The ending always matches. */
   buildLogo: z.boolean(),
   /** The shape of the video. The other shapes rearrange the clip to fit: see shots.ts. */
   shape: z.enum(SHAPES),

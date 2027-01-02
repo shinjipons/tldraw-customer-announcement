@@ -3,7 +3,7 @@ import { LETTERS, SEMICOLON, TILE } from './logoPaths'
 
 /**
  * The semicolon tile starts alone in the centre. The whole logo then slides to the left while the
- * letters rise into place, one after another. With `buildLogo` off, the finished logo is there from the start.
+ * letters snap into place, one after another from first to last. With `buildLogo` off, the finished logo is there from the start.
  *
  * Every animated value here is written out in full so it can be edited in Remotion Studio.
  * Constants, maths or loops would make Studio show the value as read-only.
@@ -60,93 +60,97 @@ function Wordmark() {
         }),
       }}
     >
-      {/* Hides the letters while they are still below the line they stand on. */}
-      <div style={{ position: 'absolute', inset: 0, clipPath: 'inset(-1000px -1000px 23px -1000px)' }}>
-        <Interactive.Div
-          name="Letter t"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [9, 27], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.t} />
-        </Interactive.Div>
-        <Interactive.Div
-          name="Letter l"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [14, 32], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.l} />
-        </Interactive.Div>
-        <Interactive.Div
-          name="Letter d"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [19, 37], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.d} />
-        </Interactive.Div>
-        <Interactive.Div
-          name="Letter r"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [24, 42], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.r} />
-        </Interactive.Div>
-        <Interactive.Div
-          name="Letter a"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [29, 47], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.a} />
-        </Interactive.Div>
-        <Interactive.Div
-          name="Letter w"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            translate: interpolate(frame, [34, 52], ['0px 122px', '0px 0px'], {
-              easing: Easing.bezier(0.333, 1.367, 0.667, 1),
-              extrapolateLeft: 'clamp',
-              extrapolateRight: 'clamp',
-            }),
-          }}
-        >
-          <Letter d={LETTERS.w} />
-        </Interactive.Div>
-      </div>
+      {/* Each letter appears at once, already moving, and slows down as it slides left into place. The first one goes first, next to the tile. */}
+      <Interactive.Div
+        name="Letter t"
+        from={20}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [20, 30], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.t} />
+      </Interactive.Div>
+      <Interactive.Div
+        name="Letter l"
+        from={23}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [23, 33], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.l} />
+      </Interactive.Div>
+      <Interactive.Div
+        name="Letter d"
+        from={26}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [26, 36], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.d} />
+      </Interactive.Div>
+      <Interactive.Div
+        name="Letter r"
+        from={29}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [29, 39], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.r} />
+      </Interactive.Div>
+      <Interactive.Div
+        name="Letter a"
+        from={32}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [32, 42], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.a} />
+      </Interactive.Div>
+      <Interactive.Div
+        name="Letter w"
+        from={35}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          translate: interpolate(frame, [35, 45], ['16px 0px', '0px 0px'], {
+            easing: Easing.bezier(0.33, 1, 0.68, 1),
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+        }}
+      >
+        <Letter d={LETTERS.w} />
+      </Interactive.Div>
       <Interactive.Div
         name="Semicolon tile"
         style={{

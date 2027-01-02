@@ -18,7 +18,7 @@ export function Welcome({ text, t, amount, scale, cover }: { text: string; t: nu
   const lines = text.split('\n')
   const longest = Math.max(1, ...lines.map((line) => line.length))
   const stagger = Math.min(T.welcomeStagger, T.welcomeSpread / Math.max(1, text.length - 1))
-  /** Same easing as the letters of the tldraw wordmark in Opening.tsx. */
+  /** Shoots a little past its place before it settles. */
   const rise = (index: number) => {
     const start = T.welcomeStart + index * stagger
     return ramp(t, start, start + T.welcomeLength, Easing.bezier(0.333, 1.367, 0.667, 1))

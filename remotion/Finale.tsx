@@ -5,10 +5,10 @@ import { LETTERS, SEMICOLON, TILE } from './logoPaths'
 import type { Shot } from './shots'
 import { T } from './timeline'
 
-/** The tldraw logo file: its width, the centre of its tile, and the line its letters stand on. */
-const FILE = { w: 933.33, tileX: 114.386, baseline: 209.3 }
-/** How far a letter sinks to be completely below that line. */
-const SINK = 172.5
+/** The tldraw logo file: its width, and the centre of its tile. */
+const FILE = { w: 933.33, tileX: 114.386 }
+/** How far a letter slides before it is gone, in that file. The same 16 pixels as in Opening.tsx, so it stays clear of the next one. */
+const LETTER_SLIDE = 22.6
 /** How far each logo slides, as a share of its distance to the cross: tldraw as it appears, and the customer as it leaves. Both have to stay clear of the cross. */
 const SLIDE = 50 / 78
 /** Thickness of the cross, relative to its length. */
@@ -69,22 +69,16 @@ export function Finale({ t, logo, buildLogo, shot }: { t: number; logo: Logo; bu
       )}
       {t >= T.tldrawOut && (
         <svg width={W} height={H} style={{ position: 'absolute' }}>
-          <defs>
-            <clipPath id="above-baseline">
-              <rect x={-200} y={-200} width={FILE.w + 400} height={200 + FILE.baseline} />
-            </clipPath>
-          </defs>
           <g transform={`translate(${tldraw.x + tldrawShift.x} ${tldraw.y + tldrawShift.y}) scale(${tldraw.w / FILE.w})`}>
+            {Object.entries(LETTERS).map(([letter, d], i, all) => {
+              // Like the customer logo, each letter speeds up to the left and is gone at once. The last one goes first, so the logo folds up towards its tile.
+              const from = T.foldStart + (all.length - 1 - i) * T.letterStagger
+              const gone = buildLogo ? ramp(t, from, from + T.letterLength, Easing.in(Easing.cubic)) : 0
+              return gone < 1 && <path key={letter} d={d} transform={`translate(${-LETTER_SLIDE * gone} 0)`} />
+            })}
+            {/* On top, so the first letter goes behind it. */}
             <path d={TILE} />
             <path d={SEMICOLON} fill="#fff" />
-            <g clipPath="url(#above-baseline)">
-              {Object.entries(LETTERS).map(([letter, d], i, all) => {
-                // The last letter goes first, the reverse of how they rise in the opening.
-                const from = T.foldStart + (all.length - 1 - i) * 0.03
-                const sunk = buildLogo ? ramp(t, from, from + 0.2, Easing.in(Easing.quad)) : 0
-                return <path key={letter} d={d} transform={`translate(0 ${SINK * sunk})`} />
-              })}
-            </g>
           </g>
         </svg>
       )}
