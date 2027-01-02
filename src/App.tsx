@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { AssetsPanel } from './components/AssetsPanel'
 import { Ask } from './components/Ask'
 import { Canvas } from './components/Canvas'
+import { ExportTray } from './components/ExportTray'
 import { MarkLogo } from './components/MarkLogo'
 import { OptionsPanel } from './components/OptionsPanel'
 import { useStore } from './lib/store'
@@ -19,6 +20,7 @@ export function App() {
       <OptionsPanel />
       <Ask />
       <MarkLogo />
+      <ExportTray />
       {error && (
         <div role="alert" className="fixed top-4 left-1/2 z-50 flex max-w-lg -translate-x-1/2 items-start gap-3 rounded-lg bg-neutral-900 px-4 py-3 text-white shadow-lg">
           <span className="whitespace-pre-line">{error}</span>

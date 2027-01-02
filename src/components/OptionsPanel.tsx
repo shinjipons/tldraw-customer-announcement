@@ -1,9 +1,8 @@
 import { Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { SHOTS, type Shape } from '../../remotion/shots'
-import { customerFor } from '../lib/customer'
-import { exportClip } from '../lib/exportClip'
-import { DEFAULTS, settingsFor, type Changes, type Options } from '../lib/options'
+import { useState } from 'react'
+import { SHOTS } from '../../remotion/shots'
+import { exportAll, SIZES, useExport } from '../lib/exportAll'
+import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryMarker } from '../lib/tryMarker'
 import { AgentPanel } from './AgentPanel'
@@ -131,56 +130,18 @@ function Fields() {
   )
 }
 
-/** The sizes of the original prototype. */
-const EXPORTS: { id: string; shape: Shape; width: number; height: number; use: string }[] = [
-  { id: '16x9', shape: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
-  { id: '1.91x1', shape: '1.91:1', width: 1200, height: 628, use: 'LinkedIn, Facebook' },
-  { id: '4x3', shape: '4:3', width: 1440, height: 1080, use: 'Slides, web pages' },
-  { id: '1x1', shape: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X' },
-  { id: '4x5', shape: '4:5', width: 1080, height: 1350, use: 'Instagram, LinkedIn' },
-  { id: '9x16', shape: '9:16', width: 1080, height: 1920, use: 'Reels, TikTok, Shorts' },
-]
-
-function save(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob)
-  Object.assign(document.createElement('a'), { href: url, download: name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
-
-const fileName = (name: string) => name.normalize('NFKD').replace(/[^\w\s-]/g, '').trim().toLowerCase().replace(/[\s_]+/g, '-') || 'announcement'
-
 function Export() {
   const [chosen, setChosen] = useState(['16x9', '1x1', '9x16'])
   const [sound, setSound] = useState(true)
-  const [busy, setBusy] = useState<{ name: string; progress: number } | null>(null)
-  const stop = useRef<AbortController>(null)
+  const busy = useExport((s) => s.open && s.status === 'busy')
   const problem = useStore((s) => missing(s.clip))
   const supported = 'VideoEncoder' in window
-
-  const run = async () => {
-    const { clip, customer } = useStore.getState()
-    useStore.setState({ playing: false, error: null })
-    const { signal } = (stop.current = new AbortController())
-    try {
-      for (const { id, shape, width, height } of EXPORTS.filter((item) => chosen.includes(item.id))) {
-        const name = `${shape}, ${width} × ${height}`
-        setBusy({ name, progress: 0 })
-        const settings = settingsFor(clip.options, shape)
-        const blob = await exportClip({ settings, customer: customerFor(customer, clip), scale: width / SHOTS[shape].w, sound, signal, onProgress: (progress) => setBusy({ name, progress }) })
-        save(blob, `tldraw-${fileName(clip.customer || clip.name)}-${id}.mp4`)
-      }
-    } catch (error) {
-      if (!signal.aborted) useStore.setState({ error: `The export stopped. ${error instanceof Error ? error.message : error}` })
-    } finally {
-      setBusy(null)
-    }
-  }
 
   return (
     <section aria-label="Export" className="shrink-0 border-t border-neutral-200">
       <Section title="Export" open>
-        <fieldset aria-label="Sizes to export" disabled={!!busy} className="flex min-w-0 flex-col">
-          {EXPORTS.map(({ id, shape, width, height, use }) => {
+        <fieldset aria-label="Sizes to export" disabled={busy} className="flex min-w-0 flex-col">
+          {SIZES.map(({ id, shape, width, height, use }) => {
             const on = chosen.includes(id)
             const long = Math.max(width, height)
             return (
@@ -197,23 +158,10 @@ function Export() {
       </Section>
       {/* Stays in sight while the list is closed. */}
       <div className="p-4">
-        {busy ? (
-          <div role="status">
-            <div className="mb-2 flex justify-between">
-              <span>Exporting {busy.name}</span>
-              <span className="tabular-nums">{Math.round(busy.progress * 100)}%</span>
-            </div>
-            <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-neutral-200"><div className="h-full bg-blue-600" style={{ width: `${busy.progress * 100}%` }} /></div>
-            <button type="button" onClick={() => stop.current?.abort()} className="h-9 w-full rounded-md border border-neutral-200 font-medium hover:bg-neutral-50">Cancel</button>
-          </div>
-        ) : (
-          <>
-            <button type="button" disabled={!!problem || !chosen.length || !supported} onClick={() => void run()} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:bg-neutral-200 disabled:text-neutral-500">
-              <Download size={16} /> {chosen.length > 1 ? `Export ${chosen.length} videos` : 'Export video'}
-            </button>
-            {(problem || !supported) && <p className="mt-2 text-xs text-neutral-600">{supported ? problem : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.'}</p>}
-          </>
-        )}
+        <button type="button" disabled={busy || !!problem || !chosen.length || !supported} onClick={() => void exportAll(SIZES.filter(({ id }) => chosen.includes(id)), sound)} className="flex h-10 w-full items-center justify-center gap-2 rounded-md bg-blue-600 font-medium text-white hover:bg-blue-700 disabled:bg-neutral-200 disabled:text-neutral-500">
+          <Download size={16} /> {busy ? 'Exporting…' : chosen.length > 1 ? `Export ${chosen.length} videos` : 'Export video'}
+        </button>
+        {(problem || !supported) && <p className="mt-2 text-xs text-neutral-600">{supported ? problem : 'This browser cannot make videos. Use a recent Chrome, Edge or Safari.'}</p>}
       </div>
     </section>
   )
