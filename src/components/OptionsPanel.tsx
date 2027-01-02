@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { SHOTS, type Shape } from '../../remotion/shots'
 import { customerFor } from '../lib/customer'
 import { exportClip } from '../lib/exportClip'
-import { settingsFor, type Changes, type Options } from '../lib/options'
+import { DEFAULTS, settingsFor, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryMarker } from '../lib/tryMarker'
 import { AgentPanel } from './AgentPanel'
@@ -52,6 +52,9 @@ const MARKERS = [
   { filter: '4 kHz', name: 'Soft' },
   { filter: '2.5 kHz', name: 'Muffled' },
 ] as const
+
+/** Poses per second with the 12 fps look on. */
+const CHOPPY = 12
 
 function Fields() {
   const clip = useStore((s) => s.clip)
@@ -120,7 +123,8 @@ function Fields() {
       </Section>
       <Section title="Edit with Claude"><AgentPanel /></Section>
       <Section title="Danger zone" danger>
-        <Check label="Motion blur" hint="Only in the export, which becomes many times slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
+        <Check label="Motion blur" hint="Export only, and much slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
+        <Check label="12 fps look" hint="Moves in steps, like stop motion." checked={o.posesPerSecond === CHOPPY} onChange={(on) => setOptions({ posesPerSecond: on ? CHOPPY : DEFAULTS.posesPerSecond })} />
         <Slider label="Photo changes per second" hint="High values make the photos flash, which can trigger seizures in people with photosensitive epilepsy." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>
     </>

@@ -29,6 +29,7 @@ export const optionsSchema = revealSchema.pick({
   markerFilter: true,
   stackClicks: true,
   motionBlur: true,
+  posesPerSecond: true,
 }).extend({
   /** Every main shape has its own ellipse, all with the same depth. The other shapes blend between them: see ellipse.ts. */
   ellipses: z.object({ '16:9': ellipseSchema, '1:1': ellipseSchema, '9:16': ellipseSchema }),
