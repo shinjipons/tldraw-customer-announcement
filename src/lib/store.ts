@@ -61,6 +61,8 @@ interface State {
 
   frame: number
   playing: boolean
+  /** Which way it plays, or last played. */
+  backwards: boolean
   loop: boolean
   muted: boolean
   /** Shows one shape on its own. */
@@ -245,6 +247,7 @@ export const useStore = create<State>()((set, get) => {
     notes: [],
     frame: 0,
     playing: false,
+  backwards: false,
     loop: true,
     muted: false,
     solo: null,
