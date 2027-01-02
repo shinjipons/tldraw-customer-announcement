@@ -90,7 +90,7 @@ function Kbd({ children }: { children: string }) {
 }
 
 /** Opens and closes. The browser remembers which, by its title. */
-export function Section({ title, open = false, danger = false, needs, toggle, children }: {
+export function Section({ title, open = false, danger = false, needs, toggle, status, children }: {
   title: string
   /** Whether it is open on the first visit. */
   open?: boolean
@@ -99,6 +99,8 @@ export function Section({ title, open = false, danger = false, needs, toggle, ch
   needs?: string
   /** A checkbox on the right of the title, which works without opening the section. */
   toggle?: { label: string; shortcut: string; checked: boolean; onChange: (checked: boolean) => void }
+  /** Shown on the right of the title, also while the section is closed. */
+  status?: ReactNode
   children: ReactNode
 }) {
   const key = `section-${title}`
@@ -114,6 +116,7 @@ export function Section({ title, open = false, danger = false, needs, toggle, ch
             <input type="checkbox" aria-label={toggle.label} title={toggle.label} aria-keyshortcuts={toggle.shortcut} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} />
           </span>
         )}
+        {status && <span className="ml-auto">{status}</span>}
       </summary>
       <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
         {needs && <p className="px-2.5 text-xs text-neutral-500">{needs}</p>}

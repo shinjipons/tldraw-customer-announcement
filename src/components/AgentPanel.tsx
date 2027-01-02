@@ -8,7 +8,20 @@ import { IconButton, Toggle } from './ui'
 const ADDRESS = new URL('api/mcp', document.baseURI).href
 const isLocal = /^(.+\.)?localhost$|^127\./.test(location.hostname)
 
-const Dot = ({ className }: { className: string }) => <span aria-hidden className={`mx-1 size-2 shrink-0 rounded-full ${className}`} />
+const WAITING = 'animate-pulse bg-amber-500 motion-reduce:animate-none'
+
+const STATUS = {
+  off: { text: 'Off', dot: 'bg-neutral-300' },
+  starting: { text: 'Starting', dot: WAITING },
+  waiting: { text: 'Waiting', dot: WAITING },
+  connected: { text: 'Connected', dot: 'bg-green-600' },
+}
+
+/** For the title of the section, so that it can be seen without opening it. */
+export function AgentStatus() {
+  const { text, dot } = STATUS[useAgent((s) => s.status)]
+  return <span role="img" aria-label={text} title={text} className={`mx-1 block size-2 rounded-full ${dot}`} />
+}
 
 export function AgentPanel() {
   const { status, code, notice } = useAgent()
@@ -23,24 +36,19 @@ export function AgentPanel() {
       />
       <div role="status" className="flex flex-col gap-2 pl-5 empty:hidden">
         {notice && <p>{notice}</p>}
-        {status === 'starting' && <p className="text-neutral-500">Getting a code…</p>}
         {shown && (
           <>
             <p>Paste this code into a Claude chat:</p>
             <Copyable label="Copy a message with the code" copy={`Edit my customer announcement. The code is ${shown}.`}>
               <span className="font-mono font-medium tracking-wider">{shown}</span>
             </Copyable>
-            <p className="flex items-center gap-1 text-neutral-500"><Dot className="animate-pulse bg-amber-500 motion-reduce:animate-none" />Waiting for Claude</p>
           </>
         )}
         {status === 'connected' && (
-          <>
-            <div className="flex h-6 items-center gap-1 font-medium">
-              <Dot className="bg-green-600" />Claude is connected
-              <IconButton icon={RefreshCw} label="Get a code for another chat. This one is disconnected." className="-mr-2 ml-auto" onClick={() => void showNewCode()} />
-            </div>
+          <div className="flex items-start gap-2">
             <p>Go to your chat and name the customer. Claude finds the logo and photos, and lines them up. You can also ask for any change, and undo it here.</p>
-          </>
+            <IconButton icon={RefreshCw} label="Get a code for another chat. This one is disconnected." className="-mt-1.5 -mr-2" onClick={() => void showNewCode()} />
+          </div>
         )}
       </div>
       <SetUp />
