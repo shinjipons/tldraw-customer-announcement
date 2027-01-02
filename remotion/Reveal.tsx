@@ -43,9 +43,9 @@ const STACK_CLICKS = { 'vault dial': 'dial', 'soft keys': 'key' }
 export const revealSchema = z.object({
   /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
   showFrameCursors: z.boolean(),
-  /** Blocks of colour sweep the first three images into their frames, in the colour of the cursor that drew each one. Off, the images appear at once. */
+  /** Blocks of colour sweep the first three images into their frames, in the colour of the cursor that drew each one, and later fall over the row and sweep every image away to reveal the customer logo. Off, the images appear at once, and flip over to the logo. */
   swipePhotos: z.boolean(),
-  /** The images in the row all flip to the customer logo at once, just after the last one lands. Off, they flip one after another, from left to right. */
+  /** The images in the row all make way for the customer logo at once, just after the last one lands. Off, they do so one after another, from left to right. swipePhotos sets how. */
   turnTogether: z.boolean(),
   /** A soft ripple runs through the dots of the grid as the customer logo is revealed, splitting their colours. Only shows when the grid is on. */
   gridRipple: z.boolean(),
@@ -103,7 +103,7 @@ export const revealSchema = z.object({
       y2: z.number().min(0).max(1).step(0.05),
     }),
   }),
-  /** The images in the row flip over like 3D boxes to reveal the customer logo. */
+  /** With swipePhotos off, the images in the row flip over like 3D boxes to reveal the customer logo. */
   logoFlip: z.object({
     /** Pixels from the camera to the images. Near 1500 the perspective is strong, and from 10000 up it looks almost orthographic. */
     cameraDistance: z.number().min(1000).max(20000).step(500),
@@ -154,7 +154,10 @@ const SHUTTER = 0.25
 const INK = '#1d1d1d'
 const BLUE = '#3182ed'
 /** Of the three cursors, in the order of the frames that they draw. */
-const CURSOR_COLORS = [BLUE, '#1b6b47', '#9747ff']
+export const CURSOR_COLORS = [BLUE, '#1b6b47', '#9747ff']
+
+/** How many bands sweep each image out of the row. */
+const BANDS_PER_IMAGE = 3
 
 const box = (r: Rect) => ({ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }) as const
 
@@ -303,6 +306,12 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
   /** Whether the next image in the row lies right against this one, and on top of it. */
   const hasNeighbour = ({ rect, landed }: (typeof frames)[number]) => landed && frames.some((other) => Math.abs(other.rect.x - rect.x - rect.w) < 1)
 
+  const inRow = frames.filter((frame) => frame.landed)
+  /** The part of the row that is there already. The customer logo lies behind it while the images are swept away. */
+  const row = { x: Math.min(...inRow.map(({ rect }) => rect.x)), w: 0, y: inRow[0]?.rect.y, h: inRow[0]?.rect.h }
+  row.w = Math.max(...inRow.map(({ rect }) => rect.x + rect.w)) - row.x
+  const sweptTogether = turning && swipePhotos && orbit.turnTogether && inRow.length > 0 && { progress: inRow[0].leaving, k: 0, size: { w: row.w, h: row.h }, down: true, count: BANDS_PER_IMAGE * inRow.length }
+
   return (
     <AbsoluteFill
       style={{ backgroundColor: '#fff', overflow: 'hidden', fontFamily: LABEL }}
@@ -316,7 +325,26 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {t >= T.lockupStart && <Finale t={t} logo={customer.logo} buildLogo={buildLogo} shot={shot} />}
       {showCustomer && <CustomerLogo logo={customer.logo} shot={shot} />}
 
-      {turning && (
+      {turning && swipePhotos && inRow.length > 0 && (
+        <div style={{ ...box(row), overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', left: -row.x, top: -row.y, width: shot.w, height: shot.h }}><CustomerLogo logo={customer.logo} shot={shot} /></div>
+        </div>
+      )}
+      {/* All at once, they leave as one wide picture, in the colours of all three cursors. */}
+      {sweptTogether && (
+        <div style={{ ...box(row), zIndex: 200 }}>
+          <SwipeCover {...sweptTogether}>
+            {inRow.map((frame) => (
+              <div key={frame.k} style={{ ...box({ ...frame.rect, x: frame.rect.x - row.x, y: 0, w: frame.rect.w + (hasNeighbour(frame) ? OVERLAP : 0) }), zIndex: Math.round(frame.z * 10), overflow: 'hidden' }}>
+                {pictureIn(frame, OVERLAP)}
+                {pictureIn(frame)}
+              </div>
+            ))}
+          </SwipeCover>
+          <SwipeBlocks {...sweptTogether} colors={CURSOR_COLORS} />
+        </div>
+      )}
+      {turning && !swipePhotos && (
         <LogoBoxes
           cameraDistance={logoFlip.cameraDistance}
           lift={shot.lift}
@@ -336,10 +364,22 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
       {blur > 0 && <AbsoluteFill style={{ zIndex: 299, backdropFilter: `blur(${blur}px)` }} />}
 
       {/* One after another, the first boxes already turn while the last images are still on their way. */}
-      {t < turn.done && frames.filter((frame) => t < turn.start || !frame.landed).map((frame) => {
-        const { k, rect, z, radius, cover } = frame
+      {t < turn.done && frames.filter((frame) => t < turn.start || !frame.landed || swipePhotos).map((frame) => {
+        const { k, rect, z, radius, cover, landed, leaving } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
+        if (turning && landed) {
+          if (sweptTogether) return null
+          // The image before this one may be gone already, and its right with it. So now it is the left of this one that covers the seam.
+          const overlap = frames.some((other) => hasNeighbour(other) && Math.abs(other.rect.x + other.rect.w - rect.x) < 1) ? OVERLAP : 0
+          const swipe = { progress: leaving, k, size: { w: rect.w + overlap, h: rect.h }, down: true, count: BANDS_PER_IMAGE }
+          return leaving < 1 && (
+            <div key={k} style={{ ...box({ ...rect, x: rect.x - overlap, w: rect.w + overlap }), zIndex: Math.round(z * 10) }}>
+              <SwipeCover {...swipe}>{overlap > 0 && pictureIn(frame)}{pictureIn(frame, overlap)}</SwipeCover>
+              <SwipeBlocks {...swipe} colors={[CURSOR_COLORS[k % CURSOR_COLORS.length]]} />
+            </div>
+          )
+        }
         const swipes = swipePhotos && k < DRAWN
         const filled = progress === 1 && t >= (swipes ? swipeStart(k) : T.fillStart + k * T.fillStagger)
         const borderRadius = radius * imageRounding
@@ -362,7 +402,7 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
             </div>
             {/* Only empty frames need an outline. */}
             {!filled && <div style={outline} />}
-            {swipe < 1 && <SwipeBlocks progress={swipe} k={k} size={size} color={CURSOR_COLORS[k]} />}
+            {swipe < 1 && <SwipeBlocks progress={swipe} k={k} size={size} colors={[CURSOR_COLORS[k]]} />}
           </div>
         )
       })}

@@ -418,6 +418,8 @@ export function layoutFrames(t: number, o: Orbit) {
     let z = 10 + orbit.near * 5
     let picture: Size | null = null
     let turn = 0
+    /** The same as `turn`, but even in speed: how far the swipe that replaces the image with the customer logo is. */
+    let leaving = 0
     /** 0 on the ring, and 1 while this is the large frame in front of tldraw. */
     let cover = 0
     // Square when drawn, as round as the semicolon tile on the ring, and square again on landing in the row.
@@ -446,10 +448,11 @@ export function layoutFrames(t: number, o: Orbit) {
       const bar = { x: left, y: (H - full) / 2 - lift, w: barLeft(slot + 1, o) - left, h: full }
       ;({ rect, picture } = hop(k, bar, t, o, drop))
       turn = turnOf(slot, t, o)
+      leaving = ramp(t, turnsAt(slot, o), turnsAt(slot, o) + T.turnLength, (n) => n)
       // Each image lands on top of the one before it.
       z = 20 + slot / 10
     }
-    return { k, rect, landed: t >= drop.lands, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
+    return { k, rect, landed: t >= drop.lands, picture: picture ?? { w: rect.w, h: rect.h }, z, turn, leaving, cover, radius: TILE_RADIUS * Math.min(rect.w, rect.h) * round }
   })
 }
 

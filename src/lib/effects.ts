@@ -21,8 +21,11 @@ export function timesOf(effect: Effect, { turnTogether }: Options, shape: Shape)
     // From the first cursor coming in, 0.42 seconds before it draws, to the last one leaving, 0.06 seconds after it is done.
     case 'showFrameCursors':
       return [[Math.min(...T.drawStarts) - 0.42, Math.max(...T.drawStarts.map((start, k) => start + T.drawLengths[k])) + 0.06 + T.cursorsOut]]
-    case 'swipePhotos':
-      return [swipeTimes()]
+    // Into the drawn frames, and out of the row.
+    case 'swipePhotos': {
+      const { start, done } = turnTimes({ turnTogether })
+      return [swipeTimes(), [start, done]]
+    }
     case 'turnTogether':
       return [[T.turnTogetherStart, T.turnTogetherStart + T.turnLength]]
     case 'grid':
