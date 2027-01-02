@@ -1,8 +1,10 @@
-import { ArrowUpDown, Copy, Folder, FolderOpen, Image as ImageIcon, Pencil, Play, Plus, RotateCcw, Scan, Square, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpDown, Copy, FileDown, FileUp, Folder, FolderOpen, Image as ImageIcon, Pencil, Play, Plus, RotateCcw, Scan, Square, Trash2, Upload, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Asset } from '../lib/assets'
 import type { LogoNote } from '../lib/customer'
+import { exportName, save } from '../lib/exportAll'
+import { PROJECT_FILE } from '../lib/projectFile'
 import { foldersOf, inFolder, TRASH, trashOf, useStore } from '../lib/store'
 import { BARS, waveformOf } from '../lib/waveform'
 import { ask, askFor } from './Ask'
@@ -38,7 +40,7 @@ export function AssetsPanel() {
       <Projects />
       <Split top={<div className="p-2"><Folders /></div>} bottom={<Grid />} />
       <InThisClip />
-      {dragging && <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-lg border-2 border-dashed border-blue-500 bg-blue-50/90 font-medium text-blue-700">Drop photos or a logo</div>}
+      {dragging && <div className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-lg border-2 border-dashed border-blue-500 bg-blue-50/90 font-medium text-blue-700">Drop photos, a logo or a project file</div>}
     </aside>
   )
 }
@@ -95,7 +97,12 @@ function Split({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
 }
 
 /** Adds the files, and puts them straight into the clip. */
-async function upload(files: File[], kind?: 'photo' | 'logo', slot?: number) {
+async function upload(all: File[], kind?: 'photo' | 'logo', slot?: number) {
+  // Project files that are dropped here open instead.
+  const isProject = (file: File) => file.name.endsWith(PROJECT_FILE)
+  for (const file of all.filter(isProject)) await useStore.getState().importClip(file)
+  const files = all.filter((file) => !isProject(file))
+  if (!files.length) return
   const added = await useStore.getState().addFiles(files, kind)
   const logo = added.filter((asset) => asset.kind === 'logo').at(-1)
   if (logo) useStore.getState().edit({ logo: logo.id })
@@ -135,7 +142,8 @@ function useTrash() {
 function Projects() {
   const clips = useStore((s) => s.clips)
   const clip = useStore((s) => s.clip)
-  const { newClip, duplicateClip, openClip, trashFolder, edit } = useStore.getState()
+  const { newClip, duplicateClip, openClip, packClip, importClip, trashFolder, edit } = useStore.getState()
+  const input = useRef<HTMLInputElement>(null)
   const create = async () => {
     const customer = await askFor({ title: 'New project', text: 'The project starts with the name of the customer, and gets a folder of its own.', action: 'Create project', input: { label: 'Customer name', value: '' } })
     if (customer) newClip(customer)
@@ -143,6 +151,10 @@ function Projects() {
   const rename = async () => {
     const name = await askFor({ title: 'Rename project', action: 'Rename', input: { label: 'Project name', value: clip.name } })
     if (name) void edit({ name })
+  }
+  const exportFile = async () => {
+    const file = await packClip()
+    if (file) save(file, `${exportName(clip.name || clip.customer)}${PROJECT_FILE}`)
   }
   const remove = async () => {
     const sure = await ask({ title: `Delete “${clip.name}”?`, text: 'This moves the project to the Trash, along with its folder and every file in it. You can restore it until the Trash is emptied.', action: 'Delete project', danger: true })
@@ -159,8 +171,21 @@ function Projects() {
           { icon: Plus, label: 'New project', onSelect: () => void create() },
           { icon: Pencil, label: 'Rename project', onSelect: () => void rename() },
           { icon: Copy, label: 'Duplicate project', onSelect: () => void duplicateClip() },
+          { icon: FileDown, label: 'Export project file', onSelect: () => void exportFile() },
+          { icon: FileUp, label: 'Import project file', onSelect: () => input.current?.click() },
           { icon: Trash2, label: 'Delete project', danger: true, onSelect: () => void remove() },
         ]}
+      />
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={PROJECT_FILE}
+        onChange={(event) => {
+          const [file] = event.target.files ?? []
+          event.target.value = ''
+          if (file) void importClip(file)
+        }}
       />
     </header>
   )

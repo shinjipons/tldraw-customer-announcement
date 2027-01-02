@@ -8,6 +8,7 @@ import type { Effect } from './effects'
 import { FRAMES } from './exportClip'
 import { endStep, NO_HISTORY, record, rewrite, stepOf, type History, type Step } from './history'
 import { isSvg } from './logo'
+import { packProject, unpackProject } from './projectFile'
 import { changeOptions, DEFAULT_OPTIONS, restoreOptions, type Changes, type Options } from './options'
 
 export type Clip = Omit<db.Clip, 'options'> & { options: Options }
@@ -99,6 +100,10 @@ interface State {
   newClip: (customer: string) => void
   duplicateClip: () => Promise<void>
   openClip: (id: string) => void
+  /** The open project with its files, as one file. Nothing when that failed. */
+  packClip: () => Promise<Blob | undefined>
+  /** Adds the project from such a file, and opens it. */
+  importClip: (file: File) => Promise<void>
 }
 
 const emptyPhotos = () => Array<string | null>(MIN_PHOTOS).fill(null)
@@ -150,6 +155,7 @@ export const useStore = create<State>()((set, get) => {
   }
   /** An edit, which can be undone. */
   const change = (changes: Partial<Step>) => {
+    db.keepData()
     const { clip, history } = get()
     const next = record(history[clip.id] ?? NO_HISTORY, clip.id, stepOf(clip), stepOf({ ...clip, ...changes }))
     set({ history: { ...history, [clip.id]: next } })
@@ -302,6 +308,7 @@ export const useStore = create<State>()((set, get) => {
           await (isLogo ? prepareLogo(file) : preparePhoto(file))
           const stored: db.StoredFile = { id: crypto.randomUUID(), folder, kind: isLogo ? 'logo' : 'photo', name: file.name.replace(/\.\w+$/, ''), blob: file, addedAt: Date.now() }
           await db.saveFile(stored)
+          db.keepData()
           const asset = uploadedAsset(stored)
           added.push(asset)
           set({ assets: [...get().assets, asset], folder })
@@ -401,6 +408,41 @@ export const useStore = create<State>()((set, get) => {
     openClip: (id) => {
       const clip = get().clips.find((other) => other.id === id)
       if (clip) open(clip)
+    },
+
+    packClip: async () => {
+      const { clip, assets } = get()
+      try {
+        // Also the ones from other folders that it uses, such as a sample logo.
+        const used = (asset: Asset) => asset.id === clip.logo || clip.photos.includes(asset.id)
+        const files = assets.filter((asset) => asset.kind !== 'sound' && (used(asset) || (asset.folder === clip.folder && !asset.deletedAt)))
+        return packProject(clip, await Promise.all(files.map(async (asset) => ({ id: asset.id, kind: asset.kind as 'photo' | 'logo', name: asset.name, blob: await fileOf(asset) }))))
+      } catch (error) {
+        set({ error: `The project could not be exported. ${message(error)}` })
+      }
+    },
+    importClip: async (file) => {
+      try {
+        const { project, files } = await unpackProject(file)
+        // Opens every picture once, like an upload.
+        for (const { kind, name, blob } of files) await (kind === 'logo' ? prepareLogo(blob) : preparePhoto(new File([blob], name, { type: blob.type })))
+        const names = new Set(get().clips.map((clip) => clip.name))
+        let name = project.name
+        for (let i = 1; names.has(name); i++) name = `${project.name} copy${i > 1 ? ` ${i}` : ''}`
+        const within = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, value))
+        const blank = blankClip(project.customer)
+        const clip: Clip = {
+          ...blank, name, logo: project.logo, photos: project.photos, logoPart: project.logoPart,
+          logoSize: within(project.logoSize, LOGO_SIZE), logoShiftY: within(project.logoShiftY, LOGO_SHIFT), options: restoreOptions(project.options),
+        }
+        const stored = files.map((packed, i): db.StoredFile => ({ ...packed, folder: clip.folder, addedAt: Date.now() + i }))
+        await db.saveProject(clip, stored)
+        db.keepData()
+        set({ assets: [...get().assets, ...stored.map(uploadedAsset)], clips: [clip, ...get().clips] })
+        open(clip)
+      } catch (error) {
+        set({ error: `The project could not be imported. ${message(error)}` })
+      }
     },
   }
 })

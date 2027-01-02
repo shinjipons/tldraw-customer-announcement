@@ -54,7 +54,7 @@ export function exportName(customer: string, date = new Date()) {
   return `${day}_tldraw_${slug(customer)}`
 }
 
-function save(blob: Blob, name: string) {
+export function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
   Object.assign(document.createElement('a'), { href: url, download: name }).click()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
