@@ -59,18 +59,16 @@ function bandsAt(progress: number, k: number, { w, h }: Size): Band[] {
   })
 }
 
-/** How far the swipe of frame k is, from 0 to 1. It starts as soon as the frame is drawn, one frame after another. */
-export function swipeProgress(k: number, t: number) {
-  const start = swipeStart(k)
-  return ramp(t, start, start + T.fillLength, (n) => n)
-}
+/** When the swipe of frame k starts, in seconds. */
+export const swipeStart = (k: number) => Math.max(T.swipeStarts[k], T.drawStarts[k] + T.drawLengths[k])
 
-const swipeStart = (k: number) => Math.max(T.fillStart + k * T.fillStagger, T.drawStarts[k] + T.drawLengths[k])
+/** How far the swipe of frame k is, from 0 to 1. */
+export const swipeProgress = (k: number, t: number) => ramp(t, swipeStart(k), swipeStart(k) + T.swipeLength, (n) => n)
 
 /** When the first swipe starts and the last one ends, in seconds. */
 export const swipeTimes = (): [from: number, to: number] => {
-  const starts = T.drawStarts.map((_, k) => swipeStart(k))
-  return [Math.min(...starts), Math.max(...starts) + T.fillLength]
+  const starts = T.swipeStarts.map((_, k) => swipeStart(k))
+  return [Math.min(...starts), Math.max(...starts) + T.swipeLength]
 }
 
 /** The empty frame, where the swipe still has to come. It goes on top of the photo, so the photo itself needs no mask. */

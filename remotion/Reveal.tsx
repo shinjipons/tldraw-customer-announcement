@@ -22,7 +22,7 @@ import { Grid } from './Grid'
 import { Guides } from './Guides'
 import { LogoBoxes, OVERLAP } from './LogoBoxes'
 import { Opening } from './Opening'
-import { SwipeBlocks, SwipeCover, swipeProgress } from './PhotoSwipe'
+import { SwipeBlocks, SwipeCover, swipeProgress, swipeStart } from './PhotoSwipe'
 import { SHAPES, SHOTS } from './shots'
 import { ToolIcon } from './ToolIcon'
 import { Welcome } from './Welcome'
@@ -340,11 +340,12 @@ function Scene({ customer, username1, welcomeText, buildLogo, imageRounding, blu
         const { k, rect, z, radius, cover } = frame
         const progress = drawn(k, t, orbit)
         if (progress <= 0 || rect.h < 1) return null
-        const filled = progress === 1 && t >= T.fillStart + k * T.fillStagger
+        const swipes = swipePhotos && k < DRAWN
+        const filled = progress === 1 && t >= (swipes ? swipeStart(k) : T.fillStart + k * T.fillStagger)
         const borderRadius = radius * imageRounding
         const overlap = hasNeighbour(frame) ? OVERLAP : 0
         /** How far the blocks have swept the image in. The frames that are not drawn come out from behind the large one with their image in place. */
-        const swipe = swipePhotos && filled && k < DRAWN ? swipeProgress(k, t) : 1
+        const swipe = swipes && filled ? swipeProgress(k, t) : 1
         const size = { ...rect, w: rect.w * progress + overlap, h: rect.h * progress }
         const outline = { position: 'absolute', inset: 0, borderRadius, boxShadow: `inset 0 0 0 ${progress < 1 ? 3 : 2}px ${progress < 1 ? BLUE : INK}` } as const
         return (

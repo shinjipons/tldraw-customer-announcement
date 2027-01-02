@@ -30,6 +30,8 @@ interface OptionClip {
   x: number
   y: number
   width: number
+  /** Moves the centre to follow a photo: where x and y are, at some frames of the announcement. */
+  follow?: Record<number, [x: number, y: number]>
   settings: Partial<Settings>
   /** Thickens and darkens the dots, which are hard to see this small. */
   strongDots?: boolean
@@ -39,9 +41,15 @@ interface OptionClip {
 
 /** Named after the options. */
 const CLIPS: Record<string, OptionClip> = {
-  showFrameCursors: { from: 68, to: 112, speed: 0.45, x: 570, y: 790, width: 880, settings: { showFrameCursors: true } },
-  // The first frame, which moves the least while it fills.
-  swipePhotos: { from: 108, to: 131, speed: 0.22, x: 1665, y: 385, width: 560, settings: { swipePhotos: true, showFrameCursors: false } },
+  showFrameCursors: { from: 68, to: 110, speed: 0.45, x: 570, y: 790, width: 880, settings: { showFrameCursors: true } },
+  // Travels along with the third frame, which stays clear of the logo.
+  swipePhotos: {
+    from: 108, to: 147, speed: 0.32, x: 480, y: 820, width: 560, settings: { swipePhotos: true, showFrameCursors: false, blurBehindLargeImage: 0 },
+    follow: {
+      108: [480, 820], 114: [534, 820], 118: [585, 825], 122: [645, 830], 126: [720, 835], 130: [840, 835],
+      134: [1002, 835], 138: [1170, 830], 142: [1347, 810], 145: [1510, 765], 147: [1622, 715],
+    },
+  },
   turnTogether: { from: 252, to: 300, speed: 0.45, x: 960, y: 540, width: 1360, settings: { turnTogether: true, gridRipple: false } },
   gridRipple: { from: 288, to: 322, speed: 0.25, x: 960, y: 200, width: 440, settings: { gridRipple: true }, strongDots: true },
   showInkAndPen: { from: 40, to: 82, speed: 0.45, x: 985, y: 540, width: 1740, settings: { showInkAndPen: true, showFrameCursors: false } },
@@ -68,6 +76,9 @@ function Clip({ name }: { name: string }) {
   const clip = CLIPS[name]
   const frame = useCurrentFrame()
   const scale = SIZE.width / clip.width
+  const playing = Math.min(clip.to, Math.floor(clip.from + frame * clip.speed))
+  const path = Object.entries(clip.follow ?? {})
+  const [x, y] = path.length ? [0, 1].map((axis) => interpolate(playing, path.map(([at]) => Number(at)), path.map(([, point]) => point[axis]))) : [clip.x, clip.y]
   const back = interpolate(frame, [LENGTH - FADE, LENGTH], [0, 1], { extrapolateLeft: 'clamp' })
   const dots = interpolate(frame, [15, 40, LENGTH - 40, LENGTH - 15], [0, 1, 1, 0], { easing: Easing.inOut(Easing.quad), extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
   return (
@@ -86,11 +97,11 @@ function Clip({ name }: { name: string }) {
         </filter>
       </svg>
       <AbsoluteFill style={{ left: -EDGE, top: -EDGE, width: SIZE.width + 2 * EDGE, height: SIZE.height + 2 * EDGE, backgroundColor: CANVAS, overflow: 'hidden', filter: clip.strongDots ? 'url(#thicken)' : undefined }}>
-        <div style={{ position: 'absolute', width: W, height: H, transformOrigin: '0 0', transform: `translate(${EDGE + SIZE.width / 2 - clip.x * scale}px, ${EDGE + SIZE.height / 2 - clip.y * scale}px) scale(${scale})` }}>
+        <div style={{ position: 'absolute', width: W, height: H, transformOrigin: '0 0', transform: `translate(${EDGE + SIZE.width / 2 - x * scale}px, ${EDGE + SIZE.height / 2 - y * scale}px) scale(${scale})` }}>
           {/* The announcement measures itself by the size of its video. */}
           <Sequence width={W} height={H}>
-            <Picture clip={clip} frame={Math.min(clip.to, Math.floor(clip.from + frame * clip.speed))} />
-            {back > 0 && !clip.fadeGrid && <AbsoluteFill style={{ opacity: back }}><Picture clip={clip} frame={clip.from} /></AbsoluteFill>}
+            <Picture clip={clip} frame={playing} />
+            {back > 0 && !clip.fadeGrid && <AbsoluteFill style={{ opacity: back, left: x - clip.x, top: y - clip.y }}><Picture clip={clip} frame={clip.from} /></AbsoluteFill>}
             {clip.fadeGrid && <AbsoluteFill style={{ opacity: 1 - dots }}><Picture clip={clip} frame={clip.from} settings={{ grid: { ...DEFAULTS.grid, enabled: false } }} /></AbsoluteFill>}
           </Sequence>
         </div>
