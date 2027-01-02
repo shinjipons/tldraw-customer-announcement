@@ -7,7 +7,7 @@ import { readyPhoto } from './assets'
 import { cleanPart, customerFor, SMALLEST_PART } from './customer'
 import { FPS, stillOf } from './exportClip'
 import { endStep } from './history'
-import { newEllipses } from './newEllipse'
+import { giveNewEllipse } from './newEllipse'
 import { pictureOf } from './logoPicture'
 import { pictureOfShapes, shapesOf } from './logoShapes'
 import { changeOptions, optionsSchema, settingsFor, type Changes } from './options'
@@ -69,12 +69,6 @@ const describe = () => {
   const { clip, notes } = useStore.getState()
   const { name, customer, folder, logo, logoSize, logoPart, logoShiftY, photos, options } = clip
   return { projectName: name, customerName: customer, folder, logo, logoNotes: notes, logoSize, logoPart, logoShiftY, photos, options, readyToExport: missing(clip) ?? true }
-}
-
-/** An ellipse that fills the frame, unlike the one it has now and those of the other projects. */
-function giveNewEllipse() {
-  const { clips, setOptions } = useStore.getState()
-  setOptions({ ellipses: newEllipses(clips.map(({ options }) => options.ellipses)) })
 }
 
 /** How the logo sits next to tldraw now. */

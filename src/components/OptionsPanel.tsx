@@ -1,7 +1,8 @@
-import { Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
+import { Dices, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { SHOTS } from '../../remotion/shots'
 import { exportAll, SIZES, useExport } from '../lib/exportAll'
+import { giveNewEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryClicks, tryMarker } from '../lib/trySound'
@@ -101,13 +102,20 @@ function Fields() {
         </div>
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
-      <label title="Show the ellipse and its handles" className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
-        Ellipse controls
-        <span className="ml-auto flex items-center gap-2">
-          <Kbd>E</Kbd>
-          <input type="checkbox" aria-keyshortcuts="E" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
-        </span>
-      </label>
+      <div className="relative border-b border-neutral-200 font-medium">
+        <label title="Show the ellipse and its handles" className="flex h-10 items-center pr-4 pl-9 hover:bg-neutral-50">
+          Ellipse controls
+          <span className="ml-auto flex items-center gap-2">
+            <Kbd>E</Kbd>
+            <input type="checkbox" aria-keyshortcuts="E" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
+          </span>
+        </label>
+        {/* Next to the label instead of in it, so that it is not part of the checkbox. Shows the ellipse, because on many frames nothing else of it is in sight. */}
+        <IconButton icon={Dices} label="Randomize the ellipse" className="absolute top-1 right-16" onClick={() => {
+          giveNewEllipse()
+          useStore.setState({ handles: true })
+        }} />
+      </div>
       <Section title="Photos">
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />

@@ -2,6 +2,7 @@ import { landingTimes, reachOf, type Orbit } from '../../remotion/layout'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { ellipseFor, MAIN_SHAPES, type Ellipse, type Ellipses, type MainShape } from './ellipse'
 import { DEFAULT_OPTIONS, DEFAULTS } from './options'
+import { useStore } from './store'
 
 /** How far images may go past the edge of the frame, as a share of it. The usual ellipse does it a little too. */
 const PAST_EDGE = 0.02
@@ -89,7 +90,7 @@ const difference = (a: Ellipses, b: Ellipses) =>
   MAIN_SHAPES.reduce((sum, shape) => sum + Math.abs(a[shape].rotation - b[shape].rotation) / 20 + Math.abs(a[shape].radiusX - b[shape].radiusX) / 0.1 + Math.abs(a[shape].radiusY - b[shape].radiusY) / 0.1, 0) / MAIN_SHAPES.length + Math.abs(a['16:9'].depth - b['16:9'].depth)
 
 /** Ellipses that fill the frame in every shape, and look unlike the ones that other projects have. */
-export function newEllipses(others: Ellipses[]): Ellipses {
+function newEllipses(others: Ellipses[]): Ellipses {
   const choices: Ellipses[] = []
   const start = performance.now()
   for (let i = 0; i < 60 && choices.length < CHOICES && (!choices.length || performance.now() - start < PATIENCE); i++) {
@@ -98,4 +99,10 @@ export function newEllipses(others: Ellipses[]): Ellipses {
   }
   const distance = (choice: Ellipses) => Math.min(...[DEFAULT_OPTIONS.ellipses, ...others].map((other) => difference(choice, other)))
   return choices.sort((a, b) => distance(b) - distance(a))[0] ?? DEFAULT_OPTIONS.ellipses
+}
+
+/** An ellipse that fills the frame, unlike the one it has now and those of the other projects. */
+export function giveNewEllipse() {
+  const { clips, setOptions } = useStore.getState()
+  setOptions({ ellipses: newEllipses(clips.map(({ options }) => options.ellipses)) })
 }
