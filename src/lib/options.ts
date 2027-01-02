@@ -11,6 +11,7 @@ export const DEFAULTS = Root().props.defaultProps as ClipSettings
 /** What people and AI agents can change. Everything else stays as it was designed in Studio. */
 export const optionsSchema = revealSchema.pick({
   showFrameCursors: true,
+  swipePhotos: true,
   turnTogether: true,
   gridRipple: true,
   showInkAndPen: true,
@@ -28,6 +29,7 @@ export const optionsSchema = revealSchema.pick({
   markerFilter: true,
   stackClicks: true,
   motionBlur: true,
+  posesPerSecond: true,
 }).extend({
   /** Every main shape has its own ellipse, all with the same depth. The other shapes blend between them: see ellipse.ts. */
   ellipses: z.object({ '16:9': ellipseSchema, '1:1': ellipseSchema, '9:16': ellipseSchema }),

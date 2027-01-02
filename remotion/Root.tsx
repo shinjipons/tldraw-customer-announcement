@@ -18,6 +18,7 @@ export function Root() {
       calculateMetadata={({ props }) => ({ width: SHOTS[props.shape].w, height: SHOTS[props.shape].h })}
       defaultProps={{
         showFrameCursors: true,
+        swipePhotos: true,
         turnTogether: true,
         gridRipple: true,
         showInkAndPen: false,

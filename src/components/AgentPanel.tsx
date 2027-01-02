@@ -17,7 +17,7 @@ export function AgentPanel() {
     <>
       <Toggle
         label="Connect to Claude"
-        hint={status === 'off' ? 'Turn this on to get a code. Give the code to Claude, and you can edit this clip by chatting.' : undefined}
+        hint={status === 'off' ? 'Get a code to edit this clip by chatting.' : undefined}
         checked={status !== 'off'}
         onChange={(on) => (on ? connectAgent() : disconnectAgent())}
       />
@@ -26,9 +26,9 @@ export function AgentPanel() {
         {status === 'starting' && <p className="text-neutral-500">Getting a code…</p>}
         {shown && (
           <>
-            <p>Paste this code into a chat with Claude:</p>
+            <p>Paste this code into a Claude chat:</p>
             <Copyable label="Copy a message with the code" copy={`Edit my customer announcement. The code is ${shown}.`}>
-              <span className="font-mono text-base font-medium tracking-wider">{shown}</span>
+              <span className="font-mono font-medium tracking-wider">{shown}</span>
             </Copyable>
             <p className="flex items-center gap-1 text-neutral-500"><Dot className="animate-pulse bg-amber-500 motion-reduce:animate-none" />Waiting for Claude</p>
           </>
@@ -44,7 +44,6 @@ export function AgentPanel() {
         )}
       </div>
       <SetUp />
-      <p className="pl-5 text-xs text-neutral-500">Claude cannot see your computer, and it cannot delete or export anything. While connected, the clip’s settings and pictures of it pass through this app’s server, which deletes them within minutes.</p>
     </>
   )
 }
@@ -54,8 +53,8 @@ function SetUp() {
   const [open] = useState(() => !wasSetUp())
   return (
     <details open={open} className="group/setup pl-5">
-      <summary className="flex h-6 list-none items-center gap-1 text-neutral-600 hover:text-neutral-900">
-        <ChevronRight size={14} className="-ml-1 text-neutral-400 transition-transform group-open/setup:rotate-90" /> First time? Add this app to Claude
+      <summary className="flex h-6 list-none items-center gap-1">
+        <ChevronRight size={14} className="-ml-1 text-neutral-400 transition-transform group-open/setup:rotate-90" /> Setup instructions
       </summary>
       <div className="flex flex-col gap-2 pt-1">
         <ol className="flex list-decimal flex-col gap-1 pl-4 text-neutral-600">
@@ -66,9 +65,7 @@ function SetUp() {
         <ol start={3} className="list-decimal pl-4 text-neutral-600">
           <li>Turn on <strong className="font-medium">Connect to Claude</strong> above, and paste the code into a chat.</li>
         </ol>
-        <p className="text-xs text-neutral-500">
-          {isLocal ? 'This is an address on your computer, which only Claude Code can reach. For the Claude app, use the online version of this page.' : 'You do this once. In a Team or Enterprise plan, an owner adds it for everyone. Other AI apps that support MCP connectors work too.'}
-        </p>
+        {!isLocal && <p className="text-xs text-neutral-500">You only do this once. On a Team or Enterprise plan, an owner does it.</p>}
       </div>
     </details>
   )

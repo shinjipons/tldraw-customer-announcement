@@ -27,6 +27,12 @@ export const T = {
   tipLength: 0.6,
   fillStart: 1.83,
   fillStagger: 0.05,
+  /**
+   * With swipePhotos on, blocks of colour sweep each photo into its frame instead: one start for each drawn frame, and how long each takes.
+   * The second frame goes first, because it has to be done before welcomeStart. None can start before its frame is drawn.
+   */
+  swipeStarts: [1.94, 1.74, 1.84],
+  swipeLength: 0.6,
 
   /** One frame swings in front of tldraw, hides it, shows the welcome message, and swings back while the first image leaves for the row. */
   coverIn: 2.2,
@@ -63,7 +69,7 @@ export const T = {
   /** Each frame takes the shape of its place in the row over this long, up to its landing. */
   shapeLength: 0.2,
 
-  /** The images turn like 3D boxes, from left to right, and show the customer logo on their next side. The first is barely turning when the last image lands, on frame 259. */
+  /** The images turn like 3D boxes, or are swept away with swipePhotos on, from left to right, and show the customer logo on their next side. The first is barely turning when the last image lands, on frame 259. */
   turnStart: 4.23,
   /** From the first box starting to turn to the last one starting. */
   turnSpread: 0.36,

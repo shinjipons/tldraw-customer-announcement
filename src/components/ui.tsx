@@ -120,7 +120,7 @@ export function Segments<T extends string | null>({ label, value, options, onCha
   return (
     <div role="group" aria-label={label} className="flex gap-0.5 rounded-lg bg-neutral-200 p-0.5">
       {options.map((option) => (
-        <button key={option.value} type="button" title={option.title} aria-pressed={option.value === value} onClick={() => onChange(option.value)} className="h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-white aria-pressed:text-neutral-900 aria-pressed:shadow-xs">
+        <button key={option.value} type="button" title={option.title} aria-pressed={option.value === value} onClick={() => onChange(option.value)} className="h-7 rounded-md px-2.5 text-neutral-600 tabular-nums hover:text-neutral-900 aria-pressed:bg-blue-600 aria-pressed:text-white">
           {option.label}
         </button>
       ))}
