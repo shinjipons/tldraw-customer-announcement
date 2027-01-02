@@ -49,6 +49,11 @@ const db = openDB<Schema>('customer-announcements', 1, {
 
 export const allClips = async () => (await (await db).getAll('clips')).sort((a, b) => b.updatedAt - a.updatedAt)
 export const saveClip = async (clip: Clip) => void (await (await db).put('clips', clip))
+/** Saves a project with its files: all of it, or nothing when there is no room. */
+export async function saveProject(clip: Clip, files: StoredFile[]) {
+  const change = (await db).transaction(['clips', 'files'], 'readwrite')
+  await Promise.all([change.objectStore('clips').put(clip), ...files.map((file) => change.objectStore('files').put(file)), change.done])
+}
 export const removeClip = async (id: string) => (await db).delete('clips', id)
 export const allFiles = async () => (await (await db).getAll('files')).sort((a, b) => a.addedAt - b.addedAt)
 export const saveFile = async (file: StoredFile) => void (await (await db).put('files', file))
@@ -60,3 +65,12 @@ export async function markFile(id: string, deletedAt?: number) {
   await change.done
 }
 export const removeFile = async (id: string) => (await db).delete('files', id)
+
+let asked = false
+/** Asks the browser not to delete what is saved here when the disk fills up. Firefox shows a question, so this waits until there is work to keep. */
+export function keepData() {
+  if (asked) return
+  asked = true
+  // Browsers only have this over HTTPS or on localhost. They may say no, and then everything still works.
+  void navigator.storage?.persist?.().catch(() => {})
+}
