@@ -95,7 +95,7 @@ function Fields() {
           {check('turnTogether', 'Reveal logo at once')}
           <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
           {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}
-          {check('showInkAndPen', 'Show ink and pen')}
+          {check('showInkAndPen', 'Show ink')}
           {check('buildLogo', 'Build the tldraw logo')}
           <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
@@ -112,7 +112,7 @@ function Fields() {
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
       </Section>
-      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink and pen” under Effects to see these.'}>
+      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink” under Effects to see these.'}>
         <Slider label="Thinnest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
