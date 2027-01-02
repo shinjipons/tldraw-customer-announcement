@@ -11,6 +11,7 @@ export const DEFAULTS = Root().props.defaultProps as ClipSettings
 /** What people and AI agents can change. Everything else stays as it was designed in Studio. */
 export const optionsSchema = revealSchema.pick({
   showFrameCursors: true,
+  swipePhotos: true,
   turnTogether: true,
   gridRipple: true,
   showInkAndPen: true,

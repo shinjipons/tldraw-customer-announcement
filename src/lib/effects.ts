@@ -1,11 +1,12 @@
 import { RIPPLE } from '../../remotion/Grid'
+import { swipeTimes } from '../../remotion/PhotoSwipe'
 import { DURATION, T } from '../../remotion/timeline'
 import { turnTimes } from '../../remotion/layout'
 import { SHOTS, type Shape } from '../../remotion/shots'
 import type { Options } from './options'
 
 /** What the timeline can show the moments of: the options under Effects, by the names of their clips, and what is under Photos, Ink and Sounds. */
-export type Effect = 'showFrameCursors' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink' | 'markerFilter' | 'stackClicks'
+export type Effect = 'showFrameCursors' | 'swipePhotos' | 'turnTogether' | 'grid' | 'gridRipple' | 'showInkAndPen' | 'buildLogo' | 'hands' | 'imageRounding' | 'blurBehindLargeImage' | 'ink' | 'markerFilter' | 'stackClicks'
 
 /** Opening.tsx has the last letter of tldraw in place on this frame, at 60 a second. */
 const LOGO_BUILT = 52 / 60
@@ -20,6 +21,8 @@ export function timesOf(effect: Effect, { turnTogether }: Options, shape: Shape)
     // From the first cursor coming in, 0.42 seconds before it draws, to the last one leaving, 0.06 seconds after it is done.
     case 'showFrameCursors':
       return [[Math.min(...T.drawStarts) - 0.42, Math.max(...T.drawStarts.map((start, k) => start + T.drawLengths[k])) + 0.06 + T.cursorsOut]]
+    case 'swipePhotos':
+      return [swipeTimes()]
     case 'turnTogether':
       return [[T.turnTogetherStart, T.turnTogetherStart + T.turnLength]]
     case 'grid':

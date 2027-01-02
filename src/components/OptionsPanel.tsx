@@ -82,6 +82,7 @@ function Fields() {
       <Section title="Effects">
         <div className="grid grid-cols-2 gap-x-2 gap-y-3">
           {check('showFrameCursors', 'Show frame cursors')}
+          {check('swipePhotos', 'Swipe photos in')}
           {check('turnTogether', 'Turn photos together')}
           <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
           {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}

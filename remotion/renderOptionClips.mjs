@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const NAMES = ['showFrameCursors', 'turnTogether', 'gridRipple', 'showInkAndPen', 'buildLogo', 'grid', 'hands']
+const NAMES = ['showFrameCursors', 'swipePhotos', 'turnTogether', 'gridRipple', 'showInkAndPen', 'buildLogo', 'grid', 'hands']
 const names = process.argv.length > 2 ? process.argv.slice(2) : NAMES
 const remotion = (...args) => execFileSync(process.execPath, ['node_modules/@remotion/cli/remotion-cli.js', ...args, '--log=error'], { stdio: 'inherit' })
 

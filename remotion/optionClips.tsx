@@ -40,6 +40,8 @@ interface OptionClip {
 /** Named after the options. */
 const CLIPS: Record<string, OptionClip> = {
   showFrameCursors: { from: 68, to: 112, speed: 0.45, x: 570, y: 790, width: 880, settings: { showFrameCursors: true } },
+  // The first frame, which moves the least while it fills.
+  swipePhotos: { from: 108, to: 131, speed: 0.22, x: 1665, y: 385, width: 560, settings: { swipePhotos: true, showFrameCursors: false } },
   turnTogether: { from: 252, to: 300, speed: 0.45, x: 960, y: 540, width: 1360, settings: { turnTogether: true, gridRipple: false } },
   gridRipple: { from: 288, to: 322, speed: 0.25, x: 960, y: 200, width: 440, settings: { gridRipple: true }, strongDots: true },
   showInkAndPen: { from: 40, to: 82, speed: 0.45, x: 985, y: 540, width: 1740, settings: { showInkAndPen: true, showFrameCursors: false } },

@@ -27,6 +27,8 @@ export const T = {
   tipLength: 0.6,
   fillStart: 1.83,
   fillStagger: 0.05,
+  /** With swipePhotos on, blocks of colour sweep each photo into its frame over this long. The large frame is ready just before coverIn. */
+  fillLength: 0.3,
 
   /** One frame swings in front of tldraw, hides it, shows the welcome message, and swings back while the first image leaves for the row. */
   coverIn: 2.2,
