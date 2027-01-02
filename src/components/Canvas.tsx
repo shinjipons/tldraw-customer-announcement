@@ -1,5 +1,5 @@
 import { Player, Thumbnail, type PlayerRef } from '@remotion/player'
-import { Blend, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
+import { Blend, ChevronDown, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, Repeat, SkipBack, Volume2, VolumeX } from 'lucide-react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Reveal, Sounds } from '../../remotion/Reveal'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
@@ -41,21 +41,15 @@ const fullScale = (shape: Shape) => (shape === '1.91:1' ? 1200 / SHOTS[shape].w 
 /** How far this tab was scrolled before a reload, as "left,top". */
 const SCROLL = 'scroll'
 
-/** Remembers whether the interpolated shapes are open. */
-const INTERPOLATED = 'interpolated-shapes'
+/** Takes the focus off a menu, so that the keys for playing work again. Not right away, because its list gives the focus back as it closes. */
+const leave = (menu: HTMLSelectElement) => void setTimeout(() => menu.blur())
 
-/** Chooses the shape to show. The three with an ellipse of their own are always there, and the others open next to them. */
+/** Chooses the shape to show. The three with an ellipse of their own are always there, and the others are in a menu next to them. */
 function ShapeBar() {
   const solo = useStore((s) => s.solo)
-  const [open, setOpen] = useState(() => localStorage.getItem(INTERPOLATED) === 'open')
-  /** The interpolated shape that shows while its button is hidden. */
-  const hidden = !open && solo && !isMain(solo) ? solo : null
-  const toggle = () => {
-    localStorage.setItem(INTERPOLATED, open ? 'closed' : 'open')
-    setOpen(!open)
-  }
+  const other = solo && !isMain(solo) ? solo : ''
   return (
-    // The first group stays in the middle when the second one opens, as long as there is room. In a narrow window they stack.
+    // The first group stays in the middle when the menu shows a shape, as long as there is room. In a narrow window they stack.
     <div className="@container mt-4">
       <div className="flex flex-col items-center gap-3 px-4 @min-[34rem]:grid @min-[34rem]:grid-cols-[1fr_auto_1fr]">
         <span className="hidden @min-[34rem]:block" />
@@ -65,19 +59,23 @@ function ShapeBar() {
           options={[{ value: null, label: 'All', title: 'Show 16:9, 1:1 and 9:16' }, ...TOGETHER.map(option)]}
           onChange={show}
         />
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-expanded={open}
-            title="These shapes have no ellipse of their own. Theirs is interpolated from 16:9, 1:1 and 9:16."
-            onClick={toggle}
-            className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-neutral-400 hover:bg-white/10 hover:text-white aria-expanded:text-neutral-100"
+        <div className="relative justify-self-center text-neutral-400 hover:text-white has-[option:checked:not([value=''])]:text-neutral-100 @min-[34rem]:justify-self-start">
+          <Blend size={14} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2" />
+          <select
+            aria-label="Other shapes"
+            title="Other shapes. They have no ellipse of their own: theirs is interpolated from 16:9, 1:1 and 9:16."
+            className="h-8 min-w-13 rounded-lg bg-transparent bg-none! pr-7! pl-7 font-medium tabular-nums hover:bg-white/10"
+            value={other}
+            onChange={(event) => {
+              show(event.target.value as Shape)
+              leave(event.target)
+            }}
           >
-            <Blend size={14} /> Interpolated
-            {hidden && <span className="font-medium text-neutral-100 tabular-nums">{hidden}</span>}
-            <ChevronRight size={14} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-          </button>
-          {open && <Segments label="Interpolated shapes to show" value={solo} options={SHAPES.filter((shape) => !isMain(shape)).map(option)} onChange={show} />}
+            {/* What the menu shows while none of its shapes is chosen. */}
+            <option value="" hidden />
+            {SHAPES.filter((shape) => !isMain(shape)).map((shape) => <option key={shape} value={shape} title={option(shape).title}>{shape}</option>)}
+          </select>
+          <ChevronDown size={14} className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2" />
         </div>
       </div>
     </div>
@@ -231,8 +229,7 @@ function Zoom({ fit }: { fit: number | null }) {
       value={zoom}
       onChange={(event) => {
         useStore.setState({ zoom: event.target.value as typeof zoom })
-        // So that the keys for playing work again.
-        event.target.blur()
+        leave(event.target)
       }}
     >
       <option value="fit">{fit === null ? 'Fit' : `Fit (${Math.round(fit * 100)}%)`}</option>

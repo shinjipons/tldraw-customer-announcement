@@ -34,6 +34,8 @@ interface Handle {
 
 const COLOR = '#ff7556'
 const TRACK = 220
+/** How large the handles are drawn. The area to grab them by stays the same. */
+const DRAWN = 0.8
 
 /**
  * Handles for the ellipse, drawn over the preview. `onDrag` gets the new values while a handle moves,
@@ -210,7 +212,7 @@ export function EllipseHandles({ orbit, onDrag, onDrop }: { orbit: Orbit; onDrag
         <g key={name} data-handle={name} transform={`translate(${at.x} ${at.y}) scale(${size})`} strokeWidth={3} style={{ pointerEvents: 'all' }}>
           {/* A larger area to grab than what is drawn. */}
           <circle r={26} fill="transparent" stroke="none" />
-          {shape}
+          <g transform={`scale(${DRAWN})`}>{shape}</g>
         </g>
       ))}
 

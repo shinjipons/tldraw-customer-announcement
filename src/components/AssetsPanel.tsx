@@ -296,7 +296,8 @@ function Grid() {
         )}
         <FileInput ref={input} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {/* The space at the top keeps the outlines of the first row from being cut off. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4">
         {assets.length === 0 && (
           <p className="rounded-lg border border-dashed border-neutral-300 px-4 py-6 text-center text-neutral-500">
             {own ? 'Upload the customer’s logo as an SVG, and at least four photos. You can also drop them here.' : 'This folder is empty.'}
