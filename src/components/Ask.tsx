@@ -7,6 +7,8 @@ interface Question {
   text?: string
   /** What the main button says. */
   action: string
+  /** What the other button says, when "Cancel" could be misread. */
+  keep?: string
   danger?: boolean
   /** Asks for a line of text, and starts with this value. */
   input?: { label: string; value: string }
@@ -34,7 +36,7 @@ export function Ask() {
   return question && <Dialog key={question.title} {...question} />
 }
 
-function Dialog({ title, text, action, danger, input }: Question) {
+function Dialog({ title, text, action, keep = 'Cancel', danger, input }: Question) {
   const dialog = useRef<HTMLDialogElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const [value, setValue] = useState(input?.value ?? '')
@@ -71,8 +73,8 @@ function Dialog({ title, text, action, danger, input }: Question) {
         {text && <p className="text-neutral-600">{text}</p>}
         {input && <TextField label={input.label} value={value} onChange={setValue} />}
         <div className="mt-2 flex justify-end gap-2">
-          <button ref={cancel} type="button" onClick={() => answer(null)} className="h-9 rounded-md border border-neutral-200 px-3.5 font-medium hover:bg-neutral-50">Cancel</button>
-          <button type="submit" disabled={empty} className={`h-9 rounded-md px-3.5 font-medium disabled:opacity-40 ${danger ? 'bg-red-400 text-white hover:bg-red-500' : 'bg-neutral-900 text-white hover:bg-neutral-700'}`}>{action}</button>
+          <button ref={cancel} type="button" onClick={() => answer(null)} className="h-9 rounded-md border border-neutral-200 px-3.5 font-medium hover:bg-neutral-50">{keep}</button>
+          <button type="submit" disabled={empty} className={`h-9 rounded-md px-3.5 font-medium disabled:opacity-40 ${danger ? 'bg-red-500 text-white hover:bg-red-600' : 'bg-neutral-900 text-white hover:bg-neutral-700'}`}>{action}</button>
         </div>
       </form>
     </dialog>

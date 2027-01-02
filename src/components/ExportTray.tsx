@@ -1,9 +1,16 @@
 import { Check } from 'lucide-react'
 import { closeExport, useExport } from '../lib/exportAll'
+import { ask } from './Ask'
 
 const TITLES = { busy: 'Exporting…', done: 'Downloaded', failed: 'The export stopped' }
 
 /** Slides down from the top of the window during an export, and stays until it is closed. */
+async function cancel() {
+  const sure = await ask({ title: 'Cancel the export?', text: 'Nothing will be downloaded.', action: 'Cancel export', keep: 'Keep exporting', danger: true })
+  // It can finish while the question is open. Then the tray stays, to say that it was downloaded.
+  if (sure && useExport.getState().status === 'busy') closeExport()
+}
+
 export function ExportTray() {
   const { open, status, rows, error } = useExport()
   return (
@@ -33,7 +40,7 @@ export function ExportTray() {
       )}
       <footer className="mt-3 flex h-8 items-center justify-between">
         <h2 role="status" className="font-medium">{TITLES[status]}</h2>
-        <button type="button" onClick={closeExport} className={`h-8 rounded-md border px-3 font-medium ${status === 'busy' ? 'border-transparent bg-yellow-300 text-black hover:bg-yellow-400' : 'border-neutral-700 hover:bg-neutral-800'}`}>{status === 'busy' ? 'Cancel' : 'Close'}</button>
+        <button type="button" onClick={status === 'busy' ? cancel : closeExport} className={`h-8 rounded-md px-3 font-medium text-black ${status === 'busy' ? 'bg-red-500 hover:bg-red-600' : 'bg-yellow-300 hover:bg-yellow-400'}`}>{status === 'busy' ? 'Cancel' : 'Close'}</button>
       </footer>
     </section>
   )
