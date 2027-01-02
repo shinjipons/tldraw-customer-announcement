@@ -86,6 +86,11 @@ export function Menu({ label, items }: { label: string; items: { icon: LucideIco
   )
 }
 
+/** Shows which key does the same. Screen readers hear it from `aria-keyshortcuts` on the control instead. */
+export function Kbd({ children }: { children: string }) {
+  return <kbd aria-hidden className="grid h-5 min-w-5 place-items-center rounded border border-neutral-200 bg-neutral-50 px-1 font-sans text-[11px] font-medium text-neutral-500">{children}</kbd>
+}
+
 /** Opens and closes. The browser remembers which, by its title. */
 export function Section({ title, open = false, danger = false, needs, toggle, children }: {
   title: string
@@ -95,7 +100,7 @@ export function Section({ title, open = false, danger = false, needs, toggle, ch
   /** Says what has to be on for this section to change anything. Until then it is faded, and what is in it should be disabled. */
   needs?: string
   /** A checkbox on the right of the title, which works without opening the section. */
-  toggle?: { label: string; checked: boolean; onChange: (checked: boolean) => void }
+  toggle?: { label: string; shortcut: string; checked: boolean; onChange: (checked: boolean) => void }
   children: ReactNode
 }) {
   const key = `section-${title}`
@@ -105,7 +110,12 @@ export function Section({ title, open = false, danger = false, needs, toggle, ch
       <summary className="flex h-10 list-none items-center gap-1.5 px-4 font-medium hover:bg-neutral-50">
         <ChevronRight size={14} className="text-neutral-400 transition-transform group-open:rotate-90" />
         <span className={`transition-opacity ${danger ? 'text-red-700' : ''} ${needs ? 'opacity-50' : ''}`}>{title}</span>
-        {toggle && <input type="checkbox" className="ml-auto" aria-label={toggle.label} title={toggle.label} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} />}
+        {toggle && (
+          <span className="ml-auto flex items-center gap-2">
+            <Kbd>{toggle.shortcut}</Kbd>
+            <input type="checkbox" aria-label={toggle.label} title={toggle.label} aria-keyshortcuts={toggle.shortcut} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} />
+          </span>
+        )}
       </summary>
       <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
         {needs && <p className="px-2.5 text-xs text-neutral-500">{needs}</p>}
