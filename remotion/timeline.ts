@@ -42,12 +42,12 @@ export const T = {
   coverHoldEnd: 3.4,
   coverOut: 3.65,
 
-  /** The letters of the message rise into place one after another. */
+  /** The letters of the message snap into place one after another, as fast as those of the logo in Opening.tsx. */
   welcomeStart: 2.35,
   welcomeStagger: 0.05,
   /** The last letter starts no later than this after the first. */
   welcomeSpread: 0.35,
-  welcomeLength: 0.3,
+  welcomeLength: 10 / 60,
 
   /** Any other frames burst out from behind it while it is at full size. */
   spawnStart: 2.57,
