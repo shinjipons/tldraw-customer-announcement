@@ -123,7 +123,7 @@ function Fields() {
       </Section>
       <Section title="Edit with Claude"><AgentPanel /></Section>
       <Section title="Danger zone" danger>
-        <Check label="Motion blur" hint="Export only, and much slower." checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
+        <Check label="Motion blur" hint="18x longer to export" checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
         <Check label="12 fps look" hint="Moves in steps, like stop motion." checked={o.posesPerSecond === CHOPPY} onChange={(on) => setOptions({ posesPerSecond: on ? CHOPPY : DEFAULTS.posesPerSecond })} />
         <Slider label="Photo changes per second" hint="Fast flashing can trigger seizures." value={o.flipRate} min={0} max={12} step={1} onChange={(flipRate) => setOptions({ flipRate })} />
       </Section>
