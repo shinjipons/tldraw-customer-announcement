@@ -6,7 +6,7 @@ import { prepareEllipses, randomizeEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryClicks, tryMarker, tryPad } from '../lib/trySound'
-import { AgentPanel } from './AgentPanel'
+import { AgentPanel, AgentStatus } from './AgentPanel'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
@@ -146,7 +146,7 @@ function Fields() {
         {guide('instagram', 'Instagram safe zones', 'Only shows on 9:16.')}
         <p className="text-xs text-neutral-500">Only on this canvas, never in the export.</p>
       </Section>
-      <Section title="Edit with Claude"><AgentPanel /></Section>
+      <Section title="Edit with Claude" status={<AgentStatus />}><AgentPanel /></Section>
       <Section title="Danger zone" danger>
         <Check label="Motion blur" hint="18x longer to export" checked={o.motionBlur.enabled} onChange={(enabled) => setOptions({ motionBlur: { enabled } })} />
         <Check label="12 fps look" hint="Moves in steps, like stop motion." checked={o.posesPerSecond === CHOPPY} onChange={(on) => setOptions({ posesPerSecond: on ? CHOPPY : DEFAULTS.posesPerSecond })} />
