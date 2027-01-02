@@ -4,13 +4,13 @@ import { SHOTS } from '../../remotion/shots'
 import { exportAll, SIZES, useExport } from '../lib/exportAll'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
-import { tryMarker } from '../lib/tryMarker'
+import { tryClicks, tryMarker } from '../lib/trySound'
 import { AgentPanel } from './AgentPanel'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
-import { Check, IconButton, Kbd, Section, Select, TextField } from './ui'
+import { Check, IconButton, Kbd, Section, TextField } from './ui'
 
 export function OptionsPanel() {
   return (
@@ -50,6 +50,12 @@ const MARKERS = [
   { filter: '7 kHz', name: 'Bright' },
   { filter: '4 kHz', name: 'Soft' },
   { filter: '2.5 kHz', name: 'Muffled' },
+] as const
+
+/** The sounds of the photos as they land in the row. */
+const LANDINGS = [
+  { clicks: 'vault dial', name: 'Vault dial' },
+  { clicks: 'soft keys', name: 'Soft keys' },
 ] as const
 
 /** Poses per second with the 12 fps look on. */
@@ -114,7 +120,10 @@ function Fields() {
           setOptions({ markerFilter: MARKERS[place].filter })
           void tryMarker(MARKERS[place].filter)
         }} />
-        <Select label="Photos landing" effect="stackClicks" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
+        <Slider label="Photos landing" effect="stackClicks" names={LANDINGS.map(({ name }) => name)} value={LANDINGS.findIndex(({ clicks }) => clicks === o.stackClicks)} min={0} max={LANDINGS.length - 1} step={1} onChange={(place) => {
+          setOptions({ stackClicks: LANDINGS[place].clicks })
+          void tryClicks(LANDINGS[place].clicks)
+        }} />
       </Section>
       <Section title="Guides" toggle={{ label: 'Show guides', shortcut: 'G', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
         {guide('centre', 'Centre')}
