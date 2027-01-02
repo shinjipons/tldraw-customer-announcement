@@ -2,7 +2,7 @@ import { Dices, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { SHOTS } from '../../remotion/shots'
 import { exportAll, SIZES, useExport } from '../lib/exportAll'
-import { giveNewEllipse } from '../lib/newEllipse'
+import { randomizeEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryClicks, tryMarker } from '../lib/trySound'
@@ -11,7 +11,7 @@ import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
-import { Check, IconButton, Kbd, Section, TextField } from './ui'
+import { Check, IconButton, Section, TextField } from './ui'
 import { useSweep } from './useSweep'
 
 export function OptionsPanel() {
@@ -101,21 +101,13 @@ function Fields() {
           <ClipCheck label="Hand over photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
       </Section>
-      {/* Looks like the sections, but has nothing to open. */}
-      <div className="relative border-b border-neutral-200 font-medium">
-        <label title="Show the ellipse and its handles" className="flex h-10 items-center pr-4 pl-9 hover:bg-neutral-50">
-          Ellipse controls
-          <span className="ml-auto flex items-center gap-2">
-            <Kbd>E</Kbd>
-            <input type="checkbox" aria-keyshortcuts="E" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
-          </span>
-        </label>
-        {/* Next to the label instead of in it, so that it is not part of the checkbox. Shows the ellipse, because on many frames nothing else of it is in sight. */}
-        <IconButton icon={Dices} label="Randomize the ellipse" className="absolute top-1 right-16" onClick={() => {
-          giveNewEllipse()
+      <Section title="Ellipse controls" toggle={{ label: 'Show the ellipse and its handles', shortcut: 'E', checked: handles, onChange: (on) => useStore.setState({ handles: on }) }}>
+        {/* Shows the ellipse too, because on many frames nothing else of it is in sight. */}
+        <button type="button" onClick={() => {
+          randomizeEllipse()
           useStore.setState({ handles: true })
-        }} />
-      </div>
+        }} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50"><Dices size={14} /> Randomize ellipse</button>
+      </Section>
       <Section title="Photos">
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />

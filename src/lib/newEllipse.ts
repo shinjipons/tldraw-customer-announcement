@@ -101,8 +101,25 @@ function newEllipses(others: Ellipses[]): Ellipses {
   return choices.sort((a, b) => distance(b) - distance(a))[0] ?? DEFAULT_OPTIONS.ellipses
 }
 
+/** The first ellipses that fill the frame in every shape and look clearly different from these. Much faster, for a button that is pressed again and again. */
+function otherEllipses(now: Ellipses): Ellipses {
+  let best = now
+  const start = performance.now()
+  while (difference(best, now) < 1 && performance.now() - start < PATIENCE) {
+    const found = tryAll()
+    if (found && difference(found, now) > difference(best, now)) best = found
+  }
+  return best
+}
+
 /** An ellipse that fills the frame, unlike the one it has now and those of the other projects. */
 export function giveNewEllipse() {
   const { clips, setOptions } = useStore.getState()
   setOptions({ ellipses: newEllipses(clips.map(({ options }) => options.ellipses)) })
+}
+
+/** An ellipse that fills the frame, unlike the one it has now. */
+export function randomizeEllipse() {
+  const { clip, setOptions } = useStore.getState()
+  setOptions({ ellipses: otherEllipses(clip.options.ellipses) })
 }

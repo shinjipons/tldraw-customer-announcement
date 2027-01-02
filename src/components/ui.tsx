@@ -85,7 +85,7 @@ export function Menu({ label, items }: { label: string; items: { icon: LucideIco
 }
 
 /** Shows which key does the same. Screen readers hear it from `aria-keyshortcuts` on the control instead. */
-export function Kbd({ children }: { children: string }) {
+function Kbd({ children }: { children: string }) {
   return <kbd aria-hidden className="grid h-5 min-w-5 place-items-center rounded border border-neutral-200 bg-neutral-50 px-1 font-sans text-[11px] font-medium text-neutral-500">{children}</kbd>
 }
 
