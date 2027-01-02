@@ -11,6 +11,7 @@ import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
 import { Check, IconButton, Kbd, Section, TextField } from './ui'
+import { useSweep } from './useSweep'
 
 export function OptionsPanel() {
   return (
@@ -94,7 +95,7 @@ function Fields() {
           {check('turnTogether', 'Reveal logo at once')}
           <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
           {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}
-          {check('showInkAndPen', 'Show ink and pen')}
+          {check('showInkAndPen', 'Show ink')}
           {check('buildLogo', 'Build the tldraw logo')}
           <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
@@ -111,7 +112,7 @@ function Fields() {
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
       </Section>
-      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink and pen” under Effects to see these.'}>
+      <Section title="Ink" needs={o.showInkAndPen ? undefined : 'Turn on “Show ink” under Effects first.'}>
         <Slider label="Thinnest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.minWidth} min={1} max={40} step={0.5} unit=" px" onChange={(minWidth) => setOptions({ ink: { minWidth } })} />
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
@@ -148,17 +149,20 @@ function Export() {
   const busy = useExport((s) => s.open && s.status === 'busy')
   const problem = useStore((s) => missing(s.clip))
   const supported = 'VideoEncoder' in window
+  const choose = (id: string, on: boolean) => setChosen((now) => (on ? [...now.filter((other) => other !== id), id] : now.filter((other) => other !== id)))
+  // The sizes, and then the audio.
+  const sweep = useSweep((place, on) => (SIZES[place] ? choose(SIZES[place].id, on) : setSound(on)))
 
   return (
     <section aria-label="Export" className="shrink-0 border-t border-neutral-200">
       <Section title="Export" open>
-        <fieldset aria-label="Sizes to export" disabled={busy} className="flex min-w-0 flex-col">
+        <fieldset aria-label="Sizes to export" disabled={busy} className="flex min-w-0 flex-col" {...sweep}>
           {SIZES.map(({ id, shape, width, height, use }) => {
             const on = chosen.includes(id)
             const long = Math.max(width, height)
             return (
               <label key={id} title={`${width} × ${height}`} className="-mx-2 flex h-7 cursor-pointer items-center gap-2 rounded-md pr-2 pl-7 hover:bg-neutral-50">
-                <input type="checkbox" checked={on} onChange={() => setChosen(on ? chosen.filter((other) => other !== id) : [...chosen, id])} />
+                <input type="checkbox" checked={on} onChange={(event) => choose(id, event.target.checked)} />
                 <span aria-hidden className="grid size-5 shrink-0 place-items-center"><span className="rounded-[2px] border-[1.5px] border-neutral-500" style={{ width: (width / long) * 18, height: (height / long) * 18 }} /></span>
                 <span className="w-11 font-medium tabular-nums">{shape}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-neutral-500">{use}</span>
