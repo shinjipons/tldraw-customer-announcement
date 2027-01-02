@@ -45,7 +45,7 @@ Open the address it prints. Changes to the code show up straight away.
 
 Everything is saved in the browser you use. Nothing is uploaded, unless you let [an AI agent](#edit-with-claude) edit. The menu at the top left switches between projects.
 
-Every size is exported once, ready for the web: about 5 MB for 16:9 in full HD, and it looks the same as the original. The settings are at the top of `src/lib/exportClip.ts`. Exporting needs a recent Chrome, Edge or Safari. Motion blur is off by default, because it makes exporting many times slower.
+Several sizes download as one zip, with a folder named like `2027-01-02_tldraw_walter-p-moore`. Each file in it has the same name, with the size at the end. A single size downloads as an MP4. Every size is exported once, ready for the web: about 5 MB for 16:9 in full HD, and it looks the same as the original. The settings are at the top of `src/lib/exportClip.ts`. Exporting needs a recent Chrome, Edge or Safari. Motion blur is off by default, because it makes exporting many times slower.
 
 ## Put it online
 
