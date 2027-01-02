@@ -49,7 +49,7 @@ const CLIPS: Record<string, OptionClip> = {
   turnTogether: { from: 252, to: 300, speed: 0.45, x: 960, y: 540, width: 1360, settings: { turnTogether: true, gridRipple: false } },
   gridRipple: { from: 288, to: 322, speed: 0.25, x: 960, y: 200, width: 440, settings: { gridRipple: true }, strongDots: true },
   showInkAndPen: { from: 40, to: 82, speed: 0.45, x: 985, y: 540, width: 1740, settings: { showInkAndPen: true, showFrameCursors: false } },
-  buildLogo: { from: 0, to: 48, speed: 0.5, x: 960, y: 560, width: 840, settings: { buildLogo: true } },
+  buildLogo: { from: 0, to: 48, speed: 0.5, x: 1060, y: 540, width: 1040, settings: { buildLogo: true, showFrameCursors: false } },
   grid: { from: 60, to: 60, speed: 1, x: 700, y: 440, width: 330, settings: { showFrameCursors: false }, strongDots: true, fadeGrid: true },
   // The blur is not what this one is about, and hides it.
   hands: { from: 112, to: 176, speed: 0.55, x: 960, y: 540, width: 1600, settings: { showFrameCursors: false, blurBehindLargeImage: 0 } },

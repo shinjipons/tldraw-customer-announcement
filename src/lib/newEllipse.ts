@@ -2,6 +2,7 @@ import { landingTimes, reachOf, type Orbit } from '../../remotion/layout'
 import { SHAPES, SHOTS, type Shape } from '../../remotion/shots'
 import { ellipseFor, MAIN_SHAPES, type Ellipse, type Ellipses, type MainShape } from './ellipse'
 import { DEFAULT_OPTIONS, DEFAULTS } from './options'
+import { useStore } from './store'
 
 /** How far images may go past the edge of the frame, as a share of it. The usual ellipse does it a little too. */
 const PAST_EDGE = 0.02
@@ -66,13 +67,17 @@ function tryOne(shape: MainShape, lean: number, depth: number): Ellipse | null {
   return works && onTheClicks(ellipse, shape) ? ellipse : null
 }
 
-function tryAll(): Ellipses | null {
+/** Ellipses for all shapes that go together, or null. Pauses after every try, so that it can also run a little at a time. */
+function* search(): Generator<void, Ellipses | null> {
   // The same for all shapes: the depth has to be, and leaning one way, the shapes in between can blend.
   const lean = Math.random() < 0.5 ? -1 : 1
   const depth = Math.round(between(8, 20)) / 20
   const found: Partial<Ellipses> = {}
   for (const shape of MAIN_SHAPES) {
-    for (let i = 0; i < 40 && !found[shape]; i++) found[shape] = tryOne(shape, lean, depth) ?? undefined
+    for (let i = 0; i < 40 && !found[shape]; i++) {
+      found[shape] = tryOne(shape, lean, depth) ?? undefined
+      yield
+    }
     if (!found[shape]) return null
   }
   const ellipses = found as Ellipses
@@ -84,12 +89,21 @@ function tryAll(): Ellipses | null {
   return blends ? ellipses : null
 }
 
+/** The same, all at once. */
+function tryAll() {
+  const steps = search()
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
+}
+
 /** How different two sets look, where about 1 is clearly different. */
 const difference = (a: Ellipses, b: Ellipses) =>
   MAIN_SHAPES.reduce((sum, shape) => sum + Math.abs(a[shape].rotation - b[shape].rotation) / 20 + Math.abs(a[shape].radiusX - b[shape].radiusX) / 0.1 + Math.abs(a[shape].radiusY - b[shape].radiusY) / 0.1, 0) / MAIN_SHAPES.length + Math.abs(a['16:9'].depth - b['16:9'].depth)
 
 /** Ellipses that fill the frame in every shape, and look unlike the ones that other projects have. */
-export function newEllipses(others: Ellipses[]): Ellipses {
+function newEllipses(others: Ellipses[]): Ellipses {
   const choices: Ellipses[] = []
   const start = performance.now()
   for (let i = 0; i < 60 && choices.length < CHOICES && (!choices.length || performance.now() - start < PATIENCE); i++) {
@@ -98,4 +112,60 @@ export function newEllipses(others: Ellipses[]): Ellipses {
   }
   const distance = (choice: Ellipses) => Math.min(...[DEFAULT_OPTIONS.ellipses, ...others].map((other) => difference(choice, other)))
   return choices.sort((a, b) => distance(b) - distance(a))[0] ?? DEFAULT_OPTIONS.ellipses
+}
+
+/** An ellipse that fills the frame, unlike the one it has now and those of the other projects. */
+export function giveNewEllipse() {
+  const { clips, setOptions } = useStore.getState()
+  setOptions({ ellipses: newEllipses(clips.map(({ options }) => options.ellipses)) })
+}
+
+/** Ellipses that are ready for the button, because finding them takes too long to do on a click. */
+const ready: Ellipses[] = []
+const READY = 8
+/** Milliseconds to search for, and to leave free after that. */
+const WORK = 5
+const REST = 5
+/** While the clip plays, it needs all the time there is. */
+const WAIT = 250
+let steps: ReturnType<typeof search> | null = null
+let searching = false
+
+/** Fills `ready`, a little at a time so that nothing stutters. */
+export function prepareEllipses() {
+  if (searching) return
+  searching = true
+  const work = () => {
+    if (ready.length >= READY) {
+      searching = false
+      return
+    }
+    if (useStore.getState().playing) return void setTimeout(work, WAIT)
+    const start = performance.now()
+    while (performance.now() - start < WORK) {
+      steps ??= search()
+      const { done, value } = steps.next()
+      if (!done) continue
+      steps = null
+      if (value) ready.push(value)
+    }
+    setTimeout(work, REST)
+  }
+  setTimeout(work, REST)
+}
+
+/** An ellipse that fills the frame, clearly different from the one it has now. */
+export function randomizeEllipse() {
+  const { clip, setOptions } = useStore.getState()
+  const now = clip.options.ellipses
+  const differs = (ellipses: Ellipses) => difference(ellipses, now) >= 1
+  const place = ready.findIndex(differs)
+  let next = place < 0 ? null : ready.splice(place, 1)[0]
+  // Only after many quick clicks, or right after the app opens.
+  for (const start = performance.now(); !next && performance.now() - start < PATIENCE; ) {
+    const found = tryAll()
+    if (found && differs(found)) next = found
+  }
+  if (next) setOptions({ ellipses: next })
+  prepareEllipses()
 }

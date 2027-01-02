@@ -1,5 +1,5 @@
 import { staticFile } from 'remotion'
-import { MARKER_SOUNDS, STACK_CLICKS } from '../../remotion/Reveal'
+import { MARKER_SOUNDS, PADS, STACK_CLICKS } from '../../remotion/Reveal'
 import { SHOTS } from '../../remotion/shots'
 import type { Options } from './options'
 import { useStore } from './store'
@@ -19,6 +19,9 @@ const STROKES = [
 const CLICK_VOLUME = 0.25
 const CLICKS = [0, 10, 17, 24]
 const CLICK_LENGTH = 6
+const PAD_VOLUME = 0.5
+/** Long enough to hear a chord change, from just before the customer logo. In the clip the pad fades much more slowly. */
+const PAD = { from: 150, length: 270, fade: 24 }
 
 let context: AudioContext | undefined
 const recordings = new Map<string, Promise<AudioBuffer>>()
@@ -46,7 +49,7 @@ function stop() {
 }
 
 /** Plays these parts instead of the ones that still play. Not while the clip plays or the sound is off. `others` are the files for the other steps of the slider, which then start without a wait. */
-async function play(parts: Part[], gain: number, others: string[]) {
+async function play(parts: Part[], gain: number, others: string[], fade = 0) {
   stop()
   const { playing: clipPlays, muted } = useStore.getState()
   if (clipPlays || muted) return
@@ -61,6 +64,10 @@ async function play(parts: Part[], gain: number, others: string[]) {
   const volume = new GainNode(audio, { gain })
   volume.connect(audio.destination)
   const start = audio.currentTime
+  if (fade) {
+    const end = start + Math.max(...parts.map(({ at, length }) => at + length)) / FPS
+    volume.gain.setValueAtTime(0, start).linearRampToValueAtTime(gain, start + fade / FPS).setValueAtTime(gain, end - fade / FPS).linearRampToValueAtTime(0, end)
+  }
   playing = parts.map(({ at, from, length }, i) => {
     const source = new AudioBufferSourceNode(audio, { buffer: loaded[i] })
     source.connect(volume)
@@ -84,6 +91,12 @@ export function tryClicks(clicks: Options['stackClicks']) {
     CLICK_VOLUME,
     Object.values(STACK_CLICKS).flatMap((name) => CLICKS.map((_, i) => fileOf(name, i))),
   )
+}
+
+/** Plays a few seconds of the pad, as loud as it gets in the clip. */
+export function tryPad(pad: Options['pad']) {
+  const { file, from } = PADS[pad]
+  return play([{ file, at: 0, from: from + PAD.from, length: PAD.length }], PAD_VOLUME, Object.values(PADS).map((other) => other.file), PAD.fade)
 }
 
 useStore.subscribe((now, before) => {

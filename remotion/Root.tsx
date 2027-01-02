@@ -76,6 +76,7 @@ export function Root() {
         },
         markerFilter: '4 kHz' as const,
         stackClicks: 'vault dial' as const,
+        pad: 'light waves' as const,
         motionBlur: {
           enabled: false,
           samples: 24,

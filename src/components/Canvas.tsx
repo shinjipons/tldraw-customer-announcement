@@ -272,9 +272,9 @@ function Transport({ fit }: { fit: number | null }) {
   const backwards = useStore((s) => s.playing && s.backwards)
   const loop = useStore((s) => s.loop)
   const muted = useStore((s) => s.muted)
-  const { markerFilter, stackClicks } = useStore((s) => s.clip.options)
+  const { markerFilter, stackClicks, pad } = useStore((s) => s.clip.options)
   const shape = useStore((s) => s.solo ?? '16:9')
-  const sounds = useMemo(() => ({ markerFilter, stackClicks, shape }), [markerFilter, stackClicks, shape])
+  const sounds = useMemo(() => ({ markerFilter, stackClicks, pad, shape }), [markerFilter, stackClicks, pad, shape])
 
   // An invisible player with only the sounds keeps the time for every preview. It cannot play backwards, so then it waits.
   useEffect(() => {

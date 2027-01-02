@@ -8,6 +8,8 @@ const PADDING = 0.065
 const LARGEST = 0.19
 /** Average width of a letter in this typeface, relative to the font size. Rounded up, so long names stay inside. */
 const LETTER = 0.5
+/** How far a letter slides into place, relative to the font size. About as far as the letters of the logo in Opening.tsx. */
+const SLIDE = 0.1
 
 /**
  * The welcome message inside the large frame. It is part of the frame: it grows, drifts and shrinks with it.
@@ -18,10 +20,11 @@ export function Welcome({ text, t, amount, scale, cover }: { text: string; t: nu
   const lines = text.split('\n')
   const longest = Math.max(1, ...lines.map((line) => line.length))
   const stagger = Math.min(T.welcomeStagger, T.welcomeSpread / Math.max(1, text.length - 1))
-  /** Same easing as the letters of the tldraw wordmark in Opening.tsx. */
-  const rise = (index: number) => {
+  /** Like the letters of the logo in Opening.tsx, each appears at once, already moving, and slows down as it slides left into place. */
+  const snap = (index: number) => {
     const start = T.welcomeStart + index * stagger
-    return ramp(t, start, start + T.welcomeLength, Easing.bezier(0.333, 1.367, 0.667, 1))
+    const left = 1 - ramp(t, start, start + T.welcomeLength, Easing.bezier(0.33, 1, 0.68, 1))
+    return { visibility: t < start ? 'hidden' : undefined, transform: `translateX(${SLIDE * left}em)` } as const
   }
   const opacity = ramp(amount, 0.1, 0.45, (n) => n)
   return (
@@ -51,12 +54,10 @@ export function Welcome({ text, t, amount, scale, cover }: { text: string; t: nu
       >
         {lines.map((line, i) => {
           const before = lines.slice(0, i).join('').length
-          // Hides the letters while they are still below the line they stand on, or below their tails if they have any.
-          const cut = /[gjpqy,;Q]/.test(line) ? 0 : 0.17
           return (
-            <div key={i} style={{ clipPath: `inset(-1em -2em ${cut}em -1em)` }}>
+            <div key={i}>
               {[...line].map((letter, n) => (
-                <span key={n} style={{ display: 'inline-block', transform: `translateY(${1.1 * (1 - rise(before + n))}em)` }}>
+                <span key={n} style={{ display: 'inline-block', ...snap(before + n) }}>
                   {letter}
                 </span>
               ))}

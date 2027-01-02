@@ -42,12 +42,12 @@ export const T = {
   coverHoldEnd: 3.4,
   coverOut: 3.65,
 
-  /** The letters of the message rise into place one after another, like the tldraw wordmark. */
+  /** The letters of the message snap into place one after another, as fast as those of the logo in Opening.tsx. */
   welcomeStart: 2.35,
   welcomeStagger: 0.05,
   /** The last letter starts no later than this after the first. */
   welcomeSpread: 0.35,
-  welcomeLength: 0.3,
+  welcomeLength: 10 / 60,
 
   /** Any other frames burst out from behind it while it is at full size. */
   spawnStart: 2.57,
@@ -95,6 +95,9 @@ export const T = {
   /** Everything folds back into the semicolon tile. The tile then holds still for the last 0.25 seconds. */
   foldStart: 7.25,
   foldLength: 0.5,
+  /** With buildLogo on, the letters leave one after another, each over this long. */
+  letterStagger: 0.04,
+  letterLength: 0.12,
   /** tldraw waits this long before it moves, so its letters never cross the customer logo. */
   foldDelay: 0.15,
 } as const

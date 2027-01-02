@@ -1,16 +1,17 @@
-import { Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { Dices, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { SHOTS } from '../../remotion/shots'
 import { exportAll, SIZES, useExport } from '../lib/exportAll'
+import { prepareEllipses, randomizeEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
-import { tryClicks, tryMarker } from '../lib/trySound'
+import { tryClicks, tryMarker, tryPad } from '../lib/trySound'
 import { AgentPanel } from './AgentPanel'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
-import { Check, IconButton, Kbd, Section, TextField } from './ui'
+import { Check, IconButton, Section, TextField } from './ui'
 import { useSweep } from './useSweep'
 
 export function OptionsPanel() {
@@ -59,12 +60,21 @@ const LANDINGS = [
   { clicks: 'soft keys', name: 'Soft keys' },
 ] as const
 
+/** The chord in the background. */
+const PADS = [
+  { pad: 'light waves', name: 'Light waves' },
+  { pad: 'warm', name: 'Warm' },
+  { pad: 'glassy', name: 'Glassy' },
+  { pad: 'drift', name: 'Drift' },
+] as const
+
 /** Poses per second with the 12 fps look on. */
 const CHOPPY = 12
 
 function Fields() {
   const clip = useStore((s) => s.clip)
   const handles = useStore((s) => s.handles)
+  useEffect(prepareEllipses, [])
   const { edit, setOptions } = useStore.getState()
   const o = clip.options
   const { ink } = o
@@ -96,18 +106,17 @@ function Fields() {
           <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
           {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}
           {check('showInkAndPen', 'Show ink')}
-          {check('buildLogo', 'Build the tldraw logo')}
-          <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
+          {check('buildLogo', 'Build tldraw logo')}
+          <ClipCheck label="Hand over photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
       </Section>
-      {/* Looks like the sections, but has nothing to open. */}
-      <label title="Show the ellipse and its handles" className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
-        Ellipse controls
-        <span className="ml-auto flex items-center gap-2">
-          <Kbd>E</Kbd>
-          <input type="checkbox" aria-keyshortcuts="E" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
-        </span>
-      </label>
+      <Section title="Ellipse controls" toggle={{ label: 'Show the ellipse and its handles', shortcut: 'E', checked: handles, onChange: (on) => useStore.setState({ handles: on }) }}>
+        {/* Shows the ellipse too, because on many frames nothing else of it is in sight. */}
+        <button type="button" onClick={() => {
+          randomizeEllipse()
+          useStore.setState({ handles: true })
+        }} className="flex h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-200 font-medium hover:bg-neutral-50"><Dices size={14} /> Randomize ellipse</button>
+      </Section>
       <Section title="Photos">
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
         <Slider label="Blur radius" effect="blurBehindLargeImage" value={o.blurBehindLargeImage} min={0} max={40} step={1} unit=" px" onChange={(blurBehindLargeImage) => setOptions({ blurBehindLargeImage })} />
@@ -117,6 +126,10 @@ function Fields() {
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
       <Section title="Sounds">
+        <Slider label="Background pad" effect="pad" names={PADS.map(({ name }) => name)} value={PADS.findIndex(({ pad }) => pad === o.pad)} min={0} max={PADS.length - 1} step={1} onChange={(place) => {
+          setOptions({ pad: PADS[place].pad })
+          void tryPad(PADS[place].pad)
+        }} />
         <Slider label="Marker muffliness" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => {
           setOptions({ markerFilter: MARKERS[place].filter })
           void tryMarker(MARKERS[place].filter)
