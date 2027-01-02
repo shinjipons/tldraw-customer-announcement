@@ -97,8 +97,8 @@ function Fields() {
           <ClipCheck label="Dotted grid" clip="grid" checked={o.grid.enabled} onChange={(enabled) => setOptions({ grid: { enabled } })} />
           {check('gridRipple', 'Grid ripple', o.grid.enabled ? undefined : 'Turn on the dotted grid first')}
           {check('showInkAndPen', 'Show ink')}
-          {check('buildLogo', 'Build the tldraw logo')}
-          <ClipCheck label="Hand throws photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
+          {check('buildLogo', 'Build tldraw logo')}
+          <ClipCheck label="Hand over photo" clip="hands" checked={o.hands.throwImages} onChange={(throwImages) => setOptions({ hands: { throwImages } })} />
         </div>
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
