@@ -10,7 +10,7 @@ import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
 import { LogoShift, LogoSize } from './LogoSliders'
 import { Slider } from './Slider'
-import { Check, IconButton, Section, Select, TextField } from './ui'
+import { Check, IconButton, Kbd, Section, Select, TextField } from './ui'
 
 export function OptionsPanel() {
   return (
@@ -94,9 +94,12 @@ function Fields() {
         </div>
       </Section>
       {/* Looks like the sections, but has nothing to open. */}
-      <label title="Show the ellipse and its handles (E)" className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
+      <label title="Show the ellipse and its handles" className="flex h-10 items-center border-b border-neutral-200 pr-4 pl-9 font-medium hover:bg-neutral-50">
         Ellipse controls
-        <input type="checkbox" className="ml-auto" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
+        <span className="ml-auto flex items-center gap-2">
+          <Kbd>E</Kbd>
+          <input type="checkbox" aria-keyshortcuts="E" checked={handles} onChange={(event) => useStore.setState({ handles: event.target.checked })} />
+        </span>
       </label>
       <Section title="Photos">
         <Slider label="Border radius" effect="imageRounding" value={o.imageRounding} min={0} max={2} step={0.05} onChange={(imageRounding) => setOptions({ imageRounding })} />
@@ -113,7 +116,7 @@ function Fields() {
         }} />
         <Select label="Photos landing" effect="stackClicks" value={o.stackClicks} options={[{ value: 'vault dial', label: 'Vault dial' }, { value: 'soft keys', label: 'Soft keys' }]} onChange={(stackClicks) => setOptions({ stackClicks })} />
       </Section>
-      <Section title="Guides" toggle={{ label: 'Show guides (G)', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
+      <Section title="Guides" toggle={{ label: 'Show guides', shortcut: 'G', checked: o.guides.enabled, onChange: (enabled) => setOptions({ guides: { enabled } }) }}>
         {guide('centre', 'Centre')}
         {guide('thirds', 'Thirds')}
         {guide('margins', 'Margins')}
