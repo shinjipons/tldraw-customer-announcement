@@ -40,6 +40,14 @@ export const MARKER_SOUNDS = {
 /** Four clicks each, one per image: sounds/stack-dial-1.wav to stack-dial-4.wav, and so on. */
 export const STACK_CLICKS = { 'vault dial': 'dial', 'soft keys': 'key' }
 
+/** How each pad starts: the frame of the recording that plays on the first frame of the clip. All but the first are synthesized by makePads.mjs, as long as the clip. */
+export const PADS = {
+  'light waves': { file: 'sounds/pad-lightwaves.mp3', from: 2640 },
+  warm: { file: 'sounds/pad-warm.mp3', from: 0 },
+  glassy: { file: 'sounds/pad-glassy.mp3', from: 0 },
+  drift: { file: 'sounds/pad-drift.mp3', from: 0 },
+}
+
 export const revealSchema = z.object({
   /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
   showFrameCursors: z.boolean(),
@@ -140,6 +148,8 @@ export const revealSchema = z.object({
   markerFilter: z.enum(['off', '7 kHz', '4 kHz', '2.5 kHz']),
   /** The sound of the images landing in the row. */
   stackClicks: z.enum(['vault dial', 'soft keys']),
+  /** The soft chord under the whole clip. */
+  pad: z.enum(['light waves', 'warm', 'glassy', 'drift']),
   /** Blurs whatever moves, along its path. The cursors, the pen and its line always stay sharp. */
   motionBlur: z.object({
     enabled: z.boolean(),
@@ -225,7 +235,7 @@ export function Reveal({ uploaded, preview, onEllipse, ...saved }: RevealProps &
 const AHEAD = 60
 
 /** Every sound in the clip. The app also plays these on their own, once for all the shapes on its canvas. */
-export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' | 'shape'>) {
+export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' | 'pad' | 'shape'>) {
   const frame = useCurrentFrame()
   const shot = SHOTS[saved.shape]
   return (
@@ -233,8 +243,8 @@ export function Sounds(saved: Pick<RevealProps, 'markerFilter' | 'stackClicks' |
       {/* Fades in and out, so the clip loops through silence. trimBefore picks which part of the recording plays. */}
       <Audio
         name="Pad"
-        src={staticFile('sounds/pad-lightwaves.mp3')}
-        trimBefore={2640}
+        src={staticFile(PADS[saved.pad].file)}
+        trimBefore={PADS[saved.pad].from}
         durationInFrames={480}
         volume={interpolate(frame, [23, 130, 300, 407], [0, 0.5, 0.5, 0], {
           extrapolateLeft: 'clamp',

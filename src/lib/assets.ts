@@ -31,7 +31,7 @@ const titled = (path: string) => {
 
 const logoFiles = import.meta.glob<string>('../../sample-logos/*.{svg,png}', { query: '?url', import: 'default', eager: true })
 const walter = CUSTOMERS['walter-p-moore']
-const SOUNDS = ['pad-lightwaves.mp3', 'pad-glass.mp3', 'marker-strokes.mp3', 'stack-dial-1.wav', 'stack-key-1.wav', 'click.wav']
+const SOUNDS = ['pad-lightwaves.mp3', 'pad-warm.mp3', 'pad-glassy.mp3', 'pad-drift.mp3', 'pad-glass.mp3', 'marker-strokes.mp3', 'stack-dial-1.wav', 'stack-key-1.wav', 'click.wav']
 const PARTS: Record<string, Asset['part']> = { 'pad-lightwaves.mp3': [44, 52], 'pad-glass.mp3': [0.7, 2.4] }
 
 /** The files that come with the app. */

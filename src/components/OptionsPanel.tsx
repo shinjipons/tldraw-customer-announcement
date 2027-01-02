@@ -5,7 +5,7 @@ import { exportAll, SIZES, useExport } from '../lib/exportAll'
 import { prepareEllipses, randomizeEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
-import { tryClicks, tryMarker } from '../lib/trySound'
+import { tryClicks, tryMarker, tryPad } from '../lib/trySound'
 import { AgentPanel } from './AgentPanel'
 import { ask } from './Ask'
 import { ClipCheck } from './ClipCheck'
@@ -58,6 +58,14 @@ const MARKERS = [
 const LANDINGS = [
   { clicks: 'vault dial', name: 'Vault dial' },
   { clicks: 'soft keys', name: 'Soft keys' },
+] as const
+
+/** The chord in the background. */
+const PADS = [
+  { pad: 'light waves', name: 'Light waves' },
+  { pad: 'warm', name: 'Warm' },
+  { pad: 'glassy', name: 'Glassy' },
+  { pad: 'drift', name: 'Drift' },
 ] as const
 
 /** Poses per second with the 12 fps look on. */
@@ -118,6 +126,10 @@ function Fields() {
         <Slider label="Thickest ink" effect="ink" disabled={!o.showInkAndPen} value={ink.maxWidth} min={1} max={40} step={0.5} unit=" px" onChange={(maxWidth) => setOptions({ ink: { maxWidth } })} />
       </Section>
       <Section title="Sounds">
+        <Slider label="Background pad" effect="pad" names={PADS.map(({ name }) => name)} value={PADS.findIndex(({ pad }) => pad === o.pad)} min={0} max={PADS.length - 1} step={1} onChange={(place) => {
+          setOptions({ pad: PADS[place].pad })
+          void tryPad(PADS[place].pad)
+        }} />
         <Slider label="Marker muffliness" effect="markerFilter" names={MARKERS.map(({ name }) => name)} value={MARKERS.findIndex(({ filter }) => filter === o.markerFilter)} min={0} max={MARKERS.length - 1} step={1} onChange={(place) => {
           setOptions({ markerFilter: MARKERS[place].filter })
           void tryMarker(MARKERS[place].filter)

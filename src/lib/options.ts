@@ -28,6 +28,7 @@ export const optionsSchema = revealSchema.pick({
   guides: true,
   markerFilter: true,
   stackClicks: true,
+  pad: true,
   motionBlur: true,
   posesPerSecond: true,
 }).extend({
