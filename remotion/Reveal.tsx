@@ -38,7 +38,7 @@ export const MARKER_SOUNDS = {
 }
 
 /** Four clicks each, one per image: sounds/stack-dial-1.wav to stack-dial-4.wav, and so on. */
-const STACK_CLICKS = { 'vault dial': 'dial', 'soft keys': 'key' }
+export const STACK_CLICKS = { 'vault dial': 'dial', 'soft keys': 'key' }
 
 export const revealSchema = z.object({
   /** Shows the multiplayer cursors that draw the image frames. The hand always shows, and showInkAndPen controls the pen. */
