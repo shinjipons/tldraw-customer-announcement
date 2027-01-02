@@ -1,8 +1,8 @@
 import { Dices, Download, ListRestart, Redo2, Scan, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SHOTS } from '../../remotion/shots'
 import { exportAll, SIZES, useExport } from '../lib/exportAll'
-import { randomizeEllipse } from '../lib/newEllipse'
+import { prepareEllipses, randomizeEllipse } from '../lib/newEllipse'
 import { DEFAULTS, type Changes, type Options } from '../lib/options'
 import { missing, useStore } from '../lib/store'
 import { tryClicks, tryMarker } from '../lib/trySound'
@@ -66,6 +66,7 @@ const CHOPPY = 12
 function Fields() {
   const clip = useStore((s) => s.clip)
   const handles = useStore((s) => s.handles)
+  useEffect(prepareEllipses, [])
   const { edit, setOptions } = useStore.getState()
   const o = clip.options
   const { ink } = o

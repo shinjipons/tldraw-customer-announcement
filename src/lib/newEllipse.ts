@@ -67,13 +67,17 @@ function tryOne(shape: MainShape, lean: number, depth: number): Ellipse | null {
   return works && onTheClicks(ellipse, shape) ? ellipse : null
 }
 
-function tryAll(): Ellipses | null {
+/** Ellipses for all shapes that go together, or null. Pauses after every try, so that it can also run a little at a time. */
+function* search(): Generator<void, Ellipses | null> {
   // The same for all shapes: the depth has to be, and leaning one way, the shapes in between can blend.
   const lean = Math.random() < 0.5 ? -1 : 1
   const depth = Math.round(between(8, 20)) / 20
   const found: Partial<Ellipses> = {}
   for (const shape of MAIN_SHAPES) {
-    for (let i = 0; i < 40 && !found[shape]; i++) found[shape] = tryOne(shape, lean, depth) ?? undefined
+    for (let i = 0; i < 40 && !found[shape]; i++) {
+      found[shape] = tryOne(shape, lean, depth) ?? undefined
+      yield
+    }
     if (!found[shape]) return null
   }
   const ellipses = found as Ellipses
@@ -83,6 +87,15 @@ function tryAll(): Ellipses | null {
     return past <= PAST_EDGE_BETWEEN && hidesLogo <= HIDES_LOGO && onTheClicks(ellipse, shape)
   })
   return blends ? ellipses : null
+}
+
+/** The same, all at once. */
+function tryAll() {
+  const steps = search()
+  for (;;) {
+    const { done, value } = steps.next()
+    if (done) return value
+  }
 }
 
 /** How different two sets look, where about 1 is clearly different. */
@@ -101,25 +114,58 @@ function newEllipses(others: Ellipses[]): Ellipses {
   return choices.sort((a, b) => distance(b) - distance(a))[0] ?? DEFAULT_OPTIONS.ellipses
 }
 
-/** The first ellipses that fill the frame in every shape and look clearly different from these. Much faster, for a button that is pressed again and again. */
-function otherEllipses(now: Ellipses): Ellipses {
-  let best = now
-  const start = performance.now()
-  while (difference(best, now) < 1 && performance.now() - start < PATIENCE) {
-    const found = tryAll()
-    if (found && difference(found, now) > difference(best, now)) best = found
-  }
-  return best
-}
-
 /** An ellipse that fills the frame, unlike the one it has now and those of the other projects. */
 export function giveNewEllipse() {
   const { clips, setOptions } = useStore.getState()
   setOptions({ ellipses: newEllipses(clips.map(({ options }) => options.ellipses)) })
 }
 
-/** An ellipse that fills the frame, unlike the one it has now. */
+/** Ellipses that are ready for the button, because finding them takes too long to do on a click. */
+const ready: Ellipses[] = []
+const READY = 8
+/** Milliseconds to search for, and to leave free after that. */
+const WORK = 5
+const REST = 5
+/** While the clip plays, it needs all the time there is. */
+const WAIT = 250
+let steps: ReturnType<typeof search> | null = null
+let searching = false
+
+/** Fills `ready`, a little at a time so that nothing stutters. */
+export function prepareEllipses() {
+  if (searching) return
+  searching = true
+  const work = () => {
+    if (ready.length >= READY) {
+      searching = false
+      return
+    }
+    if (useStore.getState().playing) return void setTimeout(work, WAIT)
+    const start = performance.now()
+    while (performance.now() - start < WORK) {
+      steps ??= search()
+      const { done, value } = steps.next()
+      if (!done) continue
+      steps = null
+      if (value) ready.push(value)
+    }
+    setTimeout(work, REST)
+  }
+  setTimeout(work, REST)
+}
+
+/** An ellipse that fills the frame, clearly different from the one it has now. */
 export function randomizeEllipse() {
   const { clip, setOptions } = useStore.getState()
-  setOptions({ ellipses: otherEllipses(clip.options.ellipses) })
+  const now = clip.options.ellipses
+  const differs = (ellipses: Ellipses) => difference(ellipses, now) >= 1
+  const place = ready.findIndex(differs)
+  let next = place < 0 ? null : ready.splice(place, 1)[0]
+  // Only after many quick clicks, or right after the app opens.
+  for (const start = performance.now(); !next && performance.now() - start < PATIENCE; ) {
+    const found = tryAll()
+    if (found && differs(found)) next = found
+  }
+  if (next) setOptions({ ellipses: next })
+  prepareEllipses()
 }
