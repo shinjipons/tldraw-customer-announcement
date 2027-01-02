@@ -247,7 +247,7 @@ export const useStore = create<State>()((set, get) => {
     notes: [],
     frame: 0,
     playing: false,
-  backwards: false,
+    backwards: false,
     loop: true,
     muted: false,
     solo: null,
